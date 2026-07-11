@@ -29,8 +29,12 @@ class CoachingDetail(BaseModel):
     key_concept: str
     practical_advice: str
     confidence_note: str
+    validation_passed: bool = Field(default=True, description="Indicates whether the explanation passed grounding validation.")
+    validation_attempts: int = Field(default=1, description="Number of attempts taken to generate a valid explanation.")
+    validation_issues: List[str] = Field(default=[], description="List of issues identified during validation if it failed.")
 
 
 class AnalyzeMoveResponse(BaseModel):
     analysis: AnalysisDetail
     coaching: CoachingDetail
+

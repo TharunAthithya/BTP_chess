@@ -1,7 +1,7 @@
 import json
 
 
-def build_coaching_prompt(analysis: dict) -> str:
+def build_coaching_prompt(analysis: dict, feedback: str = "") -> str:
     """
     Builds the prompt text to send to Gemini.
     
@@ -43,4 +43,7 @@ Here is the structured Stockfish analysis evidence for the current move:
 
 Please explain the move assessment, the difference between the moves, and the key concepts based on the rules above.
 """
+    if feedback:
+        prompt += f"\n\nCRITICAL: The previous explanation failed grounding validation check with the following issues:\n{feedback}\nPlease generate a new explanation correcting these issues completely."
     return prompt
+
