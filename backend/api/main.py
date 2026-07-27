@@ -2,9 +2,12 @@ import logging
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.schemas import AnalyzeMoveRequest, AnalyzeMoveResponse
+from api.schemas import AnalyzeMoveRequest, AnalyzeMoveResponse, GameReviewRequest, GameReviewResponse, TrainingChatRequest, TrainingChatResponseSchema
 from analysis.move_analyzer import analyze_move
-from coaching.gemini_coach import generate_coaching_explanation
+from analysis.game_review import parse_pgn_or_moves, analyze_game_moves, compute_game_metrics
+from analysis.turning_points import detect_turning_points
+from analysis.training_coach import handle_training_chat
+from coaching.gemini_coach import generate_coaching_explanation, generate_game_review_summaries
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -82,7 +85,7 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
 
     # 2. Run Gemini Coaching Explanation
     try:
-        coaching_result = generate_coaching_explanation(analysis_result)
+        coaching_result = generate_coaching_explanation(analysis_result, difficulty=request.difficulty)
     except ValueError as val_err:
         # Schema validation or empty response failures
         err_msg = str(val_err)
@@ -126,3 +129,109 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
         "analysis": analysis_result,
         "coaching": coaching_result
     }
+
+
+@app.post(
+    "/api/review-game",
+    response_model=GameReviewResponse,
+    status_code=status.HTTP_200_OK,
+)
+def review_game(request: GameReviewRequest):
+    """
+    Accepts PGN or list of moves, runs Stockfish analysis on the full game
+    in a single engine session, calculates stats, and uses Gemini to generate summaries.
+    """
+    # 1. Parse inputs
+    try:
+        moves = parse_pgn_or_moves(request.pgn, request.moves)
+    except Exception as parse_err:
+        logger.warning(f"Failed to parse moves/PGN: {parse_err}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to parse game: {parse_err}"
+        )
+
+    if not moves:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No moves found in the request."
+        )
+
+    # 2. Analyze game moves
+    try:
+        analysis_results = analyze_game_moves(moves)
+    except ValueError as val_err:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(val_err)
+        )
+    except Exception as exc:
+        logger.exception("Unexpected error in chess game analysis phase")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to analyze game moves."
+        )
+
+    # 3. Compute metrics
+    metrics = compute_game_metrics(analysis_results)
+
+    # 4. Generate summaries using LLM
+    try:
+        summaries = generate_game_review_summaries(analysis_results, metrics)
+    except Exception as exc:
+        logger.exception("Unexpected error in game review summary generation phase")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate game review summaries."
+        )
+
+    # 5. Build joint response
+    return {
+        "opening_summary": summaries["opening_summary"],
+        "middlegame_summary": summaries["middlegame_summary"],
+        "endgame_summary": summaries["endgame_summary"],
+        "overall_accuracy": metrics["overall_accuracy"],
+        "average_centipawn_loss": metrics["average_centipawn_loss"],
+        "best_move": metrics["best_move"],
+        "worst_move": metrics["worst_move"],
+        "overall_advice": summaries["overall_advice"],
+        "moves_analysis": analysis_results,
+        "turning_points": detect_turning_points(analysis_results, difficulty=request.difficulty)
+    }
+
+
+@app.post(
+    "/api/training/chat",
+    response_model=TrainingChatResponseSchema,
+    status_code=status.HTTP_200_OK,
+)
+def training_chat(request: TrainingChatRequest):
+    """
+    Handles conversational interactions in Training Mode.
+    Accepts current FEN, user query, conversation history, and difficulty.
+    Supports what-if move analysis, Stockfish integration, and grounded validation.
+    """
+    try:
+        # Convert request history items to dicts
+        history_dicts = [{"role": msg.role, "content": msg.content} for msg in request.history]
+        result = handle_training_chat(
+            fen=request.fen,
+            message=request.message,
+            history=history_dicts,
+            difficulty=request.difficulty
+        )
+        return result
+    except ValueError as val_err:
+        logger.warning(f"Validation failure in training chat: {val_err}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(val_err)
+        )
+    except Exception as exc:
+        logger.exception("Unexpected error in training chat endpoint")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred during training session chat."
+        )
+
+

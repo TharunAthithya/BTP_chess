@@ -137,6 +137,78 @@ To prevent hallucination, the prompt forces the LLM to:
 *   **Testing performed**: Executed the `test_validator.py` suite (all tests passing) and ran the `evaluator.py` runner on standard positions.
 *   **Results**: 100% pass rate across test positions; average response latency measured at 4.09s (including engine and API calls).
 
+## Phase 7A: Full Game Review Engine (Completed)
+*   **Objective**: Expose a complete game review engine backend.
+*   **Features completed**:
+    *   Full game replaying and move-by-move Stockfish evaluation inside a single persistent engine process session.
+    *   Automatic calculation of game-wide metrics (average centipawn loss, accuracy using exponential decay, identifying best and worst moves).
+    *   Opening, Middlegame, Endgame summaries and overall advice generation via Gemini.
+*   **Files added**:
+    *   `backend/coaching/game_review_schemas.py`
+    *   `backend/analysis/game_review.py`
+    *   `backend/tests/test_game_review.py`
+*   **Files modified**:
+    *   `backend/coaching/gemini_coach.py`
+    *   `backend/api/schemas.py`
+    *   `backend/api/main.py`
+*   **AI pipeline updates**: Structured output queries targeting opening, middlegame, endgame summaries, and overall advice based on the analyzed game metadata and move classifications.
+*   **Testing performed**: Created and ran `test_game_review.py` verifying game replay, parsing, metrics, and API endpoint correctness. All tests passed.
+*   **Remaining limitations**: Only backend implementation is completed; frontend integration will follow.
+
+## Phase 7B: Turning Point Detection (Completed)
+*   **Objective**: Identify the most educational moments of a completed game.
+*   **Features completed**:
+    *   Designed and implemented heuristic scoring system based on centipawn loss, move classifications, lead swings, position transitions, and penalizing moves played during dead-won or dead-lost states.
+    *   Exposed a top-3 turning points list inside the game review response payload.
+    *   Reused the existing grounded coaching pipeline (Pydantic validator, retry loop, templates) to explain why the move was a turning point, what the better continuation was, and the practical lesson.
+*   **Files added**:
+    *   `backend/analysis/turning_points.py`
+*   **Files modified**:
+    *   `backend/api/schemas.py`
+    *   `backend/api/main.py`
+    *   `backend/tests/test_game_review.py`
+*   **Testing performed**: Added unit/integration tests verifying that turning points are selected, formatted, and delivered correctly. All tests passed.
+*   **Remaining limitations**: Only backend implementation is completed; frontend integration is needed.
+
+## Phase 7C: Difficulty Adaptive Coaching (Completed)
+*   **Objective**: Allow coaching explanations to adapt to player skill level.
+*   **Features completed**:
+    *   Updated prompt builder to tailor generated explanations dynamically according to Beginner, Intermediate, and Advanced skill level rules.
+    *   Added difficulty selector state and UI dropdown in the React frontend, passing user choice to backend endpoints.
+    *   Extended backend request validation schemas to support difficulty parameters.
+    *   Passed difficulty settings recursively through both individual move coaching and turning points evaluation pipelines.
+*   **Files added**: None.
+*   **Files modified**:
+    *   `backend/coaching/prompt_builder.py`
+    *   `backend/coaching/gemini_coach.py`
+    *   `backend/analysis/turning_points.py`
+    *   `backend/api/schemas.py`
+    *   `backend/api/main.py`
+    *   `backend/tests/test_game_review.py`
+    *   `frontend/src/App.tsx`
+    *   `frontend/src/App.css`
+*   **Testing performed**: Added unit tests in `test_game_review.py` requesting reviews for both beginner and advanced profiles. Tested end-to-end with the API. All tests passed.
+*   **Remaining limitations**: Only backend and main board select is completed; training mode will follow next.
+
+## Phase 7D: Training Mode & Interactive Coach (Completed)
+*   **Objective**: Create a dedicated learning environment separate from normal gameplay supporting interactive Q&A and what-if move analysis.
+*   **Features completed**:
+    *   Designed and implemented conversation manager (`handle_training_chat`) to maintain contextual dialogue.
+    *   Added move extraction from user input chat messages. If a user asks "Why not Nf3?" or similar, the engine temporarily simulates and analyzes Nf3 (what-if analysis) and restores the board state.
+    *   Exposed `/api/training/chat` endpoint to process conversational training messages with grounded validation.
+    *   Integrated `GroundingValidator` verification on training answers by mapping chat messages to validator schemas.
+    *   Created a beautiful, dedicated chat panel UI for Training Mode in the React frontend, fully separated from Game Review.
+*   **Files added**:
+    *   `backend/analysis/training_coach.py`
+    *   `backend/tests/test_training_mode.py`
+*   **Files modified**:
+    *   `backend/api/schemas.py`
+    *   `backend/api/main.py`
+    *   `frontend/src/App.tsx`
+    *   `frontend/src/App.css`
+*   **Testing performed**: Created `test_training_mode.py` checking move extraction regexes, what-if simulations, general and what-if chat requests, and the `/api/training/chat` API. All tests passed.
+*   **Remaining limitations**: Training context is persisted in client-side memory rather than server-side database; future scaling would store sessions permanently.
+
 
 ---
 
@@ -295,14 +367,13 @@ Decision #4: Grounding Validator Retry & Safe Degradation Loop
 
 *   **Single-Threaded Engine Subprocess**: Starting and stopping the Stockfish executable for every API call introduces overhead.
 *   **Operating System Portability**: The local executable is `stockfish.exe`, meaning the backend can currently run only on Windows environments out-of-the-box.
-*   **Lack of Multi-turn Chat**: Explanations are currently one-shot; users cannot ask follow-up questions about the position.
 
 ---
 
 # 13. Future Work
 
 *   **Linux/macOS Engine Compatibility**: Auto-detect host operating system and select the correct Stockfish binary version (e.g. `stockfish` for Linux, `stockfish.exe` for Windows).
-*   **Multi-Turn Dialog (Coached Chats)**: Implement chat persistence to allow students to query specific elements of the position.
+*   **Persistent Chat Database**: Transition conversation memory from frontend local state to a backend database session storage to support persistent coaching sessions.
 *   **Real-time Evaluation Bar**: A sliding visual bar reflecting engine advantage (+/-).
 
 ---
@@ -325,4 +396,20 @@ Decision #4: Grounding Validator Retry & Safe Degradation Loop
     *   [prompt_builder.py](file:///d:/Projects/chess_coach/backend/coaching/prompt_builder.py): Added support for validation feedback strings in prompts.
     *   [schemas.py](file:///d:/Projects/chess_coach/backend/api/schemas.py): Added optional validation metadata fields to CoachingDetail.
 *   **Reason**: Enhance the academic rigor of the chess coach explanations and measure grounding rates.
+
+## 2026-07-12 (Phase 7 Intelligent Coaching & Training System)
+*   **Added**:
+    *   [game_review.py](file:///d:/Projects/chess_coach/backend/analysis/game_review.py): Replays and evaluates games inside a persistent Stockfish process.
+    *   [turning_points.py](file:///d:/Projects/chess_coach/backend/analysis/turning_points.py): Detects Top 3 turning points of a game using heuristic scoring.
+    *   [game_review_schemas.py](file:///d:/Projects/chess_coach/backend/coaching/game_review_schemas.py): Pydantic structured output templates for game review summaries.
+    *   [training_coach.py](file:///d:/Projects/chess_coach/backend/analysis/training_coach.py): Manages conversational training chat, extracting what-if moves and simulating them.
+    *   [test_game_review.py](file:///d:/Projects/chess_coach/backend/tests/test_game_review.py): Game review engine and turning points test suite.
+    *   [test_training_mode.py](file:///d:/Projects/chess_coach/backend/tests/test_training_mode.py): Training Q&A and what-if simulation test suite.
+*   **Modified**:
+    *   [prompt_builder.py](file:///d:/Projects/chess_coach/backend/coaching/prompt_builder.py): Added support for Beginner, Intermediate, and Advanced difficulty prompt guidelines.
+    *   [gemini_coach.py](file:///d:/Projects/chess_coach/backend/coaching/gemini_coach.py): Added support for difficulty routing and game review summaries.
+    *   [main.py](file:///d:/Projects/chess_coach/backend/api/main.py) & [schemas.py](file:///d:/Projects/chess_coach/backend/api/schemas.py): Added `/api/review-game` and `/api/training/chat` endpoints.
+    *   `frontend/src/App.tsx` & `frontend/src/App.css`: Designed interactive Training Mode chat, toggles, difficulty dropdown, and what-if widgets.
+*   **Reason**: Fully implement Phase 7 requirements, enabling full game reviews, turning points, difficulty profiles, and conversational what-if training mode. Fixed board state calculation bugs and resolved response validation schemas using optional types.
+
 

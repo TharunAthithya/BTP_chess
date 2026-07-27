@@ -1,10 +1,18 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import type { AnalyzeMoveResponse } from './types';
 import './App.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  whatIfMove?: string | null;
+  whatIfAnalysis?: any;
+  confidence_note?: string;
+}
 
 function App() {
   const gameRef = useRef(new Chess());
@@ -13,8 +21,22 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [response, setResponse] = useState<AnalyzeMoveResponse | null>(null);
   const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
+  const [difficulty, setDifficulty] = useState<string>('intermediate');
 
-  // Trigger POST /api/analyze-move
+  // Phase 7D Training Mode States
+  const [mode, setMode] = useState<'normal' | 'training'>('normal');
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll chat to bottom
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatHistory, chatLoading]);
+
+  // Trigger POST /api/analyze-move (Normal Mode)
   async function triggerAnalysis(fenBefore: string, sanMove: string) {
     setLoading(true);
     setError(null);
@@ -27,6 +49,7 @@ function App() {
         body: JSON.stringify({
           fen: fenBefore,
           move: sanMove,
+          difficulty: difficulty,
         }),
       });
 
@@ -36,7 +59,7 @@ function App() {
           const errData = await res.json();
           errMsg = errData.detail || errMsg;
         } catch {
-          // ignore parsing error, use default message
+          // ignore
         }
         throw new Error(errMsg);
       }
@@ -46,7 +69,7 @@ function App() {
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to connect to the analysis backend.');
-      // Roll back the move visually to keep it synced
+      // Roll back
       const tempChess = new Chess();
       tempChess.load(fenBefore);
       gameRef.current = tempChess;
@@ -57,14 +80,104 @@ function App() {
     }
   }
 
+  // Trigger POST /api/training/chat (Training Mode)
+  async function sendTrainingChatMessage(messageText: string) {
+    if (!messageText.trim() || chatLoading) return;
+
+    const currentHistory = [...chatHistory];
+    const newUserMsg: ChatMessage = { role: 'user', content: messageText };
+    setChatHistory(prev => [...prev, newUserMsg]);
+    setChatInput('');
+    setChatLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/training/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          fen: gameRef.current.fen(),
+          message: messageText,
+          history: currentHistory.map(m => ({ role: m.role, content: m.content })),
+          difficulty: difficulty,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to get training coach response.');
+      }
+
+      const data = await res.json();
+      const newCoachMsg: ChatMessage = {
+        role: 'assistant',
+        content: data.answer,
+        whatIfMove: data.what_if_move,
+        whatIfAnalysis: data.what_if_analysis,
+        confidence_note: data.confidence_note
+      };
+      setChatHistory(prev => [...prev, newCoachMsg]);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Failed to connect to the training assistant.');
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
+  // Trigger Training Move Analysis (auto-appended to chat)
+  async function triggerTrainingMove(fenBefore: string, sanMove: string) {
+    setChatLoading(true);
+    setError(null);
+    const userMsgText = `I played the move ${sanMove}.`;
+    const currentHistory = [...chatHistory];
+    setChatHistory(prev => [...prev, { role: 'user', content: userMsgText }]);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/training/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          fen: fenBefore,
+          message: userMsgText,
+          history: currentHistory.map(m => ({ role: m.role, content: m.content })),
+          difficulty: difficulty,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to get move analysis from training coach.');
+      }
+
+      const data = await res.json();
+      setChatHistory(prev => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: data.answer,
+          whatIfMove: data.what_if_move,
+          whatIfAnalysis: data.what_if_analysis,
+          confidence_note: data.confidence_note
+        }
+      ]);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Failed to analyze move.');
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
   // Handle Chessboard move drops
   function onDrop(sourceSquare: string, targetSquare: string, piece: string) {
-    if (loading) return false;
+    if (loading || chatLoading) return false;
 
     const game = gameRef.current;
     const fenBefore = game.fen();
 
-    // Auto-promote pawns reaching the end rank to Queen
     const isPromotion =
       piece.toLowerCase() === 'p' &&
       ((sourceSquare[1] === '7' && targetSquare[1] === '8') ||
@@ -79,14 +192,14 @@ function App() {
 
       if (!move) return false;
 
-      // Update state to trigger visual chessboard update
       setGameFen(game.fen());
-
-      // Flip board orientation based on the next turn
       setBoardOrientation(game.turn() === 'w' ? 'white' : 'black');
 
-      // Trigger analysis in backend
-      triggerAnalysis(fenBefore, move.san);
+      if (mode === 'training') {
+        triggerTrainingMove(fenBefore, move.san);
+      } else {
+        triggerAnalysis(fenBefore, move.san);
+      }
       return true;
     } catch {
       return false;
@@ -100,7 +213,18 @@ function App() {
     setResponse(null);
     setError(null);
     setLoading(false);
+    setChatLoading(false);
     setBoardOrientation('white');
+    if (mode === 'training') {
+      setChatHistory([
+        {
+          role: 'assistant',
+          content: "Welcome to Interactive Training Mode! Try playing any move on the board, or type a what-if question in the box below (e.g., 'What if I play Nf3?' or 'Why is e4 good?')."
+        }
+      ]);
+    } else {
+      setChatHistory([]);
+    }
   }
 
   // Helper to format evaluation score
@@ -127,12 +251,42 @@ function App() {
           <h1>Chess Coach AI</h1>
           <span className="badge-prototype">Prototype</span>
         </div>
+        
+        {/* Mode Toggle Switch */}
+        <div className="mode-toggle">
+          <button
+            className={`btn-mode ${mode === 'normal' ? 'active' : ''}`}
+            onClick={() => { setMode('normal'); handleReset(); }}
+          >
+            📊 Game Review
+          </button>
+          <button
+            className={`btn-mode ${mode === 'training' ? 'active' : ''}`}
+            onClick={() => { setMode('training'); handleReset(); }}
+          >
+            🎓 Training Mode
+          </button>
+        </div>
+
         <div className="header-actions">
+          <div className="difficulty-selector">
+            <label htmlFor="difficulty-select">Coach Style:</label>
+            <select
+              id="difficulty-select"
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value)}
+              className="select-premium"
+            >
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="advanced">Advanced</option>
+            </select>
+          </div>
           <button className="btn-secondary" onClick={() => setBoardOrientation(prev => prev === 'white' ? 'black' : 'white')}>
             ⇄ Flip Board
           </button>
           <button className="btn-danger" onClick={handleReset}>
-            ↺ Reset Game
+            ↺ Reset
           </button>
         </div>
       </header>
@@ -145,7 +299,7 @@ function App() {
               options={{
                 position: gameFen,
                 boardOrientation: boardOrientation,
-                allowDragging: !loading,
+                allowDragging: !loading && !chatLoading,
                 boardStyle: {
                   borderRadius: '8px',
                   boxShadow: '0 8px 30px rgba(0, 0, 0, 0.3)',
@@ -154,18 +308,15 @@ function App() {
                 lightSquareStyle: { backgroundColor: '#edeed1' },
                 onPieceDrop: ({ piece, sourceSquare, targetSquare }) => {
                   if (!targetSquare) return false;
-                  // piece.pieceType is 'wP', 'bP', 'wN', etc. In chess.js, we only need 'p', 'n', etc.
-                  // The third letter is the type or the piece is e.g. "wP" -> pieceType is "p" in react-chessboard v5?
-                  // Let's grab the actual piece type (second char of piece.pieceType or similar)
                   const pType = piece.pieceType.charAt(1).toLowerCase();
                   return onDrop(sourceSquare, targetSquare, pType);
                 }
               }}
             />
-            {loading && (
+            {(loading || chatLoading) && (
               <div className="board-overlay">
                 <div className="spinner"></div>
-                <p>Analyzing position with Stockfish & Gemini...</p>
+                <p>{loading ? 'Analyzing with Stockfish & Gemini...' : 'Coach is thinking...'}</p>
               </div>
             )}
           </div>
@@ -179,111 +330,190 @@ function App() {
           </div>
         </section>
 
-        {/* Right Side: Coaching Panel */}
+        {/* Right Side: Interactive Panel */}
         <section className="coaching-panel">
           {error && (
             <div className="error-card">
-              <h4>⚠️ Analysis Failed</h4>
+              <h4>⚠️ Connection Error</h4>
               <p>{error}</p>
             </div>
           )}
 
-          {!response && !error && (
-            <div className="empty-state">
-              <div className="empty-illustration">🗲</div>
-              <h3>AI Coaching Assistant</h3>
-              <p>Make a legal move on the chessboard to trigger Stockfish analysis and receive natural-language explanations from Gemini.</p>
-            </div>
-          )}
-
-          {response && (
-            <div className="coaching-results">
-              {/* Summary and Move Badges */}
-              <div className="result-header">
-                <div className="badge-row">
-                  <span className={`badge ${getClassificationBadgeClass(response.analysis.classification)}`}>
-                    {response.analysis.classification.toUpperCase()}
-                  </span>
-                  <span className="badge-move-spec">
-                    Played: <strong>{response.analysis.player_move}</strong>
-                  </span>
-                  {response.analysis.player_move !== response.analysis.best_move && (
-                    <span className="badge-move-best">
-                      Best: <strong>{response.analysis.best_move}</strong>
-                    </span>
-                  )}
+          {mode === 'normal' ? (
+            /* Game Review / Normal Mode Panel */
+            <>
+              {!response && !error && (
+                <div className="empty-state">
+                  <div className="empty-illustration">🗲</div>
+                  <h3>AI Coaching Assistant</h3>
+                  <p>Make a legal move on the chessboard to trigger Stockfish analysis and receive natural-language explanations from Gemini.</p>
                 </div>
-                <h2 className="summary-text">"{response.coaching.summary}"</h2>
-              </div>
+              )}
 
-              {/* Stats Grid */}
-              <div className="stats-grid">
-                <div className="stat-card">
-                  <span className="stat-label">Eval Before</span>
-                  <span className="stat-value">{formatEval(response.analysis.evaluation_before_cp)}</span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-label">Eval After</span>
-                  <span className="stat-value">{formatEval(response.analysis.evaluation_after_cp)}</span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-label">Centipawn Loss</span>
-                  <span className="stat-value highlight-loss">{response.analysis.centipawn_loss} cp</span>
-                </div>
-              </div>
-
-              {/* Main Explanations */}
-              <div className="explanation-section">
-                {response.analysis.player_move !== response.analysis.best_move && response.coaching.why_played_move_is_weaker && (
-                  <div className="exp-card weaker">
-                    <h3>Why Your Move is Weaker</h3>
-                    <p>{response.coaching.why_played_move_is_weaker}</p>
-                  </div>
-                )}
-
-                <div className="exp-card better">
-                  <h3>Why the Best Move is Better</h3>
-                  <p>{response.coaching.why_best_move_is_better}</p>
-                </div>
-
-                <div className="concept-advice-row">
-                  <div className="exp-card concept">
-                    <h3>💡 Key Concept</h3>
-                    <p>{response.coaching.key_concept}</p>
+              {response && (
+                <div className="coaching-results">
+                  <div className="result-header">
+                    <div className="badge-row">
+                      <span className={`badge ${getClassificationBadgeClass(response.analysis.classification)}`}>
+                        {response.analysis.classification.toUpperCase()}
+                      </span>
+                      <span className="badge-move-spec">
+                        Played: <strong>{response.analysis.player_move}</strong>
+                      </span>
+                      {response.analysis.player_move !== response.analysis.best_move && (
+                        <span className="badge-move-best">
+                          Best: <strong>{response.analysis.best_move}</strong>
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="summary-text">"{response.coaching.summary}"</h2>
                   </div>
 
-                  <div className="exp-card advice">
-                    <h3>🎯 Practical Advice</h3>
-                    <p>{response.coaching.practical_advice}</p>
-                  </div>
-                </div>
-
-                <div className="exp-card secondary-lines">
-                  <h3>Engine continuations</h3>
-                  <div className="line-item">
-                    <strong>Engine best line:</strong>
-                    <div className="moves-flow">
-                      {response.analysis.best_line.map((m, i) => (
-                        <span key={i} className="move-tag">{m}</span>
-                      ))}
+                  <div className="stats-grid">
+                    <div className="stat-card">
+                      <span className="stat-label">Eval Before</span>
+                      <span className="stat-value">{formatEval(response.analysis.evaluation_before_cp)}</span>
+                    </div>
+                    <div className="stat-card">
+                      <span className="stat-label">Eval After</span>
+                      <span className="stat-value">{formatEval(response.analysis.evaluation_after_cp)}</span>
+                    </div>
+                    <div className="stat-card">
+                      <span className="stat-label">Centipawn Loss</span>
+                      <span className="stat-value highlight-loss">{response.analysis.centipawn_loss} cp</span>
                     </div>
                   </div>
-                  <div className="line-item">
-                    <strong>Played move continuation:</strong>
-                    <div className="moves-flow">
-                      {response.analysis.played_move_line.map((m, i) => (
-                        <span key={i} className="move-tag played">{m}</span>
-                      ))}
+
+                  <div className="explanation-section">
+                    {response.analysis.player_move !== response.analysis.best_move && response.coaching.why_played_move_is_weaker && (
+                      <div className="exp-card weaker">
+                        <h3>Why Your Move is Weaker</h3>
+                        <p>{response.coaching.why_played_move_is_weaker}</p>
+                      </div>
+                    )}
+
+                    <div className="exp-card better">
+                      <h3>Why the Best Move is Better</h3>
+                      <p>{response.coaching.why_best_move_is_better}</p>
                     </div>
+
+                    <div className="concept-advice-row">
+                      <div className="exp-card concept">
+                        <h3>💡 Key Concept</h3>
+                        <p>{response.coaching.key_concept}</p>
+                      </div>
+
+                      <div className="exp-card advice">
+                        <h3>🎯 Practical Advice</h3>
+                        <p>{response.coaching.practical_advice}</p>
+                      </div>
+                    </div>
+
+                    <div className="exp-card secondary-lines">
+                      <h3>Engine continuations</h3>
+                      <div className="line-item">
+                        <strong>Engine best line:</strong>
+                        <div className="moves-flow">
+                          {response.analysis.best_line.map((m, i) => (
+                            <span key={i} className="move-tag">{m}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="line-item">
+                        <strong>Played move continuation:</strong>
+                        <div className="moves-flow">
+                          {response.analysis.played_move_line.map((m, i) => (
+                            <span key={i} className="move-tag played">{m}</span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {response.coaching.confidence_note && (
+                      <div className="confidence-footer">
+                        <strong>Note:</strong> {response.coaching.confidence_note}
+                      </div>
+                    )}
                   </div>
                 </div>
+              )}
+            </>
+          ) : (
+            /* Interactive Training Mode Panel (Chat Interface) */
+            <div className="chat-interface">
+              <div className="chat-header">
+                <h3>💬 Interactive Coach Q&A</h3>
+                <span className="chat-subtitle">Ask questions about alternative continuations or principles.</span>
+              </div>
 
-                {response.coaching.confidence_note && (
-                  <div className="confidence-footer">
-                    <strong>Note:</strong> {response.coaching.confidence_note}
+              <div className="chat-messages-container">
+                {chatHistory.map((msg, index) => (
+                  <div key={index} className={`chat-bubble-wrapper ${msg.role}`}>
+                    <div className="chat-bubble">
+                      <p className="bubble-content">{msg.content}</p>
+
+                      {/* Display What-if analysis details if present inside a coach response */}
+                      {msg.whatIfAnalysis && (
+                        <div className="what-if-widget">
+                          <div className="what-if-header">
+                            <span className={`badge ${getClassificationBadgeClass(msg.whatIfAnalysis.classification || 'neutral')}`}>
+                              {msg.whatIfAnalysis.classification?.toUpperCase()}
+                            </span>
+                            <span className="what-if-label">
+                              Hypothetical: <strong>{msg.whatIfMove}</strong> (CP Loss: {msg.whatIfAnalysis.centipawn_loss} cp)
+                            </span>
+                          </div>
+                          <div className="what-if-details">
+                            <div className="what-if-stat">
+                              <span>Before: <strong>{formatEval(msg.whatIfAnalysis.evaluation_before_cp)}</strong></span>
+                              <span>After: <strong>{formatEval(msg.whatIfAnalysis.evaluation_after_cp)}</strong></span>
+                            </div>
+                            <div className="what-if-lines">
+                              <div><strong>Best choice:</strong> {msg.whatIfAnalysis.best_move}</div>
+                              <div><strong>Hypothetical Line:</strong> {msg.whatIfAnalysis.played_move_line?.join(' ')}</div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {msg.confidence_note && (
+                        <span className="bubble-confidence">💡 {msg.confidence_note}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {chatLoading && (
+                  <div className="chat-bubble-wrapper assistant">
+                    <div className="chat-bubble thinking">
+                      <div className="typing-dots">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                      </div>
+                    </div>
                   </div>
                 )}
+                <div ref={chatEndRef} />
               </div>
+
+              <form
+                className="chat-input-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendTrainingChatMessage(chatInput);
+                }}
+              >
+                <input
+                  type="text"
+                  placeholder="e.g. 'What if I play Nf3?' or 'Why is my bishop trapped?'"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  disabled={chatLoading}
+                />
+                <button type="submit" disabled={chatLoading || !chatInput.trim()}>
+                  Send
+                </button>
+              </form>
             </div>
           )}
         </section>
