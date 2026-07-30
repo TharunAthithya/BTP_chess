@@ -105,6 +105,7 @@ class TrainingChatRequest(BaseModel):
     message: str = Field(..., description="The user's latest follow-up question.")
     history: List[ChatMessage] = Field(default=[], description="The list of previous messages in this session.")
     difficulty: str = Field("intermediate", description="The active coaching profile/style.")
+    user_id: Optional[str] = Field("default_user", description="The user ID for personalized coaching.")
 
 
 class TrainingChatResponseSchema(BaseModel):
@@ -112,8 +113,36 @@ class TrainingChatResponseSchema(BaseModel):
     confidence_note: str
     what_if_move: Optional[str] = None
     what_if_analysis: Optional[dict] = None
+    coach_move: Optional[str] = None
     validation_passed: bool
     validation_attempts: int
+
+
+class LearningExplainRequest(BaseModel):
+    fen: str = Field(..., description="The current board FEN position to explain all legal moves.")
+    difficulty: str = Field("intermediate", description="The active coaching profile/style.")
+    user_id: Optional[str] = Field("default_user", description="The user ID for personalized learning context.")
+
+
+class CandidateMoveExplanation(BaseModel):
+    rank: int
+    move_san: str
+    evaluation_cp: int
+    classification: str
+    strategic_objective: str
+    pros: List[str]
+    cons: List[str]
+    pv_san: List[str]
+
+
+class LearningExplainResponse(BaseModel):
+    fen: str
+    player_color: str
+    best_move: str
+    candidate_moves: List[CandidateMoveExplanation]
+    overall_position_summary: str
+    coaching_tip: str
+
 
 
 

@@ -63,6 +63,15 @@ Please explain the move assessment, the difference between the moves, and the ke
 """
     if feedback:
         prompt += f"\n\nCRITICAL: The previous explanation failed grounding validation check with the following issues:\n{feedback}\nPlease generate a new explanation correcting these issues completely."
+    
+    # Inject canonical knowledge base references for detected chess concepts
+    try:
+        from services.chess_knowledge import inject_knowledge_context
+        prompt = inject_knowledge_context(prompt, level=difficulty_val)
+    except Exception:
+        pass
+
     return prompt
+
 
 

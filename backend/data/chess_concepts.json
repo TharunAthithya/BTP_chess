@@ -1,0 +1,98 @@
+{
+  "fork": {
+    "name": "Fork",
+    "beginner": "A tactic where a single piece attacks two or more enemy pieces at the same time, forcing the opponent to lose one of them.",
+    "intermediate": "A double attack where one piece simultaneously threatens two enemy targets (often king and queen/rook), creating an unavoidable material loss.",
+    "advanced": "A multi-target tactical maneuver capitalizing on piece geometry, forcing defensive paralysis by creating simultaneous threats across different squares."
+  },
+  "pin": {
+    "name": "Pin",
+    "beginner": "When a piece cannot move because doing so would expose a more valuable piece behind it to capture.",
+    "intermediate": "A tactical restraint where a defender is paralyzed along a file, rank, or diagonal because moving exposes a higher-value target behind it.",
+    "advanced": "A tactical overload mechanism exploiting alignment to restrict piece mobility, leading to defensive collapse or tactical combinations."
+  },
+  "skewer": {
+    "name": "Skewer",
+    "beginner": "An attack on a valuable piece that forces it to move, exposing a less valuable piece behind it.",
+    "intermediate": "The inverse of a pin: a high-value target is attacked along a line and forced to step aside, allowing the capture of the target behind it.",
+    "advanced": "A linear attack forcing a key defender or high-value piece off its focal square, exposing subordinate material or critical weak points along the ray."
+  },
+  "discovered_attack": {
+    "name": "Discovered Attack",
+    "beginner": "An attack that happens when one piece moves out of the way, unmasking an attack from a piece behind it.",
+    "intermediate": "A tactical combination created by moving an obstructing piece to reveal an attack from a masked long-range piece (bishop, rook, queen).",
+    "advanced": "A dual-threat combination where the moving piece creates an independent threat while unmasking a line of attack for a background piece."
+  },
+  "double_check": {
+    "name": "Double Check",
+    "beginner": "A special check where two pieces attack the enemy king at the same time, forcing the king to move.",
+    "intermediate": "A powerful discovered check where both the moving piece and unmasked piece check the king, making blocking or capturing impossible.",
+    "advanced": "The most forcing tactical event in chess, forcing an immediate king move since no single capture or block can parry two distinct attack rays simultaneously."
+  },
+  "passed_pawn": {
+    "name": "Passed Pawn",
+    "beginner": "A pawn that has no enemy pawns ahead of it on its file or neighboring files to stop it from reaching the end.",
+    "intermediate": "A pawn with a clear path to promotion without enemy pawns able to block or capture it on adjacent files, requiring active blockading.",
+    "advanced": "A dynamic endgame asset creating a candidate promotion threat that draws enemy pieces away from central or secondary defensive duties."
+  },
+  "weak_square": {
+    "name": "Weak Square",
+    "beginner": "A square that can no longer be protected by friendly pawns and can be occupied by enemy pieces.",
+    "intermediate": "A hole in the pawn structure that cannot be defended by pawns, offering an ideal outpost for enemy knights or bishops.",
+    "advanced": "A structural vulnerability created by pawn advances, establishing permanent spatial footholds and infiltration avenues for enemy pieces."
+  },
+  "outpost": {
+    "name": "Outpost",
+    "beginner": "A safe square for your piece deep in enemy territory protected by your pawn where no enemy pawn can attack it.",
+    "intermediate": "An advanced weak square protected by a pawn that cannot be attacked by opponent pawns, providing powerful piece centralization.",
+    "advanced": "A strategic base of operations in the opponent's territory that anchors piece aggression and restricts opponent counterplay."
+  },
+  "open_file": {
+    "name": "Open File",
+    "beginner": "A column on the board with no pawns of either color, ideal for rooks and queens.",
+    "intermediate": "A vertical rank/file clear of all pawns, allowing major pieces (rooks/queens) to penetrate into the opponent's camp.",
+    "advanced": "A primary avenue for major piece invasion, controlling key infiltration points (7th/8th rank) and splitting the opponent's defensive layout."
+  },
+  "tempo": {
+    "name": "Tempo",
+    "beginner": "A single move or turn in the game. Gaining a tempo means forcing a move while developing your own position.",
+    "intermediate": "A unit of time in chess. Winning a tempo means forcing the opponent into a defensive move while improving your own piece placement.",
+    "advanced": "Initiative and timing dynamics: leveraging threat escalation to gain free development turns while compelling reactive opponent responses."
+  },
+  "king_safety": {
+    "name": "King Safety",
+    "beginner": "Keeping your king safe behind a shield of pawns, usually by castling early in the game.",
+    "intermediate": "Evaluating the structural pawn cover, available defensive pieces, and enemy attack lines surrounding the king.",
+    "advanced": "A composite assessment of king shelter, open attacking vectors, pawn storms, and defending piece proximity governing attack viability."
+  },
+  "candidate_moves": {
+    "name": "Candidate Moves",
+    "beginner": "The list of 2 to 4 best moves you consider before choosing which move to play.",
+    "intermediate": "A systematic calculation method of identifying promising candidate moves (checks, captures, threats) before deep calculation.",
+    "advanced": "Grandmaster calculation methodology: shortlisting initial candidate lines based on tactical triggers and strategic imperatives prior to tree branch calculation."
+  },
+  "opposition": {
+    "name": "Opposition",
+    "beginner": "A king vs king standoff where one king blocks the other from moving forward.",
+    "intermediate": "An endgame technique where the kings face each other with one square between them, forcing the player whose turn it is to step aside.",
+    "advanced": "A critical king endgame Zugzwang mechanism (direct, distant, or diagonal opposition) used to outflank the enemy king and escort passed pawns."
+  },
+  "piece_activity": {
+    "name": "Piece Activity",
+    "beginner": "How active and free your pieces are to control squares and attack enemy targets.",
+    "intermediate": "The degree of mobility and square coverage exercised by your pieces compared to passive enemy pieces.",
+    "advanced": "The dynamic value multiplier of piece coordination: active pieces outweigh static material advantages by generating threats."
+  },
+  "space_advantage": {
+    "name": "Space Advantage",
+    "beginner": "Controlling more squares on the board, giving your pieces more room to move around.",
+    "intermediate": "A positional advantage where advanced pawns control more territory, granting superior piece mobility and restricting opponent maneuvers.",
+    "advanced": "Spatial dominance that constricts enemy piece logistics, enabling rapid flank transitions while leaving the opponent congested."
+  },
+  "pawn_majority": {
+    "name": "Pawn Majority",
+    "beginner": "Having more pawns than your opponent on one side of the board (kingside or queenside).",
+    "intermediate": "A structural imbalance where a player has more pawns on a specific flank, allowing them to advance and create a passed pawn.",
+    "advanced": "A strategic asset (e.g. 3 vs 2 queenside majority) deployed to engineer a distant passed pawn, forcing defensive decentralization."
+  }
+}

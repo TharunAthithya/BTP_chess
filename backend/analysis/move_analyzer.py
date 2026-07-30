@@ -1,12 +1,14 @@
-import os
+import sys
 from pathlib import Path
 import chess
 import chess.engine
 
-# Resolve Stockfish path relative to this script's location
-# backend/analysis/move_analyzer.py -> backend/engines/stockfish.exe
+# Ensure backend root is on sys.path
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-STOCKFISH_PATH = BACKEND_DIR / "engines" / "stockfish.exe"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.append(str(BACKEND_DIR))
+
+from services.engine_cache import STOCKFISH_PATH, get_or_analyze_position
 
 
 def score_to_centipawns(score, player):
@@ -15,18 +17,12 @@ def score_to_centipawns(score, player):
     of the specified player.
     """
     pov_score = score.pov(player)
-    # Specifying mate_score ensures that if the evaluation is mate,
-    # an integer value is returned instead of None.
     return pov_score.score(mate_score=100000)
 
 
 def classify_move(centipawn_loss):
     """
     Classifies a move based on centipawn loss.
-    
-    NOTE: These thresholds are project-specific temporary heuristics.
-    They are not official Stockfish thresholds, nor are they official Chess.com thresholds.
-    They may be refined later as the project develops.
     """
     if centipawn_loss <= 10:
         return "best"
@@ -44,10 +40,10 @@ def classify_move(centipawn_loss):
 
 def analyze_move(fen: str, player_move_san: str) -> dict:
     """
-    Analyzes a player's move starting from a FEN position.
+    Analyzes a player's move starting from a FEN position using the Level 1 Engine Cache.
     
     Returns a dictionary of analysis details including scores, centipawn loss,
-    move classification, and principal variations.
+    move classification, principal variations, and top 5 candidate moves.
     """
     # 1. Create a chess.Board and validate FEN
     try:
@@ -55,88 +51,56 @@ def analyze_move(fen: str, player_move_san: str) -> dict:
     except ValueError as e:
         raise ValueError(f"Invalid FEN position: {e}")
 
-    # 3. Store the original player before making the move
     player = board.turn
     player_color_str = "white" if player == chess.WHITE else "black"
 
-    # 4. Verify Stockfish executable exists
-    if not STOCKFISH_PATH.exists():
-        raise FileNotFoundError(
-            f"Stockfish engine executable not found at {STOCKFISH_PATH.absolute()}"
-        )
+    # 2. Get engine analysis BEFORE move (checks Level 1 Engine Cache first)
+    before_eval = get_or_analyze_position(fen, depth=15, multipv=5)
+    before_centipawns = before_eval["evaluation_cp"]
+    best_move_san = before_eval["best_move"]
+    
+    # Extract best line PV
+    pvs = before_eval.get("principal_variations", [])
+    best_line = pvs[0][:5] if (pvs and len(pvs) > 0) else [best_move_san]
 
-    # Start the Stockfish engine
+    # 3. Parse and validate player's move
     try:
-        engine = chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH))
-    except Exception as e:
-        raise RuntimeError(f"Failed to start Stockfish engine: {e}")
+        player_move = board.parse_san(player_move_san)
+    except ValueError:
+        raise ValueError(f"Move '{player_move_san}' is illegal or invalid in this position.")
 
-    try:
-        # Analyze position BEFORE the player's move
-        info_before = engine.analyse(board, chess.engine.Limit(depth=15))
-        
-        score_before = info_before["score"]
-        before_centipawns = score_to_centipawns(score_before, player)
+    # 4. Apply move to get FEN after
+    board.push(player_move)
+    fen_after = board.fen()
 
-        # Extract best move and convert to SAN using the original board
-        pv_before = info_before.get("pv", [])
-        if not pv_before:
-            raise ValueError("Stockfish did not return any principal variation/moves for the current position.")
-        
-        best_move = pv_before[0]
-        best_move_san = board.san(best_move)
+    # 5. Get engine analysis AFTER move (checks Level 1 Engine Cache first)
+    after_eval = get_or_analyze_position(fen_after, depth=15, multipv=5)
+    
+    # Convert after evaluation to original player's perspective
+    after_centipawns = -after_eval["evaluation_cp"]
 
-        # Build the best line PV (up to 5 plies)
-        best_line = []
-        temp_board_before = board.copy()
-        for move in pv_before[:5]:
-            best_line.append(temp_board_before.san(move))
-            temp_board_before.push(move)
+    # 6. Compute centipawn loss & classification
+    centipawn_loss = max(0, before_centipawns - after_centipawns)
+    classification = classify_move(centipawn_loss)
 
-        # 6. Parse and validate the player's SAN move safely
-        try:
-            player_move = board.parse_san(player_move_san)
-        except ValueError:
-            raise ValueError(f"Move '{player_move_san}' is illegal or invalid in this position.")
+    # Build played move line
+    after_pvs = after_eval.get("principal_variations", [])
+    continuation = after_pvs[0][:4] if (after_pvs and len(after_pvs) > 0) else []
+    played_move_line = [player_move_san] + continuation
 
-        # 8. Push the player's move
-        board.push(player_move)
-        fen_after = board.fen()
-
-        # 9. Analyze position AFTER the player's move
-        info_after = engine.analyse(board, chess.engine.Limit(depth=15))
-        score_after = info_after["score"]
-
-        # Normalize score from the SAME original player's perspective
-        after_centipawns = score_to_centipawns(score_after, player)
-
-        # Calculate centipawn loss and classify the move
-        centipawn_loss = max(0, before_centipawns - after_centipawns)
-        classification = classify_move(centipawn_loss)
-
-        # Build played move line (player's move + Stockfish continuation after the move)
-        played_move_line = [player_move_san]
-        pv_after = info_after.get("pv", [])
-        temp_board_after = board.copy()  # Start from the state after player_move
-        for move in pv_after[:4]:  # Limit continuation to 4 moves to get up to 5 plies total
-            played_move_line.append(temp_board_after.san(move))
-            temp_board_after.push(move)
-
-        # Return structured analysis output
-        return {
-            "fen_before": fen,
-            "fen_after": fen_after,
-            "player_color": player_color_str,
-            "player_move": player_move_san,
-            "best_move": best_move_san,
-            "evaluation_before_cp": before_centipawns,
-            "evaluation_after_cp": after_centipawns,
-            "centipawn_loss": centipawn_loss,
-            "classification": classification,
-            "best_line": best_line,
-            "played_move_line": played_move_line,
-        }
-
-    finally:
-        # Always close Stockfish engine cleanly
-        engine.quit()
+    return {
+        "fen_before": fen,
+        "fen_after": fen_after,
+        "player_color": player_color_str,
+        "player_move": player_move_san,
+        "best_move": best_move_san,
+        "evaluation_before_cp": before_centipawns,
+        "evaluation_after_cp": after_centipawns,
+        "centipawn_loss": centipawn_loss,
+        "classification": classification,
+        "best_line": best_line,
+        "played_move_line": played_move_line,
+        "candidate_moves": before_eval.get("candidate_moves", []),
+        "win_probability_before": before_eval.get("win_probability", 0.5),
+        "win_probability_after": after_eval.get("win_probability", 0.5)
+    }

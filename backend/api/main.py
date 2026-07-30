@@ -2,11 +2,14 @@ import logging
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.schemas import AnalyzeMoveRequest, AnalyzeMoveResponse, GameReviewRequest, GameReviewResponse, TrainingChatRequest, TrainingChatResponseSchema
+from api.schemas import (
+    AnalyzeMoveRequest, AnalyzeMoveResponse, GameReviewRequest, GameReviewResponse,
+    TrainingChatRequest, TrainingChatResponseSchema, LearningExplainRequest, LearningExplainResponse
+)
 from analysis.move_analyzer import analyze_move
 from analysis.game_review import parse_pgn_or_moves, analyze_game_moves, compute_game_metrics
 from analysis.turning_points import detect_turning_points
-from analysis.training_coach import handle_training_chat
+from analysis.training_coach import handle_training_chat, explain_all_candidate_moves
 from coaching.gemini_coach import generate_coaching_explanation, generate_game_review_summaries
 
 # Setup logging
@@ -23,11 +26,14 @@ app = FastAPI(
 origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
+    "*"
 ]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -83,10 +89,17 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
             detail="An unexpected error occurred during move analysis."
         )
 
-    # 2. Run Gemini Coaching Explanation
+    # 2. Run Stage 2 Personalized Coaching Explanation (Level 2 + Level 3 Caches)
     try:
-        coaching_result = generate_coaching_explanation(analysis_result, difficulty=request.difficulty)
+        from coaching.gemini_coach import get_personalized_coaching_explanation
+        user_id = getattr(request, "user_id", "default_user") or "default_user"
+        coaching_result = get_personalized_coaching_explanation(
+            user_id=user_id,
+            analysis=analysis_result,
+            difficulty=request.difficulty
+        )
     except ValueError as val_err:
+
         # Schema validation or empty response failures
         err_msg = str(val_err)
         logger.error(f"Gemini response validation failure: {err_msg}")
@@ -124,7 +137,15 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
             detail="An unexpected error occurred during explanation generation."
         )
 
-    # 3. Assemble and Return Joint Response
+    # 3. Auto-update player profile dynamically on every move analyzed
+    try:
+        user_id = getattr(request, "user_id", "default_user") or "default_user"
+        from services.player_profile import update_player_profile_from_move
+        update_player_profile_from_move(user_id, analysis_result)
+    except Exception as prof_err:
+        logger.error(f"Failed to auto-update player profile from move: {prof_err}")
+
+    # 4. Assemble and Return Joint Response
     return {
         "analysis": analysis_result,
         "coaching": coaching_result
@@ -185,7 +206,15 @@ def review_game(request: GameReviewRequest):
             detail="Failed to generate game review summaries."
         )
 
-    # 5. Build joint response
+    # 5. Automatically update persistent player profile using ONLY Stockfish statistics (Zero Gemini calls)
+    try:
+        user_id = getattr(request, "user_id", "default_user") or "default_user"
+        from services.player_profile import update_player_profile_from_game
+        update_player_profile_from_game(user_id, analysis_results, metrics)
+    except Exception as profile_err:
+        logger.error(f"Failed to auto-update player profile: {profile_err}")
+
+    # 6. Build joint response
     return {
         "opening_summary": summaries["opening_summary"],
         "middlegame_summary": summaries["middlegame_summary"],
@@ -208,7 +237,7 @@ def review_game(request: GameReviewRequest):
 def training_chat(request: TrainingChatRequest):
     """
     Handles conversational interactions in Training Mode.
-    Accepts current FEN, user query, conversation history, and difficulty.
+    Accepts current FEN, user query, conversation history, difficulty, and user_id.
     Supports what-if move analysis, Stockfish integration, and grounded validation.
     """
     try:
@@ -218,7 +247,8 @@ def training_chat(request: TrainingChatRequest):
             fen=request.fen,
             message=request.message,
             history=history_dicts,
-            difficulty=request.difficulty
+            difficulty=request.difficulty,
+            user_id=request.user_id or "default_user"
         )
         return result
     except ValueError as val_err:
@@ -233,5 +263,154 @@ def training_chat(request: TrainingChatRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred during training session chat."
         )
+
+
+@app.post(
+    "/api/learning/explain-all-moves",
+    response_model=LearningExplainResponse,
+    status_code=status.HTTP_200_OK,
+)
+def explain_learning_moves(request: LearningExplainRequest):
+    """
+    Evaluates and generates deep educational explanations for all top legal candidate moves
+    in the provided position for Learning Mode.
+    """
+    try:
+        result = explain_all_candidate_moves(
+            fen=request.fen,
+            difficulty=request.difficulty,
+            user_id=request.user_id or "default_user"
+        )
+        return result
+    except ValueError as val_err:
+        logger.warning(f"Validation failure in learning mode move explanation: {val_err}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(val_err)
+        )
+    except Exception as exc:
+        logger.exception("Unexpected error in learning mode move explanation endpoint")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred while analyzing candidate moves for Learning Mode."
+        )
+
+
+# --- Player Profile Endpoints ---
+
+@app.get("/api/player/{user_id}", status_code=status.HTTP_200_OK)
+def get_player(user_id: str):
+    """
+    Retrieves full persistent profile data for the specified player.
+    """
+    try:
+        from services.player_profile import get_player_profile
+        return get_player_profile(user_id)
+    except Exception as exc:
+        logger.exception(f"Error retrieving profile for user {user_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve profile for user {user_id}"
+        )
+
+
+@app.get("/api/player/{user_id}/stats", status_code=status.HTTP_200_OK)
+def get_player_statistics(user_id: str):
+    """
+    Retrieves concise statistical metrics for the specified player.
+    """
+    try:
+        from services.player_profile import get_player_stats
+        return get_player_stats(user_id)
+    except Exception as exc:
+        logger.exception(f"Error retrieving stats for user {user_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve stats for user {user_id}"
+        )
+
+
+@app.post("/api/player/{user_id}/reset", status_code=status.HTTP_200_OK)
+def reset_player(user_id: str):
+    """
+    Resets the player profile to default statistics.
+    """
+    try:
+        from services.player_profile import reset_player_profile
+        return reset_player_profile(user_id)
+    except Exception as exc:
+        logger.exception(f"Error resetting profile for user {user_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to reset profile for user {user_id}"
+        )
+
+
+@app.get("/api/player/{user_id}/memories", status_code=status.HTTP_200_OK)
+def get_player_memories_endpoint(user_id: str, limit: int = 10):
+    """
+    Retrieves persistent coach memories for the specified player.
+    """
+    try:
+        from services.coach_memory import get_relevant_memories
+        return get_relevant_memories(user_id, limit=limit)
+    except Exception as exc:
+        logger.exception(f"Error retrieving memories for user {user_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve memories for user {user_id}"
+        )
+
+
+# --- Cache Dashboard Endpoints ---
+
+@app.get("/api/cache/stats", status_code=status.HTTP_200_OK)
+def get_cache_stats_endpoint():
+    """
+    Retrieves operational metrics for Level 1, Level 2, and Level 3 caches.
+    """
+    try:
+        from services.cache_metrics import get_cache_statistics
+        return get_cache_statistics()
+    except Exception as exc:
+        logger.exception("Error calculating cache metrics")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve cache statistics."
+        )
+
+
+@app.post("/api/cache/clear", status_code=status.HTTP_200_OK)
+def clear_cache_endpoint():
+    """
+    Clears all cached data across all 3 cache levels.
+    """
+    try:
+        from services.cache_metrics import clear_all_caches
+        return clear_all_caches()
+    except Exception as exc:
+        logger.exception("Error clearing caches")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to clear caches."
+        )
+
+
+@app.post("/api/cache/cleanup", status_code=status.HTTP_200_OK)
+def cleanup_cache_endpoint():
+    """
+    Triggers automated cleanup of expired entries across all 3 cache levels.
+    """
+    try:
+        from services.cache_metrics import perform_cache_cleanup
+        return perform_cache_cleanup()
+    except Exception as exc:
+        logger.exception("Error running cache cleanup")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to perform cache cleanup."
+        )
+
+
 
 
