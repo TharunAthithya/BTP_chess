@@ -347,7 +347,7 @@ def handle_training_chat(
             "validation_attempts": 1
         }
 
-    model_name = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+    model_name = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
     temperature = 0.2
 
     diff_val = (difficulty or "intermediate").lower()

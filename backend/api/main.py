@@ -34,7 +34,7 @@ origins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -140,8 +140,9 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
     # 3. Auto-update player profile dynamically on every move analyzed
     try:
         user_id = getattr(request, "user_id", "default_user") or "default_user"
+        move_number = analysis_result.get("move_number", 0)
         from services.player_profile import update_player_profile_from_move
-        update_player_profile_from_move(user_id, analysis_result)
+        update_player_profile_from_move(user_id, analysis_result, move_number=move_number)
     except Exception as prof_err:
         logger.error(f"Failed to auto-update player profile from move: {prof_err}")
 
@@ -206,13 +207,23 @@ def review_game(request: GameReviewRequest):
             detail="Failed to generate game review summaries."
         )
 
-    # 5. Automatically update persistent player profile using ONLY Stockfish statistics (Zero Gemini calls)
+    # 5. Automatically update persistent player profile & save game history
     try:
         user_id = getattr(request, "user_id", "default_user") or "default_user"
         from services.player_profile import update_player_profile_from_game
         update_player_profile_from_game(user_id, analysis_results, metrics)
+        
+        # Save to game_history table
+        import database
+        database.insert("game_history", {
+            "user_id": user_id,
+            "pgn": request.pgn or "Custom Move Sequence",
+            "accuracy": metrics.get("overall_accuracy", 0.0),
+            "average_acpl": metrics.get("average_centipawn_loss", 0.0),
+            "move_count": len(analysis_results)
+        }, overwrite=False)
     except Exception as profile_err:
-        logger.error(f"Failed to auto-update player profile: {profile_err}")
+        logger.error(f"Failed to auto-update player profile or save history: {profile_err}")
 
     # 6. Build joint response
     return {
@@ -410,7 +421,62 @@ def cleanup_cache_endpoint():
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to perform cache cleanup."
         )
+@app.get("/api/player/{user_id}/dna", status_code=status.HTTP_200_OK)
+def get_player_dna_endpoint(user_id: str):
+    """
+    Retrieves all DNA trait data for the specified player.
+    Returns trait name, value, confidence, trend, and evidence count.
+    """
+    try:
+        from services.player_profile import get_player_profile
+        from services.player_dna import get_player_dna_traits
+        profile = get_player_profile(user_id)
+        player_rating = profile.get("rating", 1200)
+        traits = get_player_dna_traits(user_id, player_rating)
+        return {"user_id": user_id, "traits": traits}
+    except Exception as exc:
+        logger.exception(f"Error retrieving DNA traits for user {user_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve DNA traits for user {user_id}"
+        )
 
+
+@app.get("/api/player/{user_id}/games", status_code=status.HTTP_200_OK)
+def get_player_games(user_id: str, limit: int = 20):
+    """
+    Retrieves reviewed game history and accuracy trends for the specified player.
+    """
+    try:
+        import database
+        games = database.query_all(
+            "SELECT * FROM game_history WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+            (user_id, limit)
+        )
+        return {"user_id": user_id, "games": games}
+    except Exception as exc:
+        logger.exception(f"Error retrieving game history for user {user_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve game history for user {user_id}"
+        )
+
+
+@app.get("/api/player/{user_id}/srs", status_code=status.HTTP_200_OK)
+def get_player_srs(user_id: str):
+    """
+    Retrieves Spaced Repetition Scheduling (SRS) recommended concept drills for the user.
+    """
+    try:
+        from services.player_dna import calculate_srs_schedule
+        srs_schedule = calculate_srs_schedule(user_id)
+        return {"user_id": user_id, "srs_schedule": srs_schedule}
+    except Exception as exc:
+        logger.exception(f"Error calculating SRS schedule for user {user_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to calculate SRS schedule for user {user_id}"
+        )
 
 
 

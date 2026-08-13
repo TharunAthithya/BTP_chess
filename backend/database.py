@@ -167,8 +167,93 @@ def create_database() -> None:
                 except Exception:
                     pass
 
+        # 6. Player DNA Traits Table (Model 1 & 2)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS player_dna_traits (
+                user_id TEXT NOT NULL,
+                trait_name TEXT NOT NULL,
+                value REAL DEFAULT 50.0,
+                confidence REAL DEFAULT 30.0,
+                evidence_count INTEGER DEFAULT 0,
+                trend TEXT DEFAULT 'stable',
+                last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, trait_name)
+            )
+        """)
+
+        # 7. Player Coaching Goals Table (Model 4)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS player_coaching_goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                goal_text TEXT NOT NULL,
+                exit_condition TEXT NOT NULL,
+                status TEXT DEFAULT 'active',
+                start_game_num INTEGER DEFAULT 1,
+                target_window INTEGER DEFAULT 5,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                closed_at TIMESTAMP
+            )
+        """)
+
+        # 8. Causal Hypotheses Table (Model 5)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS causal_hypotheses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                trait_name TEXT NOT NULL,
+                hypothesis_name TEXT NOT NULL,
+                confidence REAL DEFAULT 40.0,
+                evidence_for INTEGER DEFAULT 0,
+                evidence_against INTEGER DEFAULT 0,
+                intervention TEXT DEFAULT '',
+                status TEXT DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # 9. Opportunity Tracking Table (Model 6)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS opportunity_tracks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                concept_name TEXT NOT NULL,
+                opportunities_total INTEGER DEFAULT 0,
+                opportunities_recognized INTEGER DEFAULT 0,
+                game_id TEXT DEFAULT '',
+                recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # 10. Meta-Learning Profiles Table (Model 8)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS meta_learning_profiles (
+                user_id TEXT PRIMARY KEY,
+                learning_velocity REAL DEFAULT 1.0,
+                preferred_teaching_mode TEXT DEFAULT 'Question',
+                forgetting_curve_days INTEGER DEFAULT 14,
+                frustration_tolerance TEXT DEFAULT 'medium',
+                last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # 11. Game History & Performance Trend Table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS game_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                pgn TEXT NOT NULL,
+                accuracy REAL DEFAULT 0.0,
+                average_acpl REAL DEFAULT 0.0,
+                move_count INTEGER DEFAULT 0,
+                played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
         conn.commit()
     logger.info("Database schema verification and table creation complete.")
+
 
 
 

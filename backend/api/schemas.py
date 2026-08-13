@@ -6,6 +6,7 @@ class AnalyzeMoveRequest(BaseModel):
     fen: str = Field(..., description="The FEN position before the player's move.")
     move: str = Field(..., description="The player's move in SAN notation (e.g., 'a3').")
     difficulty: str = Field("intermediate", description="The coaching profile/style (beginner, intermediate, advanced).")
+    user_id: Optional[str] = Field("default_user", description="The user ID for personalized coaching.")
 
 
 class AnalysisDetail(BaseModel):
@@ -44,6 +45,7 @@ class GameReviewRequest(BaseModel):
     pgn: str = Field(None, description="The raw PGN game string to analyze.")
     moves: List[str] = Field(None, description="Alternatively, a list of moves in SAN format.")
     difficulty: str = Field("intermediate", description="The coaching profile/style (beginner, intermediate, advanced).")
+    user_id: Optional[str] = Field("default_user", description="The user ID for personalized coaching.")
 
 
 class GameReviewMoveDetail(BaseModel):

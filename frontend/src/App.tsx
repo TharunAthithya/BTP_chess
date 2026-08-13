@@ -1,12 +1,26 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import type { AnalyzeMoveResponse, LearningExplainResponse, CandidateMoveExplanation } from './types';
 import { PlayerDashboard } from './components/PlayerDashboard';
 import { CacheDashboard } from './components/CacheDashboard';
+import { GameReviewPanel } from './components/GameReviewPanel';
+import { playMoveSound, playCaptureSound, playCheckSound, playCastleSound } from './services/soundEffects';
 import './App.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+
+function triggerMoveAudio(san: string) {
+  if (san.includes('+') || san.includes('#')) {
+    playCheckSound();
+  } else if (san.includes('x')) {
+    playCaptureSound();
+  } else if (san === 'O-O' || san === 'O-O-O') {
+    playCastleSound();
+  } else {
+    playMoveSound();
+  }
+}
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -26,22 +40,50 @@ function App() {
   const [response, setResponse] = useState<AnalyzeMoveResponse | null>(null);
   const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
   const [difficulty, setDifficulty] = useState<string>('intermediate');
-  const [userId] = useState<string>('default_user');
 
-  // Application Modes: play | learn | train | analysis | insights | performance
+  // --- Username / Player Identity ---
+  const [userId, setUserId] = useState<string>(() => localStorage.getItem('aura_user_id') || '');
+  const [showUsernameModal, setShowUsernameModal] = useState<boolean>(() => !localStorage.getItem('aura_user_id'));
+  const [usernameInput, setUsernameInput] = useState('');
+
+  // --- Backend Health ---
+  const [backendOnline, setBackendOnline] = useState<boolean>(true);
+
+  // Application Modes
   const [mode, setMode] = useState<AppMode>('play');
+  // Analysis sub-mode: 'move' for live analysis, 'review' for PGN review
+  const [analysisSubMode, setAnalysisSubMode] = useState<'move' | 'review'>('move');
 
   // Learning Mode State
   const [learningData, setLearningData] = useState<LearningExplainResponse | null>(null);
   const [selectedCandidate, setSelectedCandidate] = useState<CandidateMoveExplanation | null>(null);
   const [learningLoading, setLearningLoading] = useState(false);
 
-  // Training Player Color: white | black | both
+  // Training Player Color
   const [playerColor, setPlayerColor] = useState<'white' | 'black' | 'both'>('white');
 
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
+
+  // Move list for PGN notation panel
+  const [moveList, setMoveList] = useState<string[]>([]);
+
+  // Pawn promotion dialog
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(null);
+
+  // Eval history for analysis mode chart
+  const [evalHistory, setEvalHistory] = useState<{ move: string; cp: number }[]>([]);
+
+  // History FEN array & Step index for move stepping & replay
+  const [historyFens, setHistoryFens] = useState<string[]>([gameRef.current.fen()]);
+  const [currentStep, setCurrentStep] = useState<number>(0);
+
+  function stepTo(targetStep: number) {
+    if (targetStep < 0 || targetStep >= historyFens.length) return;
+    setCurrentStep(targetStep);
+    setGameFen(historyFens[targetStep]);
+  }
 
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -57,6 +99,109 @@ function App() {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatHistory, chatLoading]);
+
+  // Health check on mount
+  useEffect(() => {
+    const checkHealth = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/health`, { signal: AbortSignal.timeout(3000) });
+        setBackendOnline(res.ok);
+      } catch {
+        setBackendOnline(false);
+      }
+    };
+    checkHealth();
+  }, []);
+
+  function resetBoard() {
+    gameRef.current = new Chess();
+    setGameFen(gameRef.current.fen());
+    setMoveList([]);
+    setEvalHistory([]);
+    setResponse(null);
+    setError(null);
+  }
+
+  // Keyboard Navigation Shortcuts (Arrows to step moves, F to flip, R to reset)
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        setCurrentStep(prev => {
+          const next = Math.max(0, prev - 1);
+          setGameFen(historyFens[next] || gameRef.current.fen());
+          return next;
+        });
+      } else if (e.key === 'ArrowRight') {
+        setCurrentStep(prev => {
+          const next = Math.min(historyFens.length - 1, prev + 1);
+          setGameFen(historyFens[next] || gameRef.current.fen());
+          return next;
+        });
+      } else if (e.key === 'Home') {
+        setCurrentStep(0);
+        setGameFen(historyFens[0] || gameRef.current.fen());
+      } else if (e.key === 'End') {
+        const last = historyFens.length - 1;
+        setCurrentStep(last);
+        setGameFen(historyFens[last] || gameRef.current.fen());
+      } else if (e.key === 'f' || e.key === 'F') {
+        setBoardOrientation(prev => prev === 'white' ? 'black' : 'white');
+      } else if (e.key === 'r' || e.key === 'R') {
+        handleReset();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [historyFens]);
+
+  // Username confirmation
+  function confirmUsername() {
+    const name = usernameInput.trim().replace(/\s+/g, '_').toLowerCase() || 'player';
+    localStorage.setItem('aura_user_id', name);
+    setUserId(name);
+    setShowUsernameModal(false);
+  }
+
+  // PGN export helper
+  function exportPGN() {
+    const pgn = gameRef.current.pgn();
+    navigator.clipboard.writeText(pgn).catch(() => {
+      const el = document.createElement('textarea');
+      el.value = pgn;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+    });
+  }
+
+  // Complete promotion after piece selection
+  function completePromotion(piece: 'q' | 'r' | 'b' | 'n') {
+    if (!pendingPromotion) return;
+    const game = gameRef.current;
+    const fenBefore = game.fen();
+    try {
+      const move = game.move({ from: pendingPromotion.from, to: pendingPromotion.to, promotion: piece });
+      if (move) {
+        triggerMoveAudio(move.san);
+        const postFen = game.fen();
+        setGameFen(postFen);
+        setMoveList(prev => [...prev, move.san]);
+        setHistoryFens(prev => [...prev, postFen]);
+        setCurrentStep(prev => prev + 1);
+        if (mode === 'play' || mode === 'train') {
+          triggerTrainingMove(game.fen(), move.san);
+        } else if (mode === 'analysis') {
+          setBoardOrientation(game.turn() === 'w' ? 'white' : 'black');
+          triggerAnalysis(fenBefore, move.san);
+        }
+      }
+    } catch { /* ignore */ }
+    setPendingPromotion(null);
+  }
 
   // Fetch Learning Mode Candidate Explanations
   async function triggerLearningExplanation(fen: string) {
@@ -126,6 +271,8 @@ function App() {
 
       const data: AnalyzeMoveResponse = await res.json();
       setResponse(data);
+      // Track eval history for chart
+      setEvalHistory(prev => [...prev, { move: sanMove, cp: data.analysis.evaluation_after_cp }]);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to connect to the analysis backend.');
@@ -275,8 +422,11 @@ function App() {
           try {
             const coachMoveObj = gameRef.current.move(data.coach_move);
             if (coachMoveObj) {
+              triggerMoveAudio(coachMoveObj.san);
               const postCoachFen = gameRef.current.fen();
               setGameFen(postCoachFen);
+              setHistoryFens(prev => [...prev, postCoachFen]);
+              setCurrentStep(prev => prev + 1);
               
               if (gameRef.current.isCheckmate()) {
                 setChatHistory(prev => [
@@ -324,21 +474,32 @@ function App() {
     }
 
     const isPromotion =
-      piece.toLowerCase() === 'p' &&
-      ((sourceSquare[1] === '7' && targetSquare[1] === '8') ||
-        (sourceSquare[1] === '2' && targetSquare[1] === '1'));
+      piece.toLowerCase().endsWith('p') &&
+      ((currentTurn === 'w' && sourceSquare[1] === '7' && targetSquare[1] === '8') ||
+        (currentTurn === 'b' && sourceSquare[1] === '2' && targetSquare[1] === '1'));
+
+    // Verify move is legal before doing anything (check without promotion)
+    const testGame = new Chess(fenBefore);
+    const legalMoves = testGame.moves({ verbose: true });
+    const isLegal = legalMoves.some(m => m.from === sourceSquare && m.to === targetSquare);
+    if (!isLegal) return false;
+
+    // If promotion, open dialog instead of auto-queening
+    if (isPromotion) {
+      setPendingPromotion({ from: sourceSquare, to: targetSquare });
+      return true;
+    }
 
     try {
-      const move = game.move({
-        from: sourceSquare,
-        to: targetSquare,
-        promotion: isPromotion ? 'q' : undefined,
-      });
-
+      const move = game.move({ from: sourceSquare, to: targetSquare });
       if (!move) return false;
 
+      triggerMoveAudio(move.san);
       const fenAfter = game.fen();
       setGameFen(fenAfter);
+      setMoveList(prev => [...prev, move.san]);
+      setHistoryFens(prev => [...prev, fenAfter]);
+      setCurrentStep(prev => prev + 1);
 
       if (mode === 'play' || mode === 'train') {
         triggerTrainingMove(fenAfter, move.san);
@@ -395,13 +556,19 @@ function App() {
   // Reset board
   function handleReset() {
     gameRef.current = new Chess();
-    setGameFen(gameRef.current.fen());
+    const startFen = gameRef.current.fen();
+    setGameFen(startFen);
+    setHistoryFens([startFen]);
+    setCurrentStep(0);
     setResponse(null);
     setError(null);
     setLoading(false);
     setChatLoading(false);
     setLearningData(null);
     setSelectedCandidate(null);
+    setMoveList([]);
+    setEvalHistory([]);
+    setPendingPromotion(null);
 
     if (mode === 'learn') {
       triggerLearningExplanation(gameRef.current.fen());
@@ -463,6 +630,58 @@ function App() {
 
   return (
     <div className="aura-layout">
+      {/* Username Setup Modal */}
+      {showUsernameModal && (
+        <div className="modal-overlay">
+          <div className="username-modal">
+            <div className="username-modal-icon">⚡</div>
+            <h2>Welcome to Aura Chess AI</h2>
+            <p>Enter your player name to get personalized coaching and track your progress.</p>
+            <input
+              type="text"
+              className="username-input"
+              placeholder="e.g. Magnus, knight_rider, player1..."
+              value={usernameInput}
+              onChange={e => setUsernameInput(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && confirmUsername()}
+              autoFocus
+            />
+            <button className="btn-aura-action" onClick={confirmUsername}>
+              🚀 Start Playing
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pawn Promotion Dialog */}
+      {pendingPromotion && (
+        <div className="modal-overlay">
+          <div className="promotion-modal">
+            <h3>♟️ Pawn Promotion</h3>
+            <p>Choose a piece to promote to:</p>
+            <div className="promotion-choices">
+              {(['q', 'r', 'b', 'n'] as const).map(p => {
+                const icons: Record<string, string> = { q: '♛', r: '♜', b: '♝', n: '♞' };
+                const names: Record<string, string> = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
+                return (
+                  <button key={p} className="promotion-piece-btn" onClick={() => completePromotion(p)}>
+                    <span className="promo-icon">{icons[p]}</span>
+                    <span>{names[p]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Backend Offline Banner */}
+      {!backendOnline && (
+        <div className="backend-offline-banner">
+          ⚠️ Backend server is offline — start the FastAPI server to enable AI coaching.
+        </div>
+      )}
+
       {/* 1. Left Navigation Sidebar */}
       <aside className="aura-sidebar">
         <div className="brand-container">
@@ -525,6 +744,11 @@ function App() {
 
         {/* Bottom Controls */}
         <div className="sidebar-footer">
+          <div className="sidebar-user-pill">
+            <span className="user-pill-icon">👤</span>
+            <span className="user-pill-name">{userId || 'Guest'}</span>
+            <button className="user-pill-change" onClick={() => setShowUsernameModal(true)} title="Change player">✎</button>
+          </div>
           <div className="sidebar-control-group">
             <label>Coach Personality:</label>
             <select
@@ -543,6 +767,9 @@ function App() {
             </button>
             <button className="btn-reset-action" onClick={handleReset}>
               ↺ Reset
+            </button>
+            <button className="btn-ghost-action" onClick={exportPGN} title="Copy PGN to clipboard" style={{ gridColumn: '1 / -1' }}>
+              📋 Copy PGN
             </button>
           </div>
         </div>
@@ -651,6 +878,84 @@ function App() {
                 {isCheckmate && <span className="tag-checkmate">CHECKMATE</span>}
                 {isStalemate && <span className="tag-draw">STALEMATE</span>}
               </div>
+
+              {/* Move Stepping & History Replay Bar */}
+              <div className="stepping-bar">
+                <button
+                  className="step-btn"
+                  onClick={() => stepTo(0)}
+                  disabled={currentStep <= 0}
+                  title="First position (Home)"
+                >
+                  ⏮
+                </button>
+                <button
+                  className="step-btn"
+                  onClick={() => stepTo(currentStep - 1)}
+                  disabled={currentStep <= 0}
+                  title="Previous move (← Left Arrow)"
+                >
+                  ◀
+                </button>
+                <div className="step-indicator">
+                  <span>
+                    {currentStep === 0 ? 'Start' : `Move ${currentStep} / ${historyFens.length - 1}`}
+                  </span>
+                </div>
+                <button
+                  className="step-btn"
+                  onClick={() => stepTo(currentStep + 1)}
+                  disabled={currentStep >= historyFens.length - 1}
+                  title="Next move (→ Right Arrow)"
+                >
+                  ▶
+                </button>
+                <button
+                  className="step-btn"
+                  onClick={() => stepTo(historyFens.length - 1)}
+                  disabled={currentStep >= historyFens.length - 1}
+                  title="Latest move (End)"
+                >
+                  ⏭
+                </button>
+              </div>
+
+              {/* Move List Notation Panel */}
+              {moveList.length > 0 && (
+                <div className="move-notation-panel">
+                  <div className="move-notation-header">
+                    <span>📜 Move History</span>
+                    <span className="move-count">{Math.ceil(moveList.length / 2)} moves</span>
+                  </div>
+                  <div className="move-notation-body">
+                    {Array.from({ length: Math.ceil(moveList.length / 2) }, (_, i) => {
+                      const whiteIndex = i * 2 + 1;
+                      const blackIndex = i * 2 + 2;
+                      return (
+                        <div key={i} className="move-pair">
+                          <span className="move-num">{i + 1}.</span>
+                          <span
+                            className={`move-san white-move ${currentStep === whiteIndex ? 'active-step' : ''}`}
+                            onClick={() => stepTo(whiteIndex)}
+                            title={`Jump to move ${whiteIndex}`}
+                          >
+                            {moveList[i * 2]}
+                          </span>
+                          {moveList[i * 2 + 1] && (
+                            <span
+                              className={`move-san black-move ${currentStep === blackIndex ? 'active-step' : ''}`}
+                              onClick={() => stepTo(blackIndex)}
+                              title={`Jump to move ${blackIndex}`}
+                            >
+                              {moveList[i * 2 + 1]}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Right Stage: Interactive Action & Coaching Panel */}
@@ -877,65 +1182,114 @@ function App() {
               {/* Mode: Analysis (Stockfish Review) */}
               {mode === 'analysis' && (
                 <div className="panel-mode-view">
-                  <div className="panel-header">
-                    <h3>🔍 Stockfish Engine Game Review</h3>
-                    <p className="panel-sub">Make moves on board for instant Stockfish evaluation & Gemini coaching analysis.</p>
+                  {/* Sub-mode tabs */}
+                  <div className="analysis-sub-tabs">
+                    <button
+                      className={`sub-tab-btn ${analysisSubMode === 'move' ? 'active' : ''}`}
+                      onClick={() => setAnalysisSubMode('move')}
+                    >🔍 Live Analysis</button>
+                    <button
+                      className={`sub-tab-btn ${analysisSubMode === 'review' ? 'active' : ''}`}
+                      onClick={() => setAnalysisSubMode('review')}
+                    >📋 Game Review</button>
                   </div>
 
-                  {!response && !error && (
-                    <div className="empty-analysis">
-                      <div className="empty-icon">🔍</div>
-                      <h3>Make a Move on the Board</h3>
-                      <p>Stockfish will evaluate the move and Gemini will generate coaching takeaways.</p>
-                    </div>
+                  {/* Live Move Analysis sub-mode */}
+                  {analysisSubMode === 'move' && (
+                    <>
+                      <div className="panel-header" style={{ marginTop: '12px' }}>
+                        <p className="panel-sub">Make moves on board for instant Stockfish evaluation & AI coaching.</p>
+                      </div>
+
+                      {/* Eval chart */}
+                      {evalHistory.length >= 2 && (() => {
+                        const W = 300, H = 80, PAD = 8;
+                        const vals = evalHistory.map(e => e.cp);
+                        const minV = Math.max(-800, Math.min(...vals));
+                        const maxV = Math.min(800, Math.max(...vals));
+                        const range = Math.max(200, maxV - minV);
+                        const toX = (i: number) => PAD + (i / (vals.length - 1)) * (W - PAD * 2);
+                        const toY = (v: number) => PAD + (1 - (Math.max(minV, Math.min(maxV, v)) - minV) / range) * (H - PAD * 2);
+                        const zeroY = toY(0);
+                        const pts = vals.map((v, i) => `${toX(i)},${toY(v)}`).join(' ');
+                        const area = `${toX(0)},${H - PAD} ${pts} ${toX(vals.length - 1)},${H - PAD}`;
+                        return (
+                          <div className="eval-sparkline-wrap">
+                            <span className="eval-sparkline-label">Eval Curve</span>
+                            <svg viewBox={`0 0 ${W} ${H}`} className="eval-sparkline-svg" preserveAspectRatio="none">
+                              <line x1={PAD} y1={zeroY} x2={W - PAD} y2={zeroY} stroke="rgba(255,255,255,0.12)" strokeWidth="1" strokeDasharray="3,3" />
+                              <polygon points={area} fill="rgba(99,102,241,0.12)" />
+                              <polyline points={pts} fill="none" stroke="rgba(139,92,246,0.85)" strokeWidth="1.5" strokeLinejoin="round" />
+                              {vals.map((v, i) => evalHistory[i] && ['blunder', 'mistake'].includes((response?.analysis?.classification || '')) && i === vals.length - 1 ? (
+                                <circle key={i} cx={toX(i)} cy={toY(v)} r={3} fill="#ef4444" opacity={0.9} />
+                              ) : null)}
+                            </svg>
+                          </div>
+                        );
+                      })()}
+
+                      {!response && !error && (
+                        <div className="empty-analysis">
+                          <div className="empty-icon">🔍</div>
+                          <h3>Make a Move on the Board</h3>
+                          <p>Stockfish will evaluate the move and Gemini will generate coaching takeaways.</p>
+                        </div>
+                      )}
+
+                      {response && (
+                        <div className="analysis-results">
+                          <div className="eval-summary-header">
+                            <span className={`badge ${getClassificationBadgeClass(response.analysis.classification)}`}>
+                              {response.analysis.classification.toUpperCase()}
+                            </span>
+                            <div className="move-summary-title">"{response.coaching.summary}"</div>
+                          </div>
+
+                          <div className="eval-stats-row">
+                            <div className="eval-stat-box">
+                              <span>Before</span>
+                              <strong>{formatEval(response.analysis.evaluation_before_cp)}</strong>
+                            </div>
+                            <div className="eval-stat-box">
+                              <span>After</span>
+                              <strong>{formatEval(response.analysis.evaluation_after_cp)}</strong>
+                            </div>
+                            <div className="eval-stat-box">
+                              <span>Loss</span>
+                              <strong className="loss">{response.analysis.centipawn_loss} cp</strong>
+                            </div>
+                          </div>
+
+                          <div className="coaching-cards">
+                            {response.analysis.player_move !== response.analysis.best_move && response.coaching.why_played_move_is_weaker && (
+                              <div className="coach-card weaker">
+                                <h4>Why Played Move is Weaker</h4>
+                                <p>{response.coaching.why_played_move_is_weaker}</p>
+                              </div>
+                            )}
+
+                            <div className="coach-card better">
+                              <h4>Why Engine Move is Better</h4>
+                              <p>{response.coaching.why_best_move_is_better}</p>
+                            </div>
+
+                            <div className="coach-card concept">
+                              <h4>💡 Key Concept</h4>
+                              <p>{response.coaching.key_concept}</p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
 
-                  {response && (
-                    <div className="analysis-results">
-                      <div className="eval-summary-header">
-                        <span className={`badge ${getClassificationBadgeClass(response.analysis.classification)}`}>
-                          {response.analysis.classification.toUpperCase()}
-                        </span>
-                        <div className="move-summary-title">"{response.coaching.summary}"</div>
-                      </div>
-
-                      <div className="eval-stats-row">
-                        <div className="eval-stat-box">
-                          <span>Before</span>
-                          <strong>{formatEval(response.analysis.evaluation_before_cp)}</strong>
-                        </div>
-                        <div className="eval-stat-box">
-                          <span>After</span>
-                          <strong>{formatEval(response.analysis.evaluation_after_cp)}</strong>
-                        </div>
-                        <div className="eval-stat-box">
-                          <span>Loss</span>
-                          <strong className="loss">{response.analysis.centipawn_loss} cp</strong>
-                        </div>
-                      </div>
-
-                      <div className="coaching-cards">
-                        {response.analysis.player_move !== response.analysis.best_move && response.coaching.why_played_move_is_weaker && (
-                          <div className="coach-card weaker">
-                            <h4>Why Played Move is Weaker</h4>
-                            <p>{response.coaching.why_played_move_is_weaker}</p>
-                          </div>
-                        )}
-
-                        <div className="coach-card better">
-                          <h4>Why Engine Move is Better</h4>
-                          <p>{response.coaching.why_best_move_is_better}</p>
-                        </div>
-
-                        <div className="coach-card concept">
-                          <h4>💡 Key Concept</h4>
-                          <p>{response.coaching.key_concept}</p>
-                        </div>
-                      </div>
-                    </div>
+                  {/* PGN Game Review sub-mode */}
+                  {analysisSubMode === 'review' && (
+                    <GameReviewPanel apiBaseUrl={API_BASE_URL} difficulty={difficulty} userId={userId} />
                   )}
                 </div>
               )}
+
             </aside>
           </div>
         )}
