@@ -1,14 +1,46 @@
 import React, { useEffect, useState } from 'react';
 import type { PlayerProfile, CoachMemory } from '../types';
 
+interface DnaTrait {
+  trait_name: string;
+  value: number;
+  confidence: number;
+  trend: string;
+  evidence_count: number;
+}
+
 interface PlayerDashboardProps {
   userId: string;
   apiBaseUrl: string;
 }
 
+interface GameRecord {
+  id: number;
+  user_id: string;
+  pgn: string;
+  accuracy: number;
+  average_acpl: number;
+  move_count: number;
+  played_at: string;
+}
+
+interface SrsItem {
+  trait_name: string;
+  display_name: string;
+  value: number;
+  confidence: number;
+  trend: string;
+  interval_days: number;
+  priority: string;
+  recommended_drill: string;
+}
+
 export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ userId, apiBaseUrl }) => {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [memories, setMemories] = useState<CoachMemory[]>([]);
+  const [dnaTraits, setDnaTraits] = useState<DnaTrait[]>([]);
+  const [gameHistory, setGameHistory] = useState<GameRecord[]>([]);
+  const [srsItems, setSrsItems] = useState<SrsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -16,9 +48,12 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ userId, apiBas
     setLoading(true);
     setError(null);
     try {
-      const [profRes, memRes] = await Promise.all([
+      const [profRes, memRes, dnaRes, gamesRes, srsRes] = await Promise.all([
         fetch(`${apiBaseUrl}/api/player/${userId}`),
-        fetch(`${apiBaseUrl}/api/player/${userId}/memories?limit=10`)
+        fetch(`${apiBaseUrl}/api/player/${userId}/memories?limit=10`),
+        fetch(`${apiBaseUrl}/api/player/${userId}/dna`),
+        fetch(`${apiBaseUrl}/api/player/${userId}/games?limit=10`),
+        fetch(`${apiBaseUrl}/api/player/${userId}/srs`),
       ]);
 
       if (!profRes.ok) throw new Error('Failed to load player profile');
@@ -28,6 +63,21 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ userId, apiBas
       if (memRes.ok) {
         const memData: CoachMemory[] = await memRes.json();
         setMemories(memData);
+      }
+
+      if (dnaRes.ok) {
+        const dnaData = await dnaRes.json();
+        setDnaTraits(dnaData.traits || []);
+      }
+
+      if (gamesRes.ok) {
+        const gamesData = await gamesRes.json();
+        setGameHistory(gamesData.games || []);
+      }
+
+      if (srsRes.ok) {
+        const srsData = await srsRes.json();
+        setSrsItems(srsData.srs_schedule || []);
       }
     } catch (err: any) {
       console.error(err);
@@ -212,6 +262,109 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ userId, apiBas
             ))}
           </ul>
         </div>
+      </div>
+
+      {/* Spaced Repetition (SRS) Adaptive Schedule */}
+      {srsItems.length > 0 && (
+        <div className="exp-card srs-card">
+          <h3>🎯 Spaced Repetition (SRS) Review Schedule</h3>
+          <p className="panel-sub" style={{ marginBottom: '14px', fontSize: '0.8rem', opacity: 0.7 }}>
+            Ebbinghaus forgetting-curve scheduled drills tailored to your confidence & performance.
+          </p>
+          <div className="ratings-grid">
+            {srsItems.map((item) => {
+              const pillCls = item.priority === 'High' ? 'loss' : item.priority === 'Medium' ? 'highlight-loss' : '';
+              return (
+                <div key={item.trait_name} className="rating-pill">
+                  <span className="rating-label">{item.display_name}</span>
+                  <span className={`rating-score ${pillCls}`}>
+                    {item.priority === 'High' ? '🔴 Due Today' : item.priority === 'Medium' ? '🟡 Due in 3d' : '🟢 Mastered'}
+                  </span>
+                  <span className="rating-acc">({item.recommended_drill})</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* DNA Traits Profile */}
+      <div className="exp-card dna-card">
+        <h3>🧬 DNA Skill Profile</h3>
+        <p className="panel-sub" style={{ marginBottom: '16px', fontSize: '0.8rem', opacity: 0.7 }}>
+          Bayesian confidence-weighted skill estimates — updated after every game.
+        </p>
+        {dnaTraits.length === 0 ? (
+          <p className="text-muted">No DNA data yet. Play games to build your skill profile.</p>
+        ) : (
+          <div className="dna-traits-grid">
+            {dnaTraits.map((trait) => {
+              const trendIcon = trait.trend === 'improving' ? '↑' : trait.trend === 'declining' ? '↓' : '→';
+              const trendCls = trait.trend === 'improving' ? 'trend-up' : trait.trend === 'declining' ? 'trend-down' : 'trend-stable';
+              const label = trait.trait_name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+              return (
+                <div key={trait.trait_name} className="dna-trait-row">
+                  <div className="dna-trait-header">
+                    <span className="dna-trait-name">{label}</span>
+                    <span className={`dna-trend ${trendCls}`}>{trendIcon}</span>
+                    <span className="dna-evidence">n={trait.evidence_count}</span>
+                  </div>
+                  <div className="dna-bars">
+                    <div className="dna-bar-wrap" title={`Skill: ${trait.value.toFixed(1)}`}>
+                      <div className="dna-bar-label">Skill</div>
+                      <div className="dna-bar-bg">
+                        <div className="dna-bar-fill skill" style={{ width: `${trait.value}%` }} />
+                      </div>
+                      <span className="dna-bar-val">{trait.value.toFixed(0)}</span>
+                    </div>
+                    <div className="dna-bar-wrap" title={`Confidence: ${trait.confidence.toFixed(1)}%`}>
+                      <div className="dna-bar-label">Confidence</div>
+                      <div className="dna-bar-bg">
+                        <div className="dna-bar-fill confidence" style={{ width: `${trait.confidence}%` }} />
+                      </div>
+                      <span className="dna-bar-val">{trait.confidence.toFixed(0)}%</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Game History & Performance Trend */}
+      <div className="exp-card history-card">
+        <h3>📜 Game History & Performance Trend</h3>
+        {gameHistory.length === 0 ? (
+          <p className="text-muted">No game history recorded yet. Review games in Analysis Mode to build your performance history.</p>
+        ) : (
+          <div className="game-history-section">
+            <div className="move-table-wrap" style={{ marginTop: '12px' }}>
+              <table className="move-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Moves</th>
+                    <th>Accuracy</th>
+                    <th>Avg ACPL</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {gameHistory.map((g, idx) => (
+                    <tr key={g.id || idx}>
+                      <td>#{gameHistory.length - idx}</td>
+                      <td>{g.played_at ? g.played_at.slice(0, 10) : 'Recent'}</td>
+                      <td>{g.move_count} moves</td>
+                      <td><strong style={{ color: 'var(--accent-emerald)' }}>{g.accuracy.toFixed(1)}%</strong></td>
+                      <td className={g.average_acpl > 50 ? 'loss' : ''}>{g.average_acpl.toFixed(1)} cp</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Coach Memories */}

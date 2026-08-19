@@ -203,12 +203,17 @@ def compute_game_metrics(analysis_results: List[Dict[str, Any]]) -> Dict[str, An
     avg_cp_loss = total_cp_loss / len(analysis_results)
     
     # Accuracy formula: Chess.com-like exponential decay
-    # e.g., accuracy = 100 * exp(-0.005 * avg_cp_loss)
     overall_accuracy = 100.0 * math.exp(-0.0055 * avg_cp_loss)
+
+    # Identify Opening
+    move_sans = [res["player_move"] for res in analysis_results]
+    from services.opening_book import identify_opening_from_moves
+    opening_info = identify_opening_from_moves(move_sans)
 
     return {
         "overall_accuracy": round(overall_accuracy, 2),
         "average_centipawn_loss": round(avg_cp_loss, 2),
         "best_move": best_move_played,
-        "worst_move": worst_move_played
+        "worst_move": worst_move_played,
+        "opening": opening_info
     }

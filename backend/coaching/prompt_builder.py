@@ -1,13 +1,57 @@
 import json
 
 
-def build_coaching_prompt(analysis: dict, difficulty: str = "intermediate", feedback: str = "") -> str:
+def build_coaching_prompt(
+    analysis: dict,
+    difficulty: str = "intermediate",
+    feedback: str = "",
+    user_id: str = "default_user"
+) -> str:
     """
     Builds the prompt text to send to Gemini.
     
-    Includes the structured Stockfish analysis and explicit coaching rules/guidelines.
+    Includes the structured Stockfish analysis, System Prompt v3, and Player DNA Engine state.
     """
     analysis_json = json.dumps(analysis, indent=2)
+
+    # Fetch Player DNA v3 context
+    dna_context = ""
+    try:
+        from coaching.system_prompt_v3 import SYSTEM_PROMPT_V3, build_dna_context_snippet
+        from services.player_dna import (
+            get_player_dna_traits,
+            get_active_coaching_goal,
+            get_active_hypotheses,
+            get_latest_opportunity_summary,
+            select_pedagogical_mode,
+            generate_narrative_memory,
+            get_meta_learning_profile
+        )
+        from services.player_profile import get_player_profile
+
+        profile = get_player_profile(user_id)
+        games_played = profile.get("games_played", 1)
+        player_rating = profile.get("rating", 1250)
+
+        traits = get_player_dna_traits(user_id, player_rating)
+        active_goal = get_active_coaching_goal(user_id, games_played)
+        hypotheses = get_active_hypotheses(user_id)
+        opp_summary = get_latest_opportunity_summary(user_id)
+        teaching_mode = select_pedagogical_mode(user_id, concept_maturity="review")
+        narrative_mem = generate_narrative_memory(user_id, games_played)
+
+        dna_snippet = build_dna_context_snippet(
+            dna_traits=traits,
+            active_goal=active_goal,
+            hypotheses=hypotheses,
+            opportunity_track=opp_summary,
+            teaching_mode=teaching_mode,
+            narrative_memory=narrative_mem,
+            games_played=games_played
+        )
+        dna_context = f"{SYSTEM_PROMPT_V3}\n\n{dna_snippet}"
+    except Exception as err:
+        dna_context = f"Coaching Engine Context: Standard Mode. {err}"
 
     # Style guidelines based on difficulty
     difficulty_val = (difficulty or "intermediate").lower()
@@ -25,7 +69,9 @@ def build_coaching_prompt(analysis: dict, difficulty: str = "intermediate", feed
 - Include positional and tactical explanations.
 - Mention central control, king safety, piece activity, development, and tactical motifs (forks, pins, skewers) when clearly supported by the engine lines."""
 
-    prompt = f"""You are a chess coach. Your goal is to explain a chess position and a player's move to a student.
+    prompt = f"""{dna_context}
+
+You are a chess coach. Your goal is to explain a chess position and a player's move to a student.
 
 For this request, you must adapt your coaching to a student at the {difficulty_val.upper()} level. Follow these style instructions:
 {style_guideline}

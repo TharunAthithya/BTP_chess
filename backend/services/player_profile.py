@@ -33,30 +33,30 @@ def get_player_profile(user_id: str) -> Dict[str, Any]:
         now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
         default_record = {
             "user_id": user_id,
-            "rating": 1250,
-            "games_played": 8,
+            "rating": 1200,
+            "games_played": 0,
             "learning_level": "Intermediate",
             "difficulty": "intermediate",
-            "overall_accuracy": 82.5,
-            "average_accuracy": 82.5,
-            "average_acpl": 22.4,
-            "opening_accuracy": 86.2,
-            "middlegame_accuracy": 79.8,
-            "endgame_accuracy": 81.5,
-            "aggression_score": 0.65,
-            "piece_safety": 0.78,
-            "king_safety": 0.82,
-            "queen_safety": 0.88,
-            "opening_rating": 1265,
-            "middlegame_rating": 1240,
-            "endgame_rating": 1245,
-            "tactical_rating": 1260,
-            "strategic_rating": 1235,
-            "preferred_openings": json.dumps(["King's Pawn Game", "Sicilian Defense"]),
-            "preferred_piece_trades": json.dumps(["Knight for Bishop"]),
-            "strengths": json.dumps(["Solid Opening Preparation", "Piece Safety Awareness", "Center Control"]),
-            "weaknesses": json.dumps(["Rook Endgame Pawn Structure", "Time Pressure Oversights"]),
-            "coach_notes": "Active player with solid tactical instincts. Recommended focus: conversion in technical endgames.",
+            "overall_accuracy": 0.0,
+            "average_accuracy": 0.0,
+            "average_acpl": 0.0,
+            "opening_accuracy": 0.0,
+            "middlegame_accuracy": 0.0,
+            "endgame_accuracy": 0.0,
+            "aggression_score": 0.5,
+            "piece_safety": 0.5,
+            "king_safety": 0.5,
+            "queen_safety": 0.5,
+            "opening_rating": 1200,
+            "middlegame_rating": 1200,
+            "endgame_rating": 1200,
+            "tactical_rating": 1200,
+            "strategic_rating": 1200,
+            "preferred_openings": json.dumps([]),
+            "preferred_piece_trades": json.dumps([]),
+            "strengths": json.dumps([]),
+            "weaknesses": json.dumps([]),
+            "coach_notes": "",
             "last_updated": now_str
         }
         database.insert("player_profiles", default_record, overwrite=True)
@@ -112,30 +112,30 @@ def reset_player_profile(user_id: str) -> Dict[str, Any]:
     now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
     default_record = {
         "user_id": user_id,
-        "rating": 1250,
-        "games_played": 8,
+        "rating": 1200,
+        "games_played": 0,
         "learning_level": "Intermediate",
         "difficulty": "intermediate",
-        "overall_accuracy": 82.5,
-        "average_accuracy": 82.5,
-        "average_acpl": 22.4,
-        "opening_accuracy": 86.2,
-        "middlegame_accuracy": 79.8,
-        "endgame_accuracy": 81.5,
-        "aggression_score": 0.65,
-        "piece_safety": 0.78,
-        "king_safety": 0.82,
-        "queen_safety": 0.88,
-        "opening_rating": 1265,
-        "middlegame_rating": 1240,
-        "endgame_rating": 1245,
-        "tactical_rating": 1260,
-        "strategic_rating": 1235,
-        "preferred_openings": json.dumps(["King's Pawn Game", "Sicilian Defense"]),
-        "preferred_piece_trades": json.dumps(["Knight for Bishop"]),
-        "strengths": json.dumps(["Solid Opening Preparation", "Piece Safety Awareness", "Center Control"]),
-        "weaknesses": json.dumps(["Rook Endgame Pawn Structure", "Time Pressure Oversights"]),
-        "coach_notes": "Active player with solid tactical instincts. Recommended focus: conversion in technical endgames.",
+        "overall_accuracy": 0.0,
+        "average_accuracy": 0.0,
+        "average_acpl": 0.0,
+        "opening_accuracy": 0.0,
+        "middlegame_accuracy": 0.0,
+        "endgame_accuracy": 0.0,
+        "aggression_score": 0.5,
+        "piece_safety": 0.5,
+        "king_safety": 0.5,
+        "queen_safety": 0.5,
+        "opening_rating": 1200,
+        "middlegame_rating": 1200,
+        "endgame_rating": 1200,
+        "tactical_rating": 1200,
+        "strategic_rating": 1200,
+        "preferred_openings": json.dumps([]),
+        "preferred_piece_trades": json.dumps([]),
+        "strengths": json.dumps([]),
+        "weaknesses": json.dumps([]),
+        "coach_notes": "",
         "last_updated": now_str
     }
     database.insert("player_profiles", default_record, overwrite=True)
@@ -280,10 +280,10 @@ def update_player_profile_from_game(user_id: str, analysis_results: List[Dict[st
     return get_player_profile(user_id)
 
 
-def update_player_profile_from_move(user_id: str, analysis_result: Dict[str, Any]) -> Dict[str, Any]:
+def update_player_profile_from_move(user_id: str, analysis_result: Dict[str, Any], move_number: int = 0) -> Dict[str, Any]:
     """
     Updates player profile statistics dynamically after a single move analysis.
-    Calculates centipawn loss, accuracy %, safety metrics, ratings, strengths & weaknesses.
+    Detects game phase from move_number to correctly update per-phase accuracy.
     """
     current_profile = get_player_profile(user_id)
     
@@ -307,27 +307,49 @@ def update_player_profile_from_move(user_id: str, analysis_result: Dict[str, Any
     move_queen_safety = max(0.0, min(1.0, 1.0 - (is_blunder * 0.2)))
     move_aggression = min(1.0, is_capture_check * 0.8 + 0.3)
     
-    # Running averages
-    prev_acc = current_profile.get("overall_accuracy") or 80.0
-    prev_acpl = current_profile.get("average_acpl") or 25.0
+    # Running averages for overall
+    prev_acc = current_profile.get("overall_accuracy") or 0.0
+    prev_acpl = current_profile.get("average_acpl") or 0.0
     new_acc = round((1 - w) * prev_acc + w * move_acc, 2)
     new_acpl = round((1 - w) * prev_acpl + w * cp_loss, 2)
     
-    new_piece_safety = round((1 - w) * (current_profile.get("piece_safety") or 0.6) + w * move_piece_safety, 2)
-    new_king_safety = round((1 - w) * (current_profile.get("king_safety") or 0.6) + w * move_king_safety, 2)
-    new_queen_safety = round((1 - w) * (current_profile.get("queen_safety") or 0.6) + w * move_queen_safety, 2)
+    new_piece_safety = round((1 - w) * (current_profile.get("piece_safety") or 0.5) + w * move_piece_safety, 2)
+    new_king_safety = round((1 - w) * (current_profile.get("king_safety") or 0.5) + w * move_king_safety, 2)
+    new_queen_safety = round((1 - w) * (current_profile.get("queen_safety") or 0.5) + w * move_queen_safety, 2)
     new_aggression = round((1 - w) * (current_profile.get("aggression_score") or 0.5) + w * move_aggression, 2)
     
+    # --- PHASE-AWARE ACCURACY UPDATE ---
+    # Detect which game phase this move belongs to by move number
+    prev_open_acc = current_profile.get("opening_accuracy") or 0.0
+    prev_mid_acc = current_profile.get("middlegame_accuracy") or 0.0
+    prev_end_acc = current_profile.get("endgame_accuracy") or 0.0
+
+    if move_number <= 8 or move_number == 0:
+        # Opening phase (moves 1-8, or unknown)
+        new_open_acc = round((1 - w) * prev_open_acc + w * move_acc, 2)
+        new_mid_acc = prev_mid_acc
+        new_end_acc = prev_end_acc
+    elif move_number <= 30:
+        # Middlegame phase (moves 9-30)
+        new_open_acc = prev_open_acc
+        new_mid_acc = round((1 - w) * prev_mid_acc + w * move_acc, 2)
+        new_end_acc = prev_end_acc
+    else:
+        # Endgame phase (moves 31+)
+        new_open_acc = prev_open_acc
+        new_mid_acc = prev_mid_acc
+        new_end_acc = round((1 - w) * prev_end_acc + w * move_acc, 2)
+
     # Rating adjustment
     rating_delta = int((move_acc - 75.0) * 0.3)
     new_rating = max(800, min(2800, current_profile.get("rating", 1200) + rating_delta))
-    new_open_rating = max(800, min(2800, current_profile.get("opening_rating", 1200) + rating_delta))
-    new_middle_rating = max(800, min(2800, current_profile.get("middlegame_rating", 1200) + rating_delta))
-    new_end_rating = max(800, min(2800, current_profile.get("endgame_rating", 1200) + rating_delta))
+    new_open_rating = max(800, min(2800, current_profile.get("opening_rating", 1200) + (rating_delta if move_number <= 8 else 0)))
+    new_middle_rating = max(800, min(2800, current_profile.get("middlegame_rating", 1200) + (rating_delta if 9 <= move_number <= 30 else 0)))
+    new_end_rating = max(800, min(2800, current_profile.get("endgame_rating", 1200) + (rating_delta if move_number > 30 else 0)))
     new_tactical_rating = max(800, min(2800, current_profile.get("tactical_rating", 1200) + int((move_piece_safety * 100 - 50) * 0.3)))
     
-    strengths = current_profile.get("strengths", [])
-    weaknesses = current_profile.get("weaknesses", [])
+    strengths = list(current_profile.get("strengths", []) or [])
+    weaknesses = list(current_profile.get("weaknesses", []) or [])
     
     if new_acc >= 80.0 and "High Tactical Accuracy" not in strengths:
         strengths.append("High Tactical Accuracy")
@@ -349,9 +371,9 @@ def update_player_profile_from_move(user_id: str, analysis_result: Dict[str, Any
         "overall_accuracy": new_acc,
         "average_accuracy": new_acc,
         "average_acpl": new_acpl,
-        "opening_accuracy": new_acc,
-        "middlegame_accuracy": new_acc,
-        "endgame_accuracy": new_acc,
+        "opening_accuracy": new_open_acc,
+        "middlegame_accuracy": new_mid_acc,
+        "endgame_accuracy": new_end_acc,
         "aggression_score": new_aggression,
         "piece_safety": new_piece_safety,
         "king_safety": new_king_safety,
@@ -379,5 +401,4 @@ def update_player_profile_from_move(user_id: str, analysis_result: Dict[str, Any
         logger.error(f"Failed to auto-update coach memories: {mem_err}")
 
     return get_player_profile(user_id)
-
 

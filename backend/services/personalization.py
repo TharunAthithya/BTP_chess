@@ -72,7 +72,19 @@ def apply_rule_based_personalization(
             "♟️ **Opening Recommendation**: Focus on rapid piece development, control of the central squares, and early castling."
         )
 
-    # 2. Inject Coach Memories
+    # 2. Inject Active Coaching Goal (Model 4) & Coach Memories
+    user_id = profile.get("user_id", "default_user")
+    games_played = profile.get("games_played", 1)
+    try:
+        from services.player_dna import get_active_coaching_goal, select_pedagogical_mode
+        active_goal = get_active_coaching_goal(user_id, games_played)
+        if active_goal:
+            custom_notes.append(
+                f"🎯 **Active Focus**: {active_goal.get('goal_text', 'Process execution')} (Target Exit: {active_goal.get('exit_condition', '5-game window')})"
+            )
+    except Exception:
+        pass
+
     if memories:
         top_mem_texts = [m["memory_text"] for m in memories[:2] if m.get("memory_text")]
         if top_mem_texts:

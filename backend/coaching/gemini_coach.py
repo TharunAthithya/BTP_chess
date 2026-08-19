@@ -36,7 +36,7 @@ def build_stockfish_fallback_explanation(analysis: dict, difficulty: str = "inte
     }
 
 
-def raw_generate_coaching_explanation(analysis: dict, difficulty: str = "intermediate") -> dict:
+def raw_generate_coaching_explanation(analysis: dict, difficulty: str = "intermediate", user_id: str = "default_user") -> dict:
     """
     Generates a raw structured coaching explanation for the provided move analysis
     using Gemini API and validates it with GroundingValidator. Fallbacks to Stockfish when key is missing.
@@ -47,8 +47,8 @@ def raw_generate_coaching_explanation(analysis: dict, difficulty: str = "interme
         return build_stockfish_fallback_explanation(analysis, difficulty)
 
     # 2. Get the model configuration
-    # Default to gemini-3.5-flash as it's the recommended model in the current environment
-    model_name = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+    # Default to gemini-2.0-flash as the standard fast Gemini model
+    model_name = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
 
     # 3. Configure temperature
     # We choose 0.2 to keep the explanation highly grounded and minimize creative fabrications.
@@ -68,8 +68,8 @@ def raw_generate_coaching_explanation(analysis: dict, difficulty: str = "interme
     validation_issues = []
 
     for attempt in range(attempts):
-        # Build the coaching prompt with feedback if any
-        prompt = build_coaching_prompt(analysis, difficulty, feedback)
+        # Build the coaching prompt with feedback if any and user_id for DNA context
+        prompt = build_coaching_prompt(analysis, difficulty, feedback, user_id=user_id)
 
         # 4. Generate the structured content from Gemini
         try:
@@ -152,6 +152,59 @@ def generate_coaching_explanation(analysis: dict, difficulty: str = "intermediat
     )
 
 
+def adapt_explanation_with_gemini(
+    general_explanation: dict,
+    profile: dict,
+    memories: list,
+    difficulty: str = "intermediate"
+) -> dict:
+    """
+    Adapts a Stage 1 general coaching explanation using Gemini to address player weaknesses and memories.
+    """
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key or api_key.strip() == "" or api_key.strip() == "your_gemini_api_key_here":
+        return general_explanation
+
+    model_name = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
+    try:
+        client = genai.Client(api_key=api_key)
+    except Exception:
+        return general_explanation
+
+    weaknesses = profile.get("weaknesses", [])
+    mems = [m.get("memory_text") for m in memories[:2] if m.get("memory_text")]
+
+    prompt = f"""You are a master chess coach personalizing a move explanation for your student.
+Student Level: {profile.get('learning_level', 'Intermediate')} (Rating: {profile.get('rating', 1200)})
+Target Weaknesses: {weaknesses}
+Recent Coach Memories: {mems}
+
+Base Explanation:
+{json.dumps(general_explanation, indent=2)}
+
+Tailor the 'practical_advice' to emphasize the student's weaknesses ({weaknesses}). Return the complete updated JSON.
+"""
+
+    try:
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=CoachingExplanation,
+                temperature=0.2,
+            ),
+        )
+        if response and response.text:
+            data = json.loads(response.text)
+            validated = CoachingExplanation(**data)
+            return validated.model_dump()
+    except Exception as e:
+        logger.warning(f"Gemini personalizer adaptation fallback: {e}")
+
+    return general_explanation
+
+
 def get_personalized_coaching_explanation(
     user_id: str,
     analysis: dict,
@@ -173,27 +226,69 @@ def get_personalized_coaching_explanation(
         general_explanation=general_explanation,
         analysis=analysis,
         difficulty=difficulty,
-        language=language
+        language=language,
+        gemini_personalizer_func=adapt_explanation_with_gemini
     )
 
 
 
 
+def build_stockfish_fallback_game_review(analysis_results: list, metrics: dict) -> dict:
+    acc = metrics.get("overall_accuracy", 80.0)
+    cpl = metrics.get("average_centipawn_loss", 30.0)
+    worst = metrics.get("worst_move")
+    
+    opening_moves = [m for m in analysis_results if m.get("move_number", 0) <= 10]
+    opening_cpl = (sum(m.get("centipawn_loss", 0) for m in opening_moves) / len(opening_moves)) if opening_moves else cpl
+    
+    mid_moves = [m for m in analysis_results if 11 <= m.get("move_number", 0) <= 30]
+    mid_cpl = (sum(m.get("centipawn_loss", 0) for m in mid_moves) / len(mid_moves)) if mid_moves else cpl
+
+    end_moves = [m for m in analysis_results if m.get("move_number", 0) > 30]
+
+    opening_data = metrics.get("opening")
+    if opening_data:
+        op_name = opening_data.get("name", "Standard Opening")
+        op_eco = opening_data.get("eco", "")
+        op_desc = f"Opening Identified: {op_name} ({op_eco}). {opening_data.get('description', '')} Evaluated with average centipawn loss of {opening_cpl:.1f} cp."
+    else:
+        op_desc = f"Opening phase was evaluated with an average centipawn loss of {opening_cpl:.1f} cp. Focus on early piece development and king safety."
+    mid_desc = f"Middlegame phase recorded an average centipawn loss of {mid_cpl:.1f} cp. Maintain piece coordination and watch for tactical blunders."
+    
+    if end_moves:
+        end_cpl = sum(m.get("centipawn_loss", 0) for m in end_moves) / len(end_moves)
+        end_desc = f"Endgame phase showed an average centipawn loss of {end_cpl:.1f} cp. Focus on king activity and passed pawn advancement."
+    else:
+        end_desc = "Game concluded in the middlegame before an endgame phase was reached."
+
+    advice = f"Overall game accuracy was {acc:.1f}% (average CPL: {cpl:.1f} cp)."
+    if worst and worst.get("played_move"):
+        advice += f" Revisit turning point move #{worst['move_number']} ({worst['played_move']}) to improve tactical calculation."
+
+    return {
+        "opening_summary": op_desc,
+        "middlegame_summary": mid_desc,
+        "endgame_summary": end_desc,
+        "overall_advice": advice
+    }
+
+
 def generate_game_review_summaries(analysis_results: list, metrics: dict) -> dict:
     """
     Generates structured summaries and advice for a completed game using Gemini.
+    Falls back gracefully to Stockfish metrics summary if API key is missing or call fails.
     """
     api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY environment variable is missing from the environment/dotenv.")
+    if not api_key or api_key.strip() == "" or api_key.strip() == "your_gemini_api_key_here":
+        return build_stockfish_fallback_game_review(analysis_results, metrics)
 
-    model_name = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+    model_name = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
     temperature = 0.2
 
     try:
         client = genai.Client(api_key=api_key)
     except Exception as e:
-        raise RuntimeError(f"Failed to initialize the Google GenAI Client: {e}")
+        return build_stockfish_fallback_game_review(analysis_results, metrics)
 
     # Build prompt
     move_summaries = []
@@ -247,25 +342,19 @@ Your response must follow the specified JSON schema. Do not make up chess facts 
                         temperature=temperature,
                     ),
                 )
-            except Exception as fallback_err:
-                raise RuntimeError(f"Gemini API failure on primary and fallback: {fallback_err}")
+            except Exception:
+                return build_stockfish_fallback_game_review(analysis_results, metrics)
         else:
-            raise RuntimeError(f"Gemini API failure: {api_err}")
+            return build_stockfish_fallback_game_review(analysis_results, metrics)
 
     if not response or not response.text:
-        raise ValueError("Received empty response from the Gemini API during game review.")
+        return build_stockfish_fallback_game_review(analysis_results, metrics)
 
     try:
         review_data = json.loads(response.text)
         validated_review = GameReviewSummaries(**review_data)
         return validated_review.model_dump()
-    except Exception as err:
-        # Provide a fallback summary in case of parsing/validation failure
-        return {
-            "opening_summary": "Analysis completed. Reviewing the early moves indicates developmental play aligned with standard opening principles.",
-            "middlegame_summary": "The middlegame featured tactical skirmishes and fight for key positional squares.",
-            "endgame_summary": "The endgame transition resolved key material balances.",
-            "overall_advice": "Practice identifying tactical threats and keeping piece safety prioritized."
-        }
+    except Exception:
+        return build_stockfish_fallback_game_review(analysis_results, metrics)
 
 
