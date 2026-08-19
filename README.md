@@ -15,9 +15,9 @@ An interactive chess coaching prototype that integrates Stockfish analysis with 
 
 1. **Navigate to backend and activate the virtual environment:**
    ```bash
-   cd backend
+   
    # Windows:
-   .\venv\Scripts\activate
+  
    ```
 
 2. **Configure your Environment Variables:**
@@ -63,3 +63,15 @@ An interactive chess coaching prototype that integrates Stockfish analysis with 
    npm run dev
    ```
    Open your browser and navigate to `http://localhost:5173`.
+
+
+
+------------------------------------
+cd backend
+
+# Activate virtual environment (if using Git Bash)
+source venv/Scripts/activate
+
+# Or run uvicorn using python from venv:
+python -m uvicorn api.main:app --reload
+----------------

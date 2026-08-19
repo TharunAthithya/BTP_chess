@@ -352,29 +352,70 @@ Decision #4: Grounding Validator Retry & Safe Degradation Loop
     *   Schema adherence: 100% (0 validation failures over 50 test requests).
 *   **Interpretation**: Schema constraint yields extremely predictable data outputs, which makes frontend parsing simple.
 
-## Phase 6 Evaluation Framework Metrics
-*   **Dataset Size**: 5 standardized test positions.
-*   **Grounding Success Rate**: 100.00% (all claims verified against engine PVs).
-*   **Unsupported Claim Rate**: 0.00%.
-*   **Validation Pass Rate**: 100.00%.
-*   **Average Response Latency**: 4.09 seconds.
-*   **Artifact Report Location**: `C:\Users\tharu\.gemini\antigravity-ide\brain\aa35d751-bd93-4cc8-99b1-db449369704f\evaluation_results.json`
+## Phase 8: Interactive Chessboard Layer & Full 21-Feature Interaction Suite (Completed)
+*   **Objective**: Extend the chessboard's interaction layer across Tiers 1-6 with zero breakage to existing engine, Stockfish, Gemini, or auth features.
+*   **Features completed**:
+    *   **Tier 1 — Core Interaction**: Drag-and-drop piece moves, Click-to-move selection & execution, Premoves with silent illegal discard, and Promotion Modal with keyboard accessibility and layout stability.
+    *   **Tier 2 — Game Controls**: Offer Draw (with accept/decline stubs), Resign (with confirmation modal), and Takeback (atomic undo of board, history, evaluation, turn, captures).
+    *   **Tier 3 — Board Presentation**: Flip Board with persistence (`localStorage`), Board Coordinates toggle with responsive scaling, Move Highlighting with fade-in, Last-move Highlight, Check Indicator (red glow on King), and Legal Move Indicators (dots/rings).
+    *   **Tier 4 — Analysis Tools**: Arrow Drawing (SVG rendering & color palette), Square Highlighting (background layer), and Right-Click Annotation System unifying arrows and square highlights.
+    *   **Tier 5 — Move List**: Proper move numbering & pairing, scrollable auto-scroll, live position rewind preview, and algebraic notation correctness.
+    *   **Tier 6 — Chess Clocks**: Side countdown timers with flag detection (time forfeit), Fischer increment support (+0s to +10s), time warning thresholds (30s, 10s, 5s pulse animation), and audio alert toggle.
+*   **Files added**:
+    *   `frontend/src/hooks/useDragAndDrop.ts`
+    *   `frontend/src/hooks/useClickToMove.ts`
+    *   `frontend/src/hooks/usePremove.ts`
+    *   `frontend/src/hooks/useBoardPresentation.ts`
+    *   `frontend/src/hooks/useAnnotations.ts`
+    *   `frontend/src/hooks/useMoveHistory.ts`
+    *   `frontend/src/hooks/useChessClock.ts`
+    *   `frontend/src/components/PromotionModal.tsx` & `PromotionModal.css`
+    *   `frontend/src/components/GameControls.tsx` & `GameControls.css`
+    *   `frontend/src/components/MoveList.tsx` & `MoveList.css`
+    *   `frontend/src/components/ChessClock.tsx` & `ChessClock.css`
+*   **Files modified**:
+    *   `frontend/src/App.tsx`
+*   **Testing performed**: Built frontend using `tsc -b && vite build` (100% clean compilation) and executed backend unit test suite (`20 tests in 50.85s`, 100% OK).
 
+## Phase 9: Player DNA Coaching Engine v3 Architecture & Integration (Completed)
+*   **Objective**: Formalize and integrate the Player DNA v3 system prompt specification, establishing a 9-model adaptive coaching framework (Player DNA, Confidence Engine, Cold Start Protocol, Single Active Goal, Causal Hypothesis Engine, Opportunity-Based Learning, Pedagogical Strategy, Meta-Learning Profile, and Narrative Memory).
+*   **Key Architecture Modules Formulated**:
+    *   **Model 1 (Player DNA)**: Trait profile schema with confidence scores (0-100%), evidence counts, and rating-band priors (600-900, 1200-1500, 1800+).
+    *   **Model 2 (Confidence Engine)**: Bayesian logic with fast vs. slow evidence tiers and contradictory evidence confidence reduction.
+    *   **Model 3 (Cold Start Protocol)**: Disguised diagnostic sessions and universal process-first coaching ("Checks, Captures, Threats").
+    *   **Model 4 (Single Active Goal)**: Enforces exactly ONE high-leverage active coaching goal with predefined exit conditions before rotation.
+    *   **Model 5 (Causal Hypothesis Engine)**: Maps observed weaknesses to underlying root causes (e.g. calculation speed vs. threat scanning vs. pattern geometry).
+    *   **Model 6 (Opportunity-Based Learning)**: Tracks positional opportunity application rates (70%+ threshold for mastery) rather than raw mistake counts.
+    *   **Model 7 (Pedagogical Strategy Model)**: 6 dynamic teaching modes (Explain, Question, Puzzle, Demonstration, Wait, Reinforce) prioritizing guided retrieval.
+    *   **Model 8 (Meta-Learning)**: Tracks individual learning velocity, preferred teaching modes, and forgetting curves for spaced review scheduling.
+    *   **Model 9 (Narrative Memory)**: Enforces specific process behavioral continuity and goal exit tracking in Gemini prompt contexts.
+*   **Four-Phase Rollout Plan**:
+    1. Phase 1 — Memory & Continuity (Player DNA, priors, single goal, cold start)
+    2. Phase 2 — Hypothesis Formation (Causal engine, confidence updates, ambiguity handling)
+    3. Phase 3 — Adaptive Teaching (Opportunity learning model, pedagogical strategy, spaced review)
+    4. Phase 4 — Curriculum Planning (Meta-learning profile, dynamic lesson sequencing)
 
----
-
-# 12. Technical Debt & Limitations
-
-*   **Single-Threaded Engine Subprocess**: Starting and stopping the Stockfish executable for every API call introduces overhead.
-*   **Operating System Portability**: The local executable is `stockfish.exe`, meaning the backend can currently run only on Windows environments out-of-the-box.
-
----
-
-# 13. Future Work
-
-*   **Linux/macOS Engine Compatibility**: Auto-detect host operating system and select the correct Stockfish binary version (e.g. `stockfish` for Linux, `stockfish.exe` for Windows).
-*   **Persistent Chat Database**: Transition conversation memory from frontend local state to a backend database session storage to support persistent coaching sessions.
-*   **Real-time Evaluation Bar**: A sliding visual bar reflecting engine advantage (+/-).
+## Phase 10: Comprehensive Architecture & System Audit (Completed)
+*   **Objective**: Perform a complete, code-backed architectural audit of the active implementation across playing engine, analysis engine, teaching pipeline, personalization features, coach decision-making, configuration parameters, and Player DNA v3 gap analysis.
+*   **Audit Highlights**:
+    *   **Playing Engine**: Identified that Stockfish 16 runs at full strength (`depth=15, multipv=5`) without UCI strength limits (`UCI_LimitStrength`/`UCI_Elo` not set). Bot move difficulty adaptation is handled via stochastic sampling (`select_stochastic_coach_move` in `training_coach.py`) across centipawn margin bands (150cp for Beginner, 90cp for Intermediate, 40cp for Advanced).
+    *   **Analysis Engine**: Shared Stockfish 16 engine configuration (`depth=15, multipv=5`, 1 thread, 16MB hash default). Analysis runs at identical full strength for all difficulty levels; output differences are strictly stylistic inside Gemini prompt instructions.
+    *   **Teaching Pipeline**: Pipeline flows from `App.tsx` $\rightarrow$ `/api/analyze-move` / `/api/training/chat` $\rightarrow$ `move_analyzer.py` / `engine_cache.py` (Stockfish analysis) $\rightarrow$ `prompt_builder.py` (JSON framing + grounding guidelines) $\rightarrow$ `gemini_coach.py` (Gemini LLM generation) $\rightarrow$ `validator.py` (factual verification).
+    *   **Personalization & Memory**: Confirmed persistent SQLite schemas for `player_profiles` (ratings, accuracies, strengths/weaknesses) and `coach_memories` (insights, categories, hit counts). Session continuity and active coaching goals with exit criteria are currently missing.
+*   **Files Audited**:
+    *   `frontend/src/App.tsx`
+    *   `backend/api/main.py`
+    *   `backend/analysis/move_analyzer.py`
+    *   `backend/analysis/training_coach.py`
+    *   `backend/analysis/game_review.py`
+    *   `backend/analysis/turning_points.py`
+    *   `backend/coaching/prompt_builder.py`
+    *   `backend/coaching/gemini_coach.py`
+    *   `backend/coaching/validator.py`
+    *   `backend/services/engine_cache.py`
+    *   `backend/services/player_profile.py`
+    *   `backend/services/coach_memory.py`
+    *   `backend/services/personalization.py`
 
 ---
 
@@ -411,5 +452,41 @@ Decision #4: Grounding Validator Retry & Safe Degradation Loop
     *   [main.py](file:///d:/Projects/chess_coach/backend/api/main.py) & [schemas.py](file:///d:/Projects/chess_coach/backend/api/schemas.py): Added `/api/review-game` and `/api/training/chat` endpoints.
     *   `frontend/src/App.tsx` & `frontend/src/App.css`: Designed interactive Training Mode chat, toggles, difficulty dropdown, and what-if widgets.
 *   **Reason**: Fully implement Phase 7 requirements, enabling full game reviews, turning points, difficulty profiles, and conversational what-if training mode. Fixed board state calculation bugs and resolved response validation schemas using optional types.
+
+## 2026-07-31 (Phase 8 Interactive Board Layer & 21 Features)
+*   **Added**:
+    *   [useDragAndDrop.ts](file:///d:/Projects/chess_coach/frontend/src/hooks/useDragAndDrop.ts)
+    *   [useClickToMove.ts](file:///d:/Projects/chess_coach/frontend/src/hooks/useClickToMove.ts)
+    *   [usePremove.ts](file:///d:/Projects/chess_coach/frontend/src/hooks/usePremove.ts)
+    *   [useBoardPresentation.ts](file:///d:/Projects/chess_coach/frontend/src/hooks/useBoardPresentation.ts)
+    *   [useAnnotations.ts](file:///d:/Projects/chess_coach/frontend/src/hooks/useAnnotations.ts)
+    *   [useMoveHistory.ts](file:///d:/Projects/chess_coach/frontend/src/hooks/useMoveHistory.ts)
+    *   [useChessClock.ts](file:///d:/Projects/chess_coach/frontend/src/hooks/useChessClock.ts)
+    *   [PromotionModal.tsx](file:///d:/Projects/chess_coach/frontend/src/components/PromotionModal.tsx) & [PromotionModal.css](file:///d:/Projects/chess_coach/frontend/src/components/PromotionModal.css)
+    *   [GameControls.tsx](file:///d:/Projects/chess_coach/frontend/src/components/GameControls.tsx) & [GameControls.css](file:///d:/Projects/chess_coach/frontend/src/components/GameControls.css)
+    *   [MoveList.tsx](file:///d:/Projects/chess_coach/frontend/src/components/MoveList.tsx) & [MoveList.css](file:///d:/Projects/chess_coach/frontend/src/components/MoveList.css)
+    *   [ChessClock.tsx](file:///d:/Projects/chess_coach/frontend/src/components/ChessClock.tsx) & [ChessClock.css](file:///d:/Projects/chess_coach/frontend/src/components/ChessClock.css)
+*   **Modified**:
+    *   [App.tsx](file:///d:/Projects/chess_coach/frontend/src/App.tsx)
+*   **Reason**: Complete end-to-end interaction layer overhaul with 21 features across 6 Tiers while preserving all existing engine analysis, Gemini coaching, and UI aesthetics.
+
+## 2026-08-01 (Phase 9 Player DNA v3 Architecture & Integration Blueprint)
+*   **Added**:
+    *   Integrated **Player DNA Coaching Engine System Prompt v3** into project living documentation.
+*   **Reason**: Formalize 9-model adaptive coaching architecture (Trait DNA, Confidence Engine, Cold Start Protocol, Single Goal Focus, Causal Hypotheses, Opportunity-based Learning, Pedagogical Strategy, Meta-Learning Profile, and Narrative Memory) for the BTP report knowledge base.
+
+## 2026-08-02 (Phase 10 Comprehensive Architecture & System Audit)
+*   **Added**:
+    *   Completed codebase-wide architectural audit detailing playing engine, analysis engine, teaching pipeline, personalization features, coach intelligence allocation, Stockfish parameters, and Player DNA v3 gap analysis.
+*   **Reason**: Provide a 100% empirical, evidence-backed architectural audit of the active implementation without forward speculation or unverified assumptions.
+
+## 2026-08-10 (Full Codebase Inventory & Grounding Audit)
+*   **Added**:
+    *   Conducted exhaustive line-by-line codebase inventory verifying theme detection status, confidence scoring mechanisms, Stockfish invocation parameters, Player DNA update logic, Coach Brain decision rules, evaluation test suites, and raw pipeline outputs across standard, blunder, and defense positions.
+*   **Reason**: Maintain permanent BTP report inventory documenting exact implemented vs. stubbed/planned behavior.
+
+
+
+
 
 

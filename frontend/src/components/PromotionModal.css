@@ -1,0 +1,85 @@
+.promotion-modal-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(8, 6, 13, 0.75);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.promotion-modal-card {
+  background: #1e1f26;
+  border: 1px solid #aa3bff;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), 0 0 25px rgba(170, 59, 255, 0.3);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 340px;
+  width: 90%;
+  text-align: center;
+  color: #f3f4f6;
+}
+
+.promotion-modal-card h3 {
+  margin: 0 0 6px 0;
+  font-size: 1.25rem;
+  color: #fff;
+}
+
+.promotion-subtitle {
+  font-size: 0.85rem;
+  color: #9ca3af;
+  margin-bottom: 16px;
+}
+
+.promotion-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.promotion-option-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.promotion-option-btn:hover,
+.promotion-option-btn:focus {
+  background: rgba(170, 59, 255, 0.2);
+  border-color: #aa3bff;
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.promotion-piece-icon {
+  font-size: 2.2rem;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.promotion-piece-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.promotion-cancel-btn {
+  width: 100%;
+  padding: 8px;
+  font-size: 0.8rem;
+  color: #9ca3af;
+}

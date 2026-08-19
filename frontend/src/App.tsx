@@ -1,9 +1,22 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import type { AnalyzeMoveResponse, LearningExplainResponse, CandidateMoveExplanation } from './types';
 import { PlayerDashboard } from './components/PlayerDashboard';
 import { CacheDashboard } from './components/CacheDashboard';
+import { PromotionModal, type PendingPromotion } from './components/PromotionModal';
+import { GameControls } from './components/GameControls';
+import { MoveList } from './components/MoveList';
+import { ChessClock } from './components/ChessClock';
+
+import { useDragAndDrop } from './hooks/useDragAndDrop';
+import { useClickToMove } from './hooks/useClickToMove';
+import { usePremove } from './hooks/usePremove';
+import { useBoardPresentation } from './hooks/useBoardPresentation';
+import { useAnnotations } from './hooks/useAnnotations';
+import { useMoveHistory } from './hooks/useMoveHistory';
+import { useChessClock } from './hooks/useChessClock';
+
 import './App.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
@@ -24,7 +37,6 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [response, setResponse] = useState<AnalyzeMoveResponse | null>(null);
-  const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
   const [difficulty, setDifficulty] = useState<string>('intermediate');
   const [userId] = useState<string>('default_user');
 
@@ -43,15 +55,59 @@ function App() {
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
 
+  // State for last move highlight (Features 10 & 11)
+  const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
+
+  // State for pending promotion (Feature 4)
+  const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
+
+  // State for manual game end (Resign / Draw / Time Forfeit)
+  const [manualGameEnd, setManualGameEnd] = useState<{ isEnded: boolean; title: string; subtitle: string } | null>(null);
+
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Game status calculations
-  const isGameOver = gameRef.current.isGameOver();
+  const isEngineGameOver = gameRef.current.isGameOver();
+  const isGameOver = isEngineGameOver || (manualGameEnd?.isEnded ?? false);
   const isCheckmate = gameRef.current.isCheckmate();
   const isStalemate = gameRef.current.isStalemate();
   const isDraw = gameRef.current.isDraw();
   const activeTurn = gameRef.current.turn(); // 'w' or 'b'
   const winnerColor = isCheckmate ? (activeTurn === 'w' ? 'Black' : 'White') : null;
+
+  // Move History Hook (Tier 5 - Features 17 & 18)
+  const { history, previewIndex, addMove, resetHistory, rewindToMove, popLastMove } = useMoveHistory(gameRef);
+
+  // Annotations Hook (Tier 4 - Features 14, 15, 16)
+  const {
+    arrows,
+    squareHighlights,
+    currentColor,
+    setCurrentColor,
+    colorPalette,
+    toggleSquareHighlight,
+    undoLastAnnotation,
+    clearAllAnnotations,
+  } = useAnnotations();
+
+  // Clock Hook (Tier 6 - Features 19, 20, 21)
+  const handleTimeForfeit = useCallback((losingColor: 'w' | 'b') => {
+    const winner = losingColor === 'w' ? 'Black' : 'White';
+    setManualGameEnd({
+      isEnded: true,
+      title: `TIME FORFEIT! ${winner.toUpperCase()} WINS!`,
+      subtitle: `${losingColor === 'w' ? 'White' : 'Black'} ran out of time.`,
+    });
+  }, []);
+
+  const { whiteTime, blackTime, increment, isMuted, setIsMuted, resetClock } = useChessClock({
+    gameRef,
+    activeTurn,
+    isGameOver,
+    initialTimeSeconds: 300,
+    incrementSeconds: 0,
+    onTimeForfeit: handleTimeForfeit,
+  });
 
   // Auto-scroll chat to bottom
   useEffect(() => {
@@ -160,13 +216,17 @@ function App() {
         try {
           const moveObj = gameRef.current.move(moveStr);
           if (moveObj) {
-            setGameFen(gameRef.current.fen());
-            setChatHistory(prev => [
+            const fenAfter = gameRef.current.fen();
+            setGameFen(fenAfter);
+            setLastMove({ from: moveObj.from, to: moveObj.to });
+            addMove(moveObj.san, moveObj.from, moveObj.to, fenAfter);
+
+            setChatHistory((prev) => [
               ...prev,
               {
                 role: 'assistant',
-                content: `🤖 AI Coach played White's opening move **${moveObj.san}**. It's your turn as Black!`
-              }
+                content: `🤖 AI Coach played White's opening move **${moveObj.san}**. It's your turn as Black!`,
+              },
             ]);
           }
         } catch (e) {
@@ -186,7 +246,7 @@ function App() {
 
     const currentHistory = [...chatHistory];
     const newUserMsg: ChatMessage = { role: 'user', content: messageText };
-    setChatHistory(prev => [...prev, newUserMsg]);
+    setChatHistory((prev) => [...prev, newUserMsg]);
     setChatInput('');
     setChatLoading(true);
     setError(null);
@@ -198,7 +258,7 @@ function App() {
         body: JSON.stringify({
           fen: gameRef.current.fen(),
           message: messageText,
-          history: currentHistory.map(m => ({ role: m.role, content: m.content })),
+          history: currentHistory.map((m) => ({ role: m.role, content: m.content })),
           difficulty: difficulty,
           user_id: userId,
         }),
@@ -212,9 +272,9 @@ function App() {
         content: data.answer,
         whatIfMove: data.what_if_move,
         whatIfAnalysis: data.what_if_analysis,
-        confidence_note: data.confidence_note
+        confidence_note: data.confidence_note,
       };
-      setChatHistory(prev => [...prev, newCoachMsg]);
+      setChatHistory((prev) => [...prev, newCoachMsg]);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to connect to the training assistant.');
@@ -229,7 +289,7 @@ function App() {
     setError(null);
     const userMsgText = `I played ${sanMove}.`;
     const currentHistory = [...chatHistory];
-    setChatHistory(prev => [...prev, { role: 'user', content: userMsgText }]);
+    setChatHistory((prev) => [...prev, { role: 'user', content: userMsgText }]);
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/training/chat`, {
@@ -238,7 +298,7 @@ function App() {
         body: JSON.stringify({
           fen: fenAfter,
           message: userMsgText,
-          history: currentHistory.map(m => ({ role: m.role, content: m.content })),
+          history: currentHistory.map((m) => ({ role: m.role, content: m.content })),
           difficulty: difficulty,
           user_id: userId,
         }),
@@ -247,25 +307,25 @@ function App() {
       if (!res.ok) throw new Error('Failed to get response from training coach.');
 
       const data = await res.json();
-      setChatHistory(prev => [
+      setChatHistory((prev) => [
         ...prev,
         {
           role: 'assistant',
           content: data.answer,
           whatIfMove: data.what_if_move,
           whatIfAnalysis: data.what_if_analysis,
-          confidence_note: data.confidence_note
-        }
+          confidence_note: data.confidence_note,
+        },
       ]);
 
       if (gameRef.current.isCheckmate()) {
         const winner = gameRef.current.turn() === 'w' ? 'Black' : 'White';
-        setChatHistory(prev => [
+        setChatHistory((prev) => [
           ...prev,
           {
             role: 'assistant',
-            content: `🏆 **CHECKMATE!** ${winner} wins the game!`
-          }
+            content: `🏆 **CHECKMATE!** ${winner} wins the game!`,
+          },
         ]);
         return;
       }
@@ -277,22 +337,24 @@ function App() {
             if (coachMoveObj) {
               const postCoachFen = gameRef.current.fen();
               setGameFen(postCoachFen);
-              
+              setLastMove({ from: coachMoveObj.from, to: coachMoveObj.to });
+              addMove(coachMoveObj.san, coachMoveObj.from, coachMoveObj.to, postCoachFen);
+
               if (gameRef.current.isCheckmate()) {
-                setChatHistory(prev => [
+                setChatHistory((prev) => [
                   ...prev,
                   {
                     role: 'assistant',
-                    content: `🤖 AI Coach played **${coachMoveObj.san}** delivering **CHECKMATE!**`
-                  }
+                    content: `🤖 AI Coach played **${coachMoveObj.san}** delivering **CHECKMATE!**`,
+                  },
                 ]);
               } else {
-                setChatHistory(prev => [
+                setChatHistory((prev) => [
                   ...prev,
                   {
                     role: 'assistant',
-                    content: `🤖 AI Coach played **${coachMoveObj.san}**. It's your turn!`
-                  }
+                    content: `🤖 AI Coach played **${coachMoveObj.san}**. It's your turn!`,
+                  },
                 ]);
               }
             }
@@ -309,50 +371,133 @@ function App() {
     }
   }
 
-  // Handle Chessboard move drops
-  function onDrop(sourceSquare: string, targetSquare: string, piece: string) {
-    if (loading || chatLoading || learningLoading) return false;
-    if (gameRef.current.isGameOver()) return false;
+  // Unified Centralized Move Execution Handler
+  const executeMove = useCallback(
+    (sourceSquare: string, targetSquare: string, promotionPiece?: string) => {
+      if (loading || chatLoading || learningLoading || isGameOver) return false;
 
-    const game = gameRef.current;
-    const fenBefore = game.fen();
-    const currentTurn = game.turn();
+      const game = gameRef.current;
+      const fenBefore = game.fen();
+      const currentTurn = game.turn();
 
-    if ((mode === 'play' || mode === 'train') && playerColor !== 'both') {
-      if (playerColor === 'white' && currentTurn !== 'w') return false;
-      if (playerColor === 'black' && currentTurn !== 'b') return false;
-    }
+      const pieceOnSource = game.get(sourceSquare as any);
+      const isPawn = pieceOnSource && pieceOnSource.type === 'p';
+      const isPromotionRank =
+        (currentTurn === 'w' && targetSquare[1] === '8') ||
+        (currentTurn === 'b' && targetSquare[1] === '1');
 
-    const isPromotion =
-      piece.toLowerCase() === 'p' &&
-      ((sourceSquare[1] === '7' && targetSquare[1] === '8') ||
-        (sourceSquare[1] === '2' && targetSquare[1] === '1'));
-
-    try {
-      const move = game.move({
-        from: sourceSquare,
-        to: targetSquare,
-        promotion: isPromotion ? 'q' : undefined,
-      });
-
-      if (!move) return false;
-
-      const fenAfter = game.fen();
-      setGameFen(fenAfter);
-
-      if (mode === 'play' || mode === 'train') {
-        triggerTrainingMove(fenAfter, move.san);
-      } else if (mode === 'learn') {
-        triggerLearningExplanation(fenAfter);
-      } else {
-        setBoardOrientation(game.turn() === 'w' ? 'white' : 'black');
-        triggerAnalysis(fenBefore, move.san);
+      if (isPawn && isPromotionRank && !promotionPiece) {
+        setPendingPromotion({
+          sourceSquare,
+          targetSquare,
+          color: currentTurn,
+        });
+        return true;
       }
-      return true;
-    } catch {
+
+      try {
+        const move = game.move({
+          from: sourceSquare,
+          to: targetSquare,
+          promotion: promotionPiece || 'q',
+        });
+
+        if (!move) return false;
+
+        const fenAfter = game.fen();
+        setGameFen(fenAfter);
+        setLastMove({ from: sourceSquare, to: targetSquare });
+        addMove(move.san, sourceSquare, targetSquare, fenAfter);
+
+        if (mode === 'play' || mode === 'train') {
+          triggerTrainingMove(fenAfter, move.san);
+        } else if (mode === 'learn') {
+          triggerLearningExplanation(fenAfter);
+        } else {
+          triggerAnalysis(fenBefore, move.san);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [loading, chatLoading, learningLoading, isGameOver, mode, addMove]
+  );
+
+  // Modular Hooks Integration
+  const { canDragPiece, handlePieceDrop } = useDragAndDrop({
+    gameRef,
+    playerColor,
+    isGameOver,
+    loading,
+    chatLoading,
+    learningLoading,
+    onExecuteMove: executeMove,
+  });
+
+  const { selectedSquare, handleSquareClick } = useClickToMove({
+    gameRef,
+    playerColor,
+    isGameOver,
+    loading,
+    chatLoading,
+    learningLoading,
+    onExecuteMove: executeMove,
+    onCheckPromotion: (src, tgt) => {
+      const game = gameRef.current;
+      const p = game.get(src as any);
+      if (p && p.type === 'p') {
+        const turn = game.turn();
+        if ((turn === 'w' && tgt[1] === '8') || (turn === 'b' && tgt[1] === '1')) {
+          setPendingPromotion({ sourceSquare: src, targetSquare: tgt, color: turn });
+          return true;
+        }
+      }
       return false;
+    },
+  });
+
+  const { premove, premoveSource, clearPremove, handlePremoveSquareClick } = usePremove({
+    gameRef,
+    gameFen,
+    playerColor,
+    isGameOver,
+    onExecuteMove: executeMove,
+  });
+
+  const {
+    boardOrientation,
+    setBoardOrientation,
+    toggleBoardOrientation,
+    showNotation,
+    toggleShowNotation,
+    squareStyles,
+  } = useBoardPresentation({
+    gameRef,
+    gameFen,
+    selectedSquare,
+    premove,
+    premoveSource,
+    lastMove,
+    customHighlights: squareHighlights,
+  });
+
+  // Feature 7: Takeback Handler
+  const handleExecuteTakeback = useCallback(() => {
+    const game = gameRef.current;
+    try {
+      const undone = game.undo();
+      if (undone) {
+        const newFen = game.fen();
+        setGameFen(newFen);
+        popLastMove();
+        setResponse(null);
+        setError(null);
+      }
+    } catch (e) {
+      console.error('Failed to takeback move:', e);
     }
-  }
+  }, [popLastMove]);
 
   // Handle Training/Play Color selection
   function handlePlayerColorChange(newColor: 'white' | 'black' | 'both') {
@@ -363,14 +508,20 @@ function App() {
     setError(null);
     setLoading(false);
     setChatLoading(false);
+    setLastMove(null);
+    resetHistory();
+    clearPremove();
+    clearAllAnnotations();
+    setManualGameEnd(null);
+    resetClock();
 
     if (newColor === 'black') {
       setBoardOrientation('black');
       setChatHistory([
         {
           role: 'assistant',
-          content: "You are playing as Black against Aura AI Coach. AI Coach is making White's first move..."
-        }
+          content: "You are playing as Black against Aura AI Coach. AI Coach is making White's first move...",
+        },
       ]);
       triggerCoachFirstMove();
     } else if (newColor === 'white') {
@@ -378,16 +529,16 @@ function App() {
       setChatHistory([
         {
           role: 'assistant',
-          content: "You are playing as White against Aura AI Coach. Make your opening move on the board!"
-        }
+          content: 'You are playing as White against Aura AI Coach. Make your opening move on the board!',
+        },
       ]);
     } else {
       setBoardOrientation('white');
       setChatHistory([
         {
           role: 'assistant',
-          content: "Sandbox Mode active! You can play moves for both White and Black."
-        }
+          content: 'Sandbox Mode active! You can play moves for both White and Black.',
+        },
       ]);
     }
   }
@@ -402,6 +553,12 @@ function App() {
     setChatLoading(false);
     setLearningData(null);
     setSelectedCandidate(null);
+    setLastMove(null);
+    resetHistory();
+    clearPremove();
+    clearAllAnnotations();
+    setManualGameEnd(null);
+    resetClock();
 
     if (mode === 'learn') {
       triggerLearningExplanation(gameRef.current.fen());
@@ -411,8 +568,8 @@ function App() {
         setChatHistory([
           {
             role: 'assistant',
-            content: "Board reset! Playing as Black against Aura AI Coach..."
-          }
+            content: 'Board reset! Playing as Black against Aura AI Coach...',
+          },
         ]);
         triggerCoachFirstMove();
       } else {
@@ -420,8 +577,8 @@ function App() {
         setChatHistory([
           {
             role: 'assistant',
-            content: "Board reset! Make your move on the board to begin."
-          }
+            content: 'Board reset! Make your move on the board to begin.',
+          },
         ]);
       }
     } else {
@@ -463,6 +620,19 @@ function App() {
 
   return (
     <div className="aura-layout">
+      {/* Promotion Modal Overlay (Feature 4) */}
+      {pendingPromotion && (
+        <PromotionModal
+          promotion={pendingPromotion}
+          onSelect={(piece) => {
+            const { sourceSquare, targetSquare } = pendingPromotion;
+            setPendingPromotion(null);
+            executeMove(sourceSquare, targetSquare, piece);
+          }}
+          onCancel={() => setPendingPromotion(null)}
+        />
+      )}
+
       {/* 1. Left Navigation Sidebar */}
       <aside className="aura-sidebar">
         <div className="brand-container">
@@ -538,8 +708,11 @@ function App() {
             </select>
           </div>
           <div className="sidebar-actions-grid">
-            <button className="btn-ghost-action" onClick={() => setBoardOrientation(prev => prev === 'white' ? 'black' : 'white')}>
-              ⇄ Flip
+            <button className="btn-ghost-action" onClick={toggleBoardOrientation}>
+              ⇄ Flip ({boardOrientation})
+            </button>
+            <button className="btn-ghost-action" onClick={toggleShowNotation}>
+              🏷️ Labels ({showNotation ? 'On' : 'Off'})
             </button>
             <button className="btn-reset-action" onClick={handleReset}>
               ↺ Reset
@@ -562,6 +735,17 @@ function App() {
           <div className="stage-container">
             {/* Center Stage: Board Area */}
             <section className="board-stage">
+              {/* Chess Clock (Tier 6 - Features 19, 20, 21) */}
+              <ChessClock
+                whiteTime={whiteTime}
+                blackTime={blackTime}
+                activeTurn={activeTurn}
+                increment={increment}
+                isMuted={isMuted}
+                onToggleMute={() => setIsMuted(!isMuted)}
+                onPresetChange={(sec, inc) => resetClock(sec, inc)}
+              />
+
               {(mode === 'play' || mode === 'train') && (
                 <div className="color-bar-container">
                   <span className="color-bar-label">Side:</span>
@@ -586,14 +770,43 @@ function App() {
                 </div>
               )}
 
+              {/* Annotation Control Bar (Tier 4 - Features 14, 15, 16) */}
+              <div className="annotation-control-bar">
+                <span className="annotation-label">🎨 Annotate:</span>
+                <div className="color-palette">
+                  {colorPalette.map((c) => (
+                    <button
+                      key={c}
+                      className={`color-dot ${currentColor === c ? 'active' : ''}`}
+                      style={{ backgroundColor: c }}
+                      onClick={() => setCurrentColor(c)}
+                    />
+                  ))}
+                </div>
+                <button className="btn-annotation-action" onClick={undoLastAnnotation}>
+                  ↩ Undo
+                </button>
+                <button className="btn-annotation-action" onClick={clearAllAnnotations}>
+                  🗑️ Clear
+                </button>
+              </div>
+
               {/* Game Over Modal */}
               {isGameOver && (
                 <div className={`checkmate-modal ${isCheckmate ? 'checkmate' : 'draw'}`}>
                   <div className="modal-card">
-                    <div className="modal-icon">{isCheckmate ? '👑 🏆' : '🤝'}</div>
-                    <h2>{isCheckmate ? `CHECKMATE! ${winnerColor} WINS!` : 'GAME OVER - DRAW'}</h2>
+                    <div className="modal-icon">{isCheckmate ? '👑 🏆' : manualGameEnd ? '🏁' : '🤝'}</div>
+                    <h2>
+                      {manualGameEnd
+                        ? manualGameEnd.title
+                        : isCheckmate
+                        ? `CHECKMATE! ${winnerColor} WINS!`
+                        : 'GAME OVER - DRAW'}
+                    </h2>
                     <p>
-                      {isCheckmate
+                      {manualGameEnd
+                        ? manualGameEnd.subtitle
+                        : isCheckmate
                         ? `${activeTurn === 'w' ? 'White' : 'Black'} King is checkmated. Victory for ${winnerColor}!`
                         : isStalemate
                         ? 'Stalemate reached. No legal moves remaining.'
@@ -612,20 +825,38 @@ function App() {
                 <div className="board-frame">
                   <Chessboard
                     options={{
-                      position: gameFen,
+                      position: previewIndex !== null && history[previewIndex] ? history[previewIndex].fen : gameFen,
                       boardOrientation: boardOrientation,
-                      allowDragging: !loading && !chatLoading && !learningLoading && !isGameOver,
+                      allowDragging: !loading && !chatLoading && !learningLoading && !isGameOver && previewIndex === null,
+                      showNotation: showNotation,
+                      squareStyles: squareStyles,
+                      arrows: arrows,
+                      canDragPiece: canDragPiece,
+                      onPieceDrop: ({ piece, sourceSquare, targetSquare }) =>
+                        handlePieceDrop({ sourceSquare, targetSquare, piece }),
+                      onSquareClick: ({ square }) => {
+                        const currentTurn = gameRef.current.turn();
+                        const isPlayerTurn =
+                          playerColor === 'both' ||
+                          (playerColor === 'white' && currentTurn === 'w') ||
+                          (playerColor === 'black' && currentTurn === 'b');
+
+                        if (isPlayerTurn) {
+                          handleSquareClick({ square });
+                        } else {
+                          handlePremoveSquareClick(square);
+                        }
+                      },
+                      onSquareRightClick: ({ square }) => {
+                        toggleSquareHighlight(square);
+                      },
                       boardStyle: {
                         borderRadius: '8px',
                         boxShadow: '0 15px 35px rgba(0, 0, 0, 0.6)',
+                        transition: 'transform 0.4s ease',
                       },
                       darkSquareStyle: { backgroundColor: '#b58863' },
                       lightSquareStyle: { backgroundColor: '#f0d9b5' },
-                      onPieceDrop: ({ piece, sourceSquare, targetSquare }) => {
-                        if (!targetSquare) return false;
-                        const pType = piece.pieceType.charAt(1).toLowerCase();
-                        return onDrop(sourceSquare, targetSquare, pType);
-                      }
                     }}
                   />
                   {(loading || chatLoading || learningLoading) && (
@@ -646,11 +877,43 @@ function App() {
               <div className="turn-bar">
                 <div className="turn-bar-info">
                   <div className="turn-pulse-dot" />
-                  <span>Turn: <strong>{gameRef.current.turn() === 'w' ? 'White' : 'Black'}</strong></span>
+                  <span>
+                    Turn: <strong>{gameRef.current.turn() === 'w' ? 'White' : 'Black'}</strong>
+                  </span>
                 </div>
                 {isCheckmate && <span className="tag-checkmate">CHECKMATE</span>}
                 {isStalemate && <span className="tag-draw">STALEMATE</span>}
               </div>
+
+              {/* Game Controls (Tier 2 - Features 5, 6, 7) */}
+              <GameControls
+                isGameOver={isGameOver}
+                playerColor={playerColor}
+                canTakeback={mode === 'play' || mode === 'train' || playerColor === 'both'}
+                onOfferDraw={() => console.log('Draw offered')}
+                onAcceptDraw={() => console.log('Draw accepted')}
+                onDeclineDraw={() => console.log('Draw declined')}
+                onResign={() => console.log('Resign initiated')}
+                onRequestTakeback={() => console.log('Takeback requested')}
+                onApproveTakeback={() => console.log('Takeback approved')}
+                onConfirmResign={() => {
+                  const resigningColor = playerColor === 'black' ? 'Black' : 'White';
+                  const winner = resigningColor === 'White' ? 'Black' : 'White';
+                  setManualGameEnd({
+                    isEnded: true,
+                    title: `RESIGNATION - ${winner.toUpperCase()} WINS!`,
+                    subtitle: `${resigningColor} resigned the game.`,
+                  });
+                }}
+                onConfirmDrawAccept={() => {
+                  setManualGameEnd({
+                    isEnded: true,
+                    title: 'GAME DRAWN',
+                    subtitle: 'Draw agreed by mutual consent.',
+                  });
+                }}
+                onExecuteTakeback={handleExecuteTakeback}
+              />
             </section>
 
             {/* Right Stage: Interactive Action & Coaching Panel */}
@@ -661,6 +924,13 @@ function App() {
                   <p>{error}</p>
                 </div>
               )}
+
+              {/* Move List Component (Tier 5 - Features 17, 18) */}
+              <MoveList
+                history={history}
+                previewIndex={previewIndex}
+                onSelectMove={(idx) => rewindToMove(idx)}
+              />
 
               {/* Mode: Play (Vs AI Coach Bot) */}
               {mode === 'play' && (

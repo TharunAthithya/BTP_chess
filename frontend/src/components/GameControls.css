@@ -1,0 +1,117 @@
+.game-controls-container {
+  margin-top: 12px;
+  width: 100%;
+}
+
+.game-controls-btn-group {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-control-action {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #e5e7eb;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-control-action:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.btn-control-action.resign:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.btn-control-action.takeback:hover {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: #3b82f6;
+  color: #93c5fd;
+}
+
+.draw-offer-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.draw-pending-text {
+  font-size: 0.8rem;
+  color: #eab308;
+  font-weight: 600;
+}
+
+.btn-control-action.accept {
+  background: rgba(34, 197, 94, 0.2);
+  border-color: #22c55e;
+  color: #86efac;
+}
+
+.btn-control-action.decline {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.resign-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1100;
+}
+
+.resign-modal-card {
+  background: #1e1f26;
+  border: 1px solid #ef4444;
+  border-radius: 12px;
+  padding: 24px;
+  width: 90%;
+  max-width: 320px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+}
+
+.resign-modal-card h3 {
+  margin: 0 0 8px 0;
+  color: #f87171;
+}
+
+.resign-modal-card p {
+  color: #9ca3af;
+  font-size: 0.9rem;
+  margin-bottom: 18px;
+}
+
+.resign-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.btn-aura-action.resign-confirm {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  border: none;
+  color: white;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
