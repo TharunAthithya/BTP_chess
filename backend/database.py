@@ -251,6 +251,39 @@ def create_database() -> None:
             )
         """)
 
+        # 12. Player Skills Table (Phase 2 Skill Engine)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS player_skills (
+                player_id TEXT NOT NULL,
+                skill_id TEXT NOT NULL,
+                confidence REAL DEFAULT 0.5,
+                mastery REAL DEFAULT 0.0,
+                evidence_count INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'NEW',
+                last_evidence_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (player_id, skill_id)
+            )
+        """)
+
+        # 13. Skill Evidence Log Table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS skill_evidence (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                player_id TEXT NOT NULL,
+                skill_id TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                move TEXT DEFAULT '',
+                severity TEXT DEFAULT 'LOW',
+                confidence REAL DEFAULT 1.0,
+                evaluation_loss REAL DEFAULT 0.0,
+                is_positive INTEGER DEFAULT 0,
+                relevance TEXT DEFAULT 'primary',
+                recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
         conn.commit()
     logger.info("Database schema verification and table creation complete.")
 

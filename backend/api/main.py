@@ -479,4 +479,81 @@ def get_player_srs(user_id: str):
         )
 
 
+# --- Phase 2 Skill Engine & Coaching Journey Endpoints ---
 
+@app.get("/api/skills", status_code=status.HTTP_200_OK)
+@app.get("/skills", status_code=status.HTTP_200_OK)
+def get_skills_taxonomy():
+    """
+    Retrieves the initial five foundation skill definitions.
+    """
+    try:
+        from skills import get_foundation_skills
+        return [skill.dict() for skill in get_foundation_skills()]
+    except Exception as exc:
+        logger.exception("Error retrieving foundation skills taxonomy")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve skills taxonomy."
+        )
+
+
+@app.get("/api/players/{player_id}/skills", status_code=status.HTTP_200_OK)
+@app.get("/api/player/{player_id}/skills", status_code=status.HTTP_200_OK)
+def get_player_skills(player_id: str):
+    """
+    Retrieves current persistent skill states for the specified player.
+    """
+    try:
+        from skills import get_player_skill_states
+        states = get_player_skill_states(player_id)
+        return {"player_id": player_id, "skills": [s.dict() for s in states]}
+    except Exception as exc:
+        logger.exception(f"Error retrieving skills for player {player_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve skills for player {player_id}"
+        )
+
+
+@app.get("/api/players/{player_id}/skills/primary", status_code=status.HTTP_200_OK)
+@app.get("/api/player/{player_id}/skills/primary", status_code=status.HTTP_200_OK)
+def get_player_primary_skill(player_id: str):
+    """
+    Retrieves the primary skill selection result for the specified player.
+    """
+    try:
+        from skills import get_primary_skill
+        res = get_primary_skill(player_id)
+        primary_skill = res.get("primary_skill")
+        supporting_habit = res.get("supporting_habit")
+        return {
+            "player_id": player_id,
+            "primary_skill": primary_skill.dict() if primary_skill else None,
+            "reason": res.get("reason"),
+            "supporting_habit": supporting_habit.dict() if supporting_habit else None
+        }
+    except Exception as exc:
+        logger.exception(f"Error retrieving primary skill for player {player_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve primary skill for player {player_id}"
+        )
+
+
+@app.get("/api/players/{player_id}/coaching-journey", status_code=status.HTTP_200_OK)
+@app.get("/api/player/{player_id}/coaching-journey", status_code=status.HTTP_200_OK)
+def get_player_coaching_journey(player_id: str):
+    """
+    Retrieves the complete Coaching Journey view for the specified player.
+    """
+    try:
+        from skills import get_coaching_journey
+        journey = get_coaching_journey(player_id)
+        return journey
+    except Exception as exc:
+        logger.exception(f"Error retrieving coaching journey for player {player_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve coaching journey for player {player_id}"
+        )
