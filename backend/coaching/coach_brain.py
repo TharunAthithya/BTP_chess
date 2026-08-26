@@ -1,9 +1,9 @@
 from typing import Optional
-from backend.coaching.models import (
+from coaching.models import (
     CoachAction, GameMode, CoachContext, CoachDecision
 )
-from backend.analysis.chess_interpreter import EventType, Severity, EVENT_TYPE_PRIORITY
-from backend.skills.models import SkillStatus, PlayerSkillState
+from analysis.chess_interpreter import EventType, Severity, EVENT_TYPE_PRIORITY
+from skills.models import SkillStatus, PlayerSkillState
 
 # Phase 2 taxonomy skills mapping to relevant Phase 1 events
 SKILL_EVENT_MAPPING = {

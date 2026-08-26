@@ -89,15 +89,41 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
             detail="An unexpected error occurred during move analysis."
         )
 
-    # 2. Run Stage 2 Personalized Coaching Explanation (Level 2 + Level 3 Caches)
+    # 2. Phase 4 Intervention Gating
     try:
-        from coaching.gemini_coach import get_personalized_coaching_explanation
         user_id = getattr(request, "user_id", "default_user") or "default_user"
-        coaching_result = get_personalized_coaching_explanation(
+        game_mode = getattr(request, "game_mode", "GUIDED_TRAINING") # Future compatibility
+
+        from coaching.intervention_service import decide_intervention
+        intervention = decide_intervention(
             user_id=user_id,
-            analysis=analysis_result,
-            difficulty=request.difficulty
+            fen_before=request.fen,
+            move_san=request.move,
+            analysis_result=analysis_result,
+            game_mode=game_mode
         )
+
+        decision = intervention["decision"]
+
+        if decision.action.value == "OBSERVE":
+            # OBSERVE path - do not call Gemini, return Stockfish fallback immediately
+            from coaching.gemini_coach import build_stockfish_fallback_explanation
+            coaching_result = build_stockfish_fallback_explanation(analysis_result, difficulty=request.difficulty, note="Coach observes")
+        else:
+            # INTERVENE path - Pass context to Gemini
+            analysis_result["intervention_context"] = {
+                "action": decision.action.value,
+                "reason": decision.reason,
+                "primary_skill": intervention["primary_skill"],
+                "supporting_habit": intervention["supporting_habit"]
+            }
+
+            from coaching.gemini_coach import get_personalized_coaching_explanation
+            coaching_result = get_personalized_coaching_explanation(
+                user_id=user_id,
+                analysis=analysis_result,
+                difficulty=request.difficulty
+            )
     except ValueError as val_err:
 
         # Schema validation or empty response failures

@@ -2,8 +2,8 @@ from enum import Enum
 from typing import Optional, List, Any
 from pydantic import BaseModel, Field
 
-from backend.analysis.chess_interpreter import ChessEvent, EventType, Severity
-from backend.skills.models import PlayerSkillState
+from analysis.chess_interpreter import ChessEvent, EventType, Severity
+from skills.models import PlayerSkillState
 
 class CoachAction(str, Enum):
     OBSERVE = "OBSERVE"
