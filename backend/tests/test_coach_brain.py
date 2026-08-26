@@ -1,10 +1,10 @@
 import pytest
-from backend.coaching.models import (
+from coaching.models import (
     CoachAction, GameMode, CoachContext, CoachDecision
 )
-from backend.coaching.coach_brain import CoachBrain
-from backend.analysis.chess_interpreter import ChessEvent, EventType, Severity, EventTheme
-from backend.skills.models import SkillStatus, PlayerSkillState
+from coaching.coach_brain import CoachBrain
+from analysis.chess_interpreter import ChessEvent, EventType, Severity, EventTheme
+from skills.models import SkillStatus, PlayerSkillState
 
 def create_event(
     event_type: EventType = EventType.HANGING_PIECE,
