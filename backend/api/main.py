@@ -905,3 +905,123 @@ def get_opportunity_effectiveness(opportunity_id: str):
         logger.exception("Error fetching opportunity effectiveness")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch opportunity effectiveness.")
 
+
+# ==========================================
+# Phase 9 — Causal Hypothesis Engine Endpoints
+# ==========================================
+
+@app.post("/api/hypotheses/analyze", status_code=status.HTTP_200_OK)
+def analyze_player_hypotheses(req: dict):
+    try:
+        from hypotheses.service import HypothesisService
+        player_id = req.get("player_id", "default_user")
+        hypotheses = HypothesisService.analyze_player_hypotheses(player_id)
+        return [h.model_dump() for h in hypotheses]
+    except Exception as exc:
+        logger.exception("Error analyzing player hypotheses")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to analyze player hypotheses.")
+
+
+@app.get("/api/players/{player_id}/hypotheses", status_code=status.HTTP_200_OK)
+def get_player_hypotheses(player_id: str, status_filter: Optional[str] = None, skill_id: Optional[str] = None):
+    try:
+        from hypotheses.service import HypothesisService
+        from hypotheses.models import HypothesisStatus
+        st_enum = None
+        if status_filter:
+            try:
+                st_enum = HypothesisStatus(status_filter.upper())
+            except ValueError:
+                pass
+        records = HypothesisService.get_player_hypotheses(player_id, status=st_enum, skill_id=skill_id)
+        return [r.model_dump() for r in records]
+    except Exception as exc:
+        logger.exception("Error fetching player hypotheses")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch player hypotheses.")
+
+
+@app.get("/api/players/{player_id}/hypotheses/{hypothesis_id}", status_code=status.HTTP_200_OK)
+def get_player_hypothesis_detail(player_id: str, hypothesis_id: str):
+    try:
+        from hypotheses.service import HypothesisService
+        hyp = HypothesisService.get_hypothesis(player_id, hypothesis_id)
+        return hyp.model_dump()
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error fetching hypothesis detail")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch hypothesis detail.")
+
+
+@app.get("/api/players/{player_id}/hypotheses/{hypothesis_id}/evidence", status_code=status.HTTP_200_OK)
+def get_hypothesis_evidence(player_id: str, hypothesis_id: str):
+    try:
+        from hypotheses.service import HypothesisService
+        return HypothesisService.get_hypothesis_evidence(player_id, hypothesis_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error fetching hypothesis evidence")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch hypothesis evidence.")
+
+
+@app.post("/api/players/{player_id}/hypotheses/{hypothesis_id}/evaluate", status_code=status.HTTP_200_OK)
+def evaluate_hypothesis(player_id: str, hypothesis_id: str):
+    try:
+        from hypotheses.service import HypothesisService
+        hyp = HypothesisService.evaluate_hypothesis(player_id, hypothesis_id)
+        return hyp.model_dump()
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error evaluating hypothesis")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to evaluate hypothesis.")
+
+
+# ==========================================
+# Phase 10 — Adaptive Strategy Engine Endpoints
+# ==========================================
+
+@app.post("/api/adaptation/recommend", status_code=status.HTTP_200_OK)
+def get_adaptation_recommendation(req: dict):
+    try:
+        from adaptation.service import AdaptiveCoachingService
+        from adaptation.models import AdaptiveContext
+        ctx = AdaptiveContext(
+            player_id=req.get("player_id", "default_user"),
+            skill_id=req.get("skill_id"),
+            game_mode=req.get("game_mode", "GUIDED_TRAINING"),
+            coach_decision=req.get("current_coach_decision")
+        )
+        rec = AdaptiveCoachingService.recommend(ctx)
+        return rec.model_dump()
+    except Exception as exc:
+        logger.exception("Error generating adaptation recommendation")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to generate adaptation recommendation.")
+
+
+@app.get("/api/players/{player_id}/adaptation", status_code=status.HTTP_200_OK)
+def get_player_adaptation(player_id: str, game_mode: str = "GUIDED_TRAINING"):
+    try:
+        from adaptation.service import AdaptiveCoachingService
+        from adaptation.models import AdaptiveContext
+        ctx = AdaptiveContext(player_id=player_id, game_mode=game_mode)
+        rec = AdaptiveCoachingService.recommend(ctx)
+        return rec.model_dump()
+    except Exception as exc:
+        logger.exception("Error fetching player adaptation")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch player adaptation.")
+
+
+@app.get("/api/players/{player_id}/adaptation/{skill_id}", status_code=status.HTTP_200_OK)
+def get_player_skill_adaptation(player_id: str, skill_id: str, game_mode: str = "GUIDED_TRAINING"):
+    try:
+        from adaptation.service import AdaptiveCoachingService
+        from adaptation.models import AdaptiveContext
+        ctx = AdaptiveContext(player_id=player_id, skill_id=skill_id, game_mode=game_mode)
+        rec = AdaptiveCoachingService.recommend(ctx)
+        return rec.model_dump()
+    except Exception as exc:
+        logger.exception("Error fetching player skill adaptation")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch player skill adaptation.")
+

@@ -226,3 +226,13 @@ class RecordInterventionEvidenceRequest(BaseModel):
     original_error_avoided: Optional[bool] = Field(None, description="Whether original error was avoided.")
     metadata: Optional[dict] = Field(None, description="Additional context metadata.")
 
+
+class AnalyzeHypothesesRequest(BaseModel):
+    player_id: str = Field(..., description="The player ID to analyze hypotheses for.")
+
+
+class AnalyzeAdaptationRequest(BaseModel):
+    player_id: str = Field(..., description="The player ID to evaluate adaptation for.")
+    skill_id: Optional[str] = Field(None, description="Optional skill ID context.")
+    game_mode: str = Field("GUIDED_TRAINING", description="Game mode context.")
+    current_coach_decision: Optional[dict] = Field(None, description="Current CoachBrain decision.")
