@@ -172,3 +172,57 @@ class DemonstrationRetryRequest(BaseModel):
     move: str = Field(..., description="The retry move in SAN notation.")
     original_bad_move: Optional[str] = Field(None, description="The original bad move to compare against, if applicable.")
 
+
+class StartMatchObservationRequest(BaseModel):
+    player_id: str = Field(..., description="The player ID starting the match.")
+    match_id: Optional[str] = Field(None, description="Optional custom match ID.")
+
+
+class RecordMatchEventRequest(BaseModel):
+    player_id: str = Field(..., description="The player ID.")
+    event_type: str = Field(..., description="The type of chess event observed.")
+    severity: str = Field("INFO", description="The severity level of the event.")
+    move: str = Field("", description="The move played.")
+    skill_id: Optional[str] = Field(None, description="The associated skill ID.")
+    fen_before: Optional[str] = Field(None, description="The board FEN position before the move.")
+
+
+class CreateOpportunityRequest(BaseModel):
+    player_id: str = Field(..., description="The player ID.")
+    event_type: str = Field(..., description="The type of chess event observed.")
+    severity: str = Field("INFO", description="The severity level of the event.")
+    move: str = Field("", description="The move played.")
+    fen_before: Optional[str] = Field(None, description="The FEN position before move.")
+    skill_id: Optional[str] = Field(None, description="The explicit skill ID if known.")
+    match_id: Optional[str] = Field(None, description="Optional match ID.")
+    game_id: Optional[str] = Field(None, description="Optional game ID.")
+    expected_behavior: Optional[str] = Field(None, description="Description of expected behavior.")
+    outcome: str = Field("UNKNOWN", description="Initial outcome: CORRECT, MISSED, PARTIAL, UNKNOWN.")
+    metadata: Optional[dict] = Field(None, description="Additional context metadata.")
+
+
+class ResolveOpportunityRequest(BaseModel):
+    outcome: str = Field(..., description="Resolved outcome: CORRECT, MISSED, PARTIAL, UNKNOWN.")
+    player_move: Optional[str] = Field(None, description="Optional updated player move.")
+    expected_behavior: Optional[str] = Field(None, description="Optional expected behavior description.")
+
+
+class RecordInterventionEvidenceRequest(BaseModel):
+    player_id: str = Field(..., description="The player ID.")
+    event_type: str = Field(..., description="The chess event type.")
+    severity: str = Field("INFO", description="The severity level.")
+    coach_action: str = Field(..., description="The coach action: OBSERVE, QUESTION, HINT, DEMONSTRATE, EXPLAIN.")
+    intervention_reason: Optional[str] = Field(None, description="Reason for intervention.")
+    intervention_occurred: bool = Field(False, description="Whether intervention occurred.")
+    gemini_called: bool = Field(False, description="Whether Gemini was called.")
+    demonstration_created: bool = Field(False, description="Whether demonstration was created.")
+    opportunity_id: Optional[str] = Field(None, description="Associated opportunity ID.")
+    skill_id: Optional[str] = Field(None, description="Associated skill ID.")
+    match_id: Optional[str] = Field(None, description="Optional match ID.")
+    game_id: Optional[str] = Field(None, description="Optional game ID.")
+    player_response: str = Field("NO_RESPONSE", description="Player response state.")
+    retry_attempted: bool = Field(False, description="Whether retry was attempted.")
+    retry_successful: Optional[bool] = Field(None, description="Whether retry was successful.")
+    original_error_avoided: Optional[bool] = Field(None, description="Whether original error was avoided.")
+    metadata: Optional[dict] = Field(None, description="Additional context metadata.")
+

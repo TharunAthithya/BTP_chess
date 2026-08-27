@@ -1,4 +1,5 @@
 import logging
+from typing import Optional, List, Dict, Any
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -89,10 +90,11 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
             detail="An unexpected error occurred during move analysis."
         )
 
-    # 2. Phase 4 Intervention Gating
+    # 2. Phase 4 & 6 Intervention Gating & Match Observation
     try:
         user_id = getattr(request, "user_id", "default_user") or "default_user"
-        game_mode = getattr(request, "game_mode", "GUIDED_TRAINING") # Future compatibility
+        game_mode = getattr(request, "game_mode", "GUIDED_TRAINING") or "GUIDED_TRAINING"
+        match_id = getattr(request, "match_id", None)
 
         from coaching.intervention_service import decide_intervention
         intervention = decide_intervention(
@@ -100,7 +102,8 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
             fen_before=request.fen,
             move_san=request.move,
             analysis_result=analysis_result,
-            game_mode=game_mode
+            game_mode=game_mode,
+            match_id=match_id
         )
 
         decision = intervention["decision"]
@@ -589,7 +592,9 @@ def get_player_coaching_journey(player_id: str):
 
 from api.schemas import (
     DemonstrationResponse, DemonstrationMoveRequest,
-    DemonstrationRewindRequest, DemonstrationRetryRequest
+    DemonstrationRewindRequest, DemonstrationRetryRequest,
+    StartMatchObservationRequest, RecordMatchEventRequest,
+    CreateOpportunityRequest, ResolveOpportunityRequest
 )
 
 @app.post("/api/demonstrations", response_model=DemonstrationResponse, status_code=status.HTTP_201_CREATED)
@@ -686,3 +691,217 @@ def demonstration_retry(demonstration_id: str, request: DemonstrationRetryReques
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
     except ValueError as val_err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+
+# --- Phase 6 Match Observation Endpoints ---
+
+@app.post("/api/match-observations/start", status_code=status.HTTP_201_CREATED)
+def start_match_observation(request: StartMatchObservationRequest):
+    try:
+        from coaching.match_service import MatchObservationService
+        session = MatchObservationService.start_match_session(
+            player_id=request.player_id,
+            match_id=request.match_id
+        )
+        return session.model_dump()
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+    except Exception as exc:
+        logger.exception("Error starting match observation session")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to start match observation.")
+
+
+@app.post("/api/match-observations/{match_id}/event", status_code=status.HTTP_201_CREATED)
+def record_match_event(match_id: str, request: RecordMatchEventRequest):
+    try:
+        from coaching.match_service import MatchObservationService
+        record = MatchObservationService.record_match_event(
+            match_id=match_id,
+            player_id=request.player_id,
+            event_type=request.event_type,
+            severity=request.severity,
+            move=request.move,
+            skill_id=request.skill_id,
+            fen_before=request.fen_before
+        )
+        return record.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+
+@app.get("/api/match-observations/{match_id}", status_code=status.HTTP_200_OK)
+def get_match_observation(match_id: str):
+    try:
+        from coaching.match_service import MatchObservationService
+        session = MatchObservationService.get_match_session(match_id)
+        return session.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+
+
+@app.post("/api/match-observations/{match_id}/complete", status_code=status.HTTP_200_OK)
+def complete_match_observation(match_id: str):
+    try:
+        from coaching.match_service import MatchObservationService
+        summary = MatchObservationService.complete_match_session(match_id)
+        return summary.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+
+# --- Phase 7 Opportunity-Based Learning Endpoints ---
+
+@app.post("/api/opportunities", status_code=status.HTTP_201_CREATED)
+def create_opportunity(request: CreateOpportunityRequest):
+    try:
+        from opportunities.service import OpportunityService
+        record = OpportunityService.create_opportunity(
+            player_id=request.player_id,
+            event_type=request.event_type,
+            severity=request.severity,
+            move=request.move,
+            fen_before=request.fen_before,
+            skill_id=request.skill_id,
+            match_id=request.match_id,
+            game_id=request.game_id,
+            expected_behavior=request.expected_behavior,
+            outcome=request.outcome,
+            metadata=request.metadata
+        )
+        return record.model_dump()
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+    except Exception as exc:
+        logger.exception("Error creating opportunity")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create opportunity.")
+
+
+@app.get("/api/opportunities/{opportunity_id}", status_code=status.HTTP_200_OK)
+def get_opportunity(opportunity_id: str):
+    try:
+        from opportunities.service import OpportunityService
+        record = OpportunityService.get_opportunity(opportunity_id)
+        return record.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+
+
+@app.post("/api/opportunities/{opportunity_id}/resolve", status_code=status.HTTP_200_OK)
+def resolve_opportunity(opportunity_id: str, request: ResolveOpportunityRequest):
+    try:
+        from opportunities.service import OpportunityService
+        record = OpportunityService.resolve_opportunity(
+            opportunity_id=opportunity_id,
+            outcome=request.outcome,
+            player_move=request.player_move,
+            expected_behavior=request.expected_behavior
+        )
+        return record.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+
+@app.get("/api/players/{player_id}/opportunities", status_code=status.HTTP_200_OK)
+def get_player_opportunities(player_id: str, skill_id: Optional[str] = None):
+    try:
+        from opportunities.service import OpportunityService
+        records = OpportunityService.get_player_opportunities(player_id, skill_id=skill_id)
+        return [r.model_dump() for r in records]
+    except Exception as exc:
+        logger.exception("Error fetching player opportunities")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch player opportunities.")
+
+
+@app.get("/api/players/{player_id}/skill-performance", status_code=status.HTTP_200_OK)
+def get_player_skill_performance(player_id: str):
+    try:
+        from opportunities.service import OpportunityService
+        summary = OpportunityService.get_player_performance(player_id)
+        return summary.model_dump()
+    except Exception as exc:
+        logger.exception("Error fetching player skill performance")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch skill performance.")
+
+
+# ==========================================
+# Phase 8 — Learning & Coaching Effectiveness Endpoints
+# ==========================================
+
+@app.post("/api/effectiveness/interventions", status_code=status.HTTP_201_CREATED)
+def record_intervention_evidence(req: dict):
+    try:
+        from effectiveness.service import EffectivenessService
+        record = EffectivenessService.record_intervention_evidence(
+            player_id=req.get("player_id"),
+            event_type=req.get("event_type", "UNKNOWN"),
+            severity=req.get("severity", "INFO"),
+            coach_action=req.get("coach_action", "OBSERVE"),
+            intervention_reason=req.get("intervention_reason"),
+            intervention_occurred=req.get("intervention_occurred", False),
+            gemini_called=req.get("gemini_called", False),
+            demonstration_created=req.get("demonstration_created", False),
+            opportunity_id=req.get("opportunity_id"),
+            skill_id=req.get("skill_id"),
+            match_id=req.get("match_id"),
+            game_id=req.get("game_id"),
+            player_response=req.get("player_response", "NO_RESPONSE"),
+            retry_attempted=req.get("retry_attempted", False),
+            retry_successful=req.get("retry_successful"),
+            original_error_avoided=req.get("original_error_avoided"),
+            metadata=req.get("metadata")
+        )
+        return record.model_dump()
+    except Exception as exc:
+        logger.exception("Error recording intervention evidence")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to record intervention evidence.")
+
+
+@app.get("/api/players/{player_id}/effectiveness", status_code=status.HTTP_200_OK)
+def get_player_effectiveness(player_id: str):
+    try:
+        from effectiveness.service import EffectivenessService
+        summary = EffectivenessService.get_player_effectiveness(player_id)
+        return summary.model_dump()
+    except Exception as exc:
+        logger.exception("Error fetching player effectiveness")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch player effectiveness.")
+
+
+@app.get("/api/players/{player_id}/effectiveness/{skill_id}", status_code=status.HTTP_200_OK)
+def get_player_skill_effectiveness(player_id: str, skill_id: str):
+    try:
+        from effectiveness.service import EffectivenessService
+        summary = EffectivenessService.get_skill_effectiveness(player_id, skill_id)
+        return summary.model_dump()
+    except Exception as exc:
+        logger.exception("Error fetching skill effectiveness")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch skill effectiveness.")
+
+
+@app.get("/api/players/{player_id}/interventions", status_code=status.HTTP_200_OK)
+def get_player_interventions(player_id: str, skill_id: Optional[str] = None, opportunity_id: Optional[str] = None):
+    try:
+        from effectiveness.service import EffectivenessService
+        records = EffectivenessService.get_player_interventions(player_id, skill_id=skill_id, opportunity_id=opportunity_id)
+        return [r.model_dump() for r in records]
+    except Exception as exc:
+        logger.exception("Error fetching player interventions")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch player interventions.")
+
+
+@app.get("/api/opportunities/{opportunity_id}/effectiveness", status_code=status.HTTP_200_OK)
+def get_opportunity_effectiveness(opportunity_id: str):
+    try:
+        from effectiveness.service import EffectivenessService
+        records = EffectivenessService.get_opportunity_effectiveness(opportunity_id)
+        return [r.model_dump() for r in records]
+    except Exception as exc:
+        logger.exception("Error fetching opportunity effectiveness")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch opportunity effectiveness.")
+
