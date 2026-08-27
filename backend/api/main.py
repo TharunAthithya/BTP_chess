@@ -1,5 +1,7 @@
 import logging
+import uuid
 from typing import Optional, List, Dict, Any
+
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -1025,3 +1027,262 @@ def get_player_skill_adaptation(player_id: str, skill_id: str, game_mode: str = 
         logger.exception("Error fetching player skill adaptation")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch player skill adaptation.")
 
+
+# ==========================================
+# Phase 11 — Orchestration Engine Endpoints
+# ==========================================
+
+@app.post("/api/coaching/plan", status_code=status.HTTP_200_OK)
+def create_coaching_plan(req: dict):
+    try:
+        from orchestration.service import CoachingOrchestrationService
+        plan = CoachingOrchestrationService.orchestrate_event(
+            player_id=req.get("player_id", "default_user"),
+            session_id=req.get("session_id"),
+            game_mode=req.get("game_mode", "GUIDED_TRAINING"),
+            fen=req.get("current_fen"),
+            move_san=req.get("move_san"),
+            event_type=req.get("event_type"),
+            severity=req.get("severity"),
+            coach_decision=req.get("coach_decision")
+        )
+        return plan.model_dump()
+    except Exception as exc:
+        logger.exception("Error creating coaching plan")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create coaching plan.")
+
+
+@app.get("/api/players/{player_id}/coaching/session/{session_id}", status_code=status.HTTP_200_OK)
+def get_coaching_session_history(player_id: str, session_id: str):
+    try:
+        from orchestration.session_manager import SessionManager
+        session = SessionManager.get_session(session_id)
+        if not session or session.player_id != player_id:
+            return {"session_id": session_id, "player_id": player_id, "history": []}
+        return {
+            "session_id": session.session_id,
+            "player_id": session.player_id,
+            "game_mode": session.game_mode,
+            "history": session.get_recent_history(20)
+        }
+    except Exception as exc:
+        logger.exception("Error fetching session history")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch session history.")
+
+
+# ==========================================
+# Phase 12 — Execution & Delivery Endpoints
+# ==========================================
+
+@app.post("/api/coaching/execute", status_code=status.HTTP_200_OK)
+def execute_coaching_plan(req: dict):
+    try:
+        from execution.service import ExecutionService
+        from execution.models import CoachingExecutionRequest
+        exec_req = CoachingExecutionRequest(
+            execution_id=req.get("execution_id") or str(uuid.uuid4()),
+            player_id=req.get("player_id", "default_user"),
+            session_id=req.get("session_id", "default_session"),
+            plan=req.get("plan", {}),
+            current_fen=req.get("current_fen"),
+            move_san=req.get("move_san")
+        )
+        res = ExecutionService.execute_plan(exec_req)
+        return res.model_dump()
+    except Exception as exc:
+        logger.exception("Error executing coaching plan")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to execute coaching plan.")
+
+
+@app.get("/api/coaching/executions/{execution_id}", status_code=status.HTTP_200_OK)
+def get_coaching_execution(execution_id: str):
+    try:
+        from execution.service import ExecutionService
+        res = ExecutionService.get_execution(execution_id)
+        if not res:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Execution not found.")
+        return res.model_dump()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Error fetching coaching execution")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch execution.")
+
+
+@app.post("/api/coaching/executions/{execution_id}/complete", status_code=status.HTTP_200_OK)
+def complete_coaching_execution(execution_id: str, retry_successful: Optional[bool] = None):
+    try:
+        from execution.service import ExecutionService
+        res = ExecutionService.complete_execution(execution_id, retry_successful=retry_successful)
+        if not res:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Execution not found.")
+        return res.model_dump()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Error completing coaching execution")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to complete execution.")
+
+
+@app.post("/api/coaching/executions/{execution_id}/cancel", status_code=status.HTTP_200_OK)
+def cancel_coaching_execution(execution_id: str):
+    try:
+        from execution.service import ExecutionService
+        res = ExecutionService.cancel_execution(execution_id)
+        if not res:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Execution not found.")
+        return res.model_dump()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Error cancelling coaching execution")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to cancel execution.")
+
+
+# ==========================================
+# Phase 13 — Session Intelligence Endpoints
+# ==========================================
+
+@app.post("/api/coaching/sessions", status_code=status.HTTP_200_OK)
+def create_session(req: dict):
+    try:
+        from session.service import CoachingSessionService
+        state = CoachingSessionService.create_session(
+            player_id=req.get("player_id", "default_user"),
+            session_id=req.get("session_id"),
+            game_mode=req.get("game_mode", "GUIDED_TRAINING"),
+            initial_objective_skill=req.get("initial_objective_skill")
+        )
+        return state.model_dump()
+    except Exception as exc:
+        logger.exception("Error creating coaching session")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create session.")
+
+
+@app.post("/api/coaching/sessions/{session_id}/start", status_code=status.HTTP_200_OK)
+def start_session(session_id: str):
+    try:
+        from session.service import CoachingSessionService
+        state = CoachingSessionService.start_session(session_id)
+        return state.model_dump()
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error starting session")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to start session.")
+
+
+@app.get("/api/coaching/sessions/{session_id}", status_code=status.HTTP_200_OK)
+def get_session_state(session_id: str):
+    try:
+        from session.service import CoachingSessionService
+        state = CoachingSessionService.get_session(session_id)
+        if not state:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found.")
+        return state.model_dump()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Error fetching session state")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch session.")
+
+
+@app.post("/api/coaching/sessions/{session_id}/pause", status_code=status.HTTP_200_OK)
+def pause_session(session_id: str):
+    try:
+        from session.service import CoachingSessionService
+        state = CoachingSessionService.pause_session(session_id)
+        return state.model_dump()
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error pausing session")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to pause session.")
+
+
+@app.post("/api/coaching/sessions/{session_id}/resume", status_code=status.HTTP_200_OK)
+def resume_session(session_id: str):
+    try:
+        from session.service import CoachingSessionService
+        state = CoachingSessionService.resume_session(session_id)
+        return state.model_dump()
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error resuming session")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to resume session.")
+
+
+@app.post("/api/coaching/sessions/{session_id}/interaction", status_code=status.HTTP_200_OK)
+def record_session_interaction(session_id: str, execution_result: dict):
+    try:
+        from session.service import CoachingSessionService
+        state = CoachingSessionService.record_execution_result(session_id, execution_result)
+        return state.model_dump()
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error recording session interaction")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to record interaction.")
+
+
+@app.post("/api/coaching/sessions/{session_id}/review", status_code=status.HTTP_200_OK)
+def review_session(session_id: str):
+    try:
+        from session.service import CoachingSessionService
+        summary = CoachingSessionService.review_session(session_id)
+        return summary.model_dump()
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error reviewing session")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to review session.")
+
+
+@app.post("/api/coaching/sessions/{session_id}/complete", status_code=status.HTTP_200_OK)
+def complete_session(session_id: str):
+    try:
+        from session.service import CoachingSessionService
+        state = CoachingSessionService.complete_session(session_id)
+        return state.model_dump()
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error completing session")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to complete session.")
+
+
+@app.post("/api/coaching/sessions/{session_id}/cancel", status_code=status.HTTP_200_OK)
+def cancel_session(session_id: str):
+    try:
+        from session.service import CoachingSessionService
+        state = CoachingSessionService.cancel_session(session_id)
+        return state.model_dump()
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error cancelling session")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to cancel session.")
+
+
+@app.get("/api/coaching/sessions/{session_id}/focus", status_code=status.HTTP_200_OK)
+def get_session_focus(session_id: str):
+    try:
+        from session.service import CoachingSessionService
+        focus = CoachingSessionService.get_current_focus(session_id)
+        return {"session_id": session_id, "learning_focus": focus}
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Error fetching session focus")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch focus.")
