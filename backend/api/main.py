@@ -583,3 +583,106 @@ def get_player_coaching_journey(player_id: str):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to retrieve coaching journey for player {player_id}"
         )
+
+
+# --- Phase 5 Demonstration Endpoints ---
+
+from api.schemas import (
+    DemonstrationResponse, DemonstrationMoveRequest,
+    DemonstrationRewindRequest, DemonstrationRetryRequest
+)
+
+@app.post("/api/demonstrations", response_model=DemonstrationResponse, status_code=status.HTTP_201_CREATED)
+def create_demonstration(request: dict):
+    # For now this is just a stub endpoint if the frontend wants to manually create one
+    # Real creation happens via /api/analyze-move CoachBrain INTERVENE
+    try:
+        from coaching.demonstration_service import DemonstrationService
+        session = DemonstrationService.create_demonstration(
+            player_id=request.get("user_id", "default_user"),
+            original_fen=request["original_fen"],
+            explanation=request.get("explanation")
+        )
+        return session.model_dump()
+    except KeyError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing original_fen")
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+    except Exception as exc:
+        logger.exception("Error creating demonstration via API")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create demonstration.")
+
+@app.get("/api/demonstrations/{demonstration_id}", response_model=DemonstrationResponse, status_code=status.HTTP_200_OK)
+def get_demonstration(demonstration_id: str):
+    try:
+        from coaching.demonstration_service import DemonstrationService
+        session = DemonstrationService.get_demonstration(demonstration_id)
+        return session.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+
+@app.post("/api/demonstrations/{demonstration_id}/move", response_model=DemonstrationResponse, status_code=status.HTTP_200_OK)
+def apply_demonstration_move(demonstration_id: str, request: DemonstrationMoveRequest):
+    try:
+        from coaching.demonstration_service import DemonstrationService
+        session = DemonstrationService.apply_move(demonstration_id, request.move)
+        return session.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+@app.post("/api/demonstrations/{demonstration_id}/rewind", response_model=DemonstrationResponse, status_code=status.HTTP_200_OK)
+def rewind_demonstration(demonstration_id: str, request: DemonstrationRewindRequest):
+    try:
+        from coaching.demonstration_service import DemonstrationService
+        session = DemonstrationService.rewind(demonstration_id, request.rewind_to_beginning)
+        return session.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+@app.post("/api/demonstrations/{demonstration_id}/pause", response_model=DemonstrationResponse, status_code=status.HTTP_200_OK)
+def pause_demonstration(demonstration_id: str):
+    try:
+        from coaching.demonstration_service import DemonstrationService
+        session = DemonstrationService.pause_demonstration(demonstration_id)
+        return session.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+@app.post("/api/demonstrations/{demonstration_id}/resume", response_model=DemonstrationResponse, status_code=status.HTTP_200_OK)
+def resume_demonstration(demonstration_id: str):
+    try:
+        from coaching.demonstration_service import DemonstrationService
+        session = DemonstrationService.resume_demonstration(demonstration_id)
+        return session.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+@app.post("/api/demonstrations/{demonstration_id}/restore", response_model=DemonstrationResponse, status_code=status.HTTP_200_OK)
+def restore_demonstration(demonstration_id: str):
+    try:
+        from coaching.demonstration_service import DemonstrationService
+        session = DemonstrationService.restore_original(demonstration_id)
+        return session.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+
+@app.post("/api/demonstrations/{demonstration_id}/retry", response_model=DemonstrationResponse, status_code=status.HTTP_200_OK)
+def demonstration_retry(demonstration_id: str, request: DemonstrationRetryRequest):
+    try:
+        from coaching.demonstration_service import DemonstrationService
+        session = DemonstrationService.record_retry_move(demonstration_id, request.move, request.original_bad_move)
+        return session.model_dump()
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))

@@ -78,9 +78,26 @@ def decide_intervention(
 
     logger.info(f"CoachBrain Decision: {decision.action} ({decision.reason}) - Intervene? {decision.should_intervene}")
 
-    return {
+    result = {
         "decision": decision,
         "primary_skill": primary_skill.dict() if primary_skill else None,
         "supporting_habit": supporting_habit.dict() if supporting_habit else None,
         "events": [e.model_dump() for e in events] if events else []
     }
+
+    if decision.action == CoachAction.DEMONSTRATE:
+        from coaching.demonstration_service import DemonstrationService
+        trigger_event = None
+        if events:
+            trigger_event = events[0].event_type.value
+
+        session = DemonstrationService.create_demonstration(
+            player_id=user_id,
+            original_fen=fen_before,
+            trigger_event=trigger_event,
+            trigger_skill=primary_skill.skill_id if primary_skill else None,
+            explanation=decision.reason
+        )
+        result["demonstration_id"] = session.demonstration_id
+
+    return result

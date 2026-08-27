@@ -145,7 +145,30 @@ class LearningExplainResponse(BaseModel):
     overall_position_summary: str
     coaching_tip: str
 
+from coaching.demonstration_models import DemonstrationStatus
 
+class DemonstrationResponse(BaseModel):
+    demonstration_id: str
+    player_id: str
+    original_fen: str
+    current_fen: str
+    original_move_number: Optional[int] = None
+    demonstration_moves: List[str]
+    current_move_index: int
+    status: DemonstrationStatus
+    trigger_event: Optional[str]
+    trigger_skill: Optional[str]
+    explanation: Optional[str]
+    retry_move: Optional[str] = None
+    retry_avoided_original_error: Optional[bool] = None
 
+class DemonstrationMoveRequest(BaseModel):
+    move: str = Field(..., description="The move in SAN notation to play in the demonstration.")
 
+class DemonstrationRewindRequest(BaseModel):
+    rewind_to_beginning: bool = Field(False, description="If true, rewinds to the original position. Else rewinds one move.")
+
+class DemonstrationRetryRequest(BaseModel):
+    move: str = Field(..., description="The retry move in SAN notation.")
+    original_bad_move: Optional[str] = Field(None, description="The original bad move to compare against, if applicable.")
 
