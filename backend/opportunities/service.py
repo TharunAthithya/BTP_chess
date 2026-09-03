@@ -96,6 +96,24 @@ class OpportunityService:
         )
 
         cls.ACTIVE_OPPORTUNITIES[record.opportunity_id] = record
+        
+        try:
+            from history.service import HistoryService
+            from history.models import CoachingHistoryEventBase
+            
+            HistoryService.record_event(CoachingHistoryEventBase(
+                player_id=player_id,
+                session_id=match_id or game_id or "default_session",
+                mode="GUIDED_TRAINING" if not match_id else "MATCH",
+                event_type="OPPORTUNITY_CREATED",
+                skill_id=resolved_skill_id or "",
+                related_entity_id=record.opportunity_id,
+                summary=f"Created {final_outcome.value} Opportunity",
+                payload={"outcome": final_outcome.value, "skill_id": resolved_skill_id, "event_type": event_type}
+            ))
+        except Exception as e:
+            logger.warning(f"Could not record history event: {e}")
+
         logger.info(f"Registered Opportunity {record.opportunity_id} for player {player_id} (Skill: {resolved_skill_id}, Outcome: {final_outcome})")
         return record
 
@@ -172,6 +190,23 @@ class OpportunityService:
                 )
             except Exception as ex:
                 logger.warning(f"Could not process Phase 2 skill evidence for resolved opportunity: {ex}")
+
+        try:
+            from history.service import HistoryService
+            from history.models import CoachingHistoryEventBase
+            
+            HistoryService.record_event(CoachingHistoryEventBase(
+                player_id=record.player_id,
+                session_id=record.match_id or record.game_id or "default_session",
+                mode="GUIDED_TRAINING" if not record.match_id else "MATCH",
+                event_type="OPPORTUNITY_UPDATED",
+                skill_id=record.skill_id or "",
+                related_entity_id=record.opportunity_id,
+                summary=f"Resolved to {new_outcome.value}",
+                payload={"outcome": new_outcome.value, "skill_id": record.skill_id}
+            ))
+        except Exception as e:
+            logger.warning(f"Could not record history event: {e}")
 
         logger.info(f"Resolved Opportunity {opportunity_id} -> Outcome: {new_outcome}")
         return record

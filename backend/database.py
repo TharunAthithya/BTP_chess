@@ -284,6 +284,39 @@ def create_database() -> None:
             )
         """)
 
+        # 14. Phase 14 Coaching Sessions History Table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS coaching_sessions_history (
+                session_id TEXT PRIMARY KEY,
+                player_id TEXT NOT NULL,
+                status TEXT DEFAULT 'CREATED',
+                game_mode TEXT DEFAULT 'GUIDED_TRAINING',
+                started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                completed_at TIMESTAMP,
+                session_summary TEXT DEFAULT '{}'
+            )
+        """)
+
+        # 15. Phase 14 Coaching History Events Table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS coaching_history_events (
+                event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                player_id TEXT NOT NULL,
+                session_id TEXT NOT NULL,
+                mode TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                skill_id TEXT DEFAULT '',
+                related_entity_id TEXT DEFAULT '',
+                summary TEXT DEFAULT '',
+                payload TEXT NOT NULL
+            )
+        """)
+        
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_player ON coaching_history_events (player_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_session ON coaching_history_events (session_id)")
+
         conn.commit()
     logger.info("Database schema verification and table creation complete.")
 

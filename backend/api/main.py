@@ -42,6 +42,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from api.history_endpoints import router as history_router
+app.include_router(history_router)
+
 
 @app.get("/api/health", status_code=status.HTTP_200_OK)
 def health_check():
@@ -109,6 +112,53 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
         )
 
         decision = intervention["decision"]
+        
+        # Phase 14 History Tap: Log Coach Decision and Pipeline Events
+        try:
+            from history.service import HistoryService
+            from history.models import CoachingHistoryEventBase
+            import json
+
+            # Map the event over
+            try:
+                events = intervention.get("events", [])
+                skill_data = intervention.get("primary_skill", {})
+                skill_id_val = skill_data.get("skill_id") if skill_data else ""
+                
+                if not skill_id_val and events and len(events) > 0:
+                     skill_id_val = events[0].get("event_type", "UNKNOWN")
+                     
+                safe_decision = {}
+                if hasattr(decision, 'model_dump'):
+                    safe_decision = decision.model_dump()
+                
+                HistoryService.record_event(CoachingHistoryEventBase(
+                    player_id=user_id,
+                    session_id=match_id or "default_session",
+                    mode=game_mode,
+                    event_type="COACHBRAIN_DECISION",
+                    skill_id=skill_id_val,
+                    related_entity_id="",
+                    summary=f"Action: {decision.action.value if hasattr(decision.action, 'value') else str(decision.action)}",
+                    payload={"decision": safe_decision, "intervention_occurred": intervention.get("intervention_occurred", False)}
+                ))
+                
+                # Also log EXECUTION_COMPLETED immediately for simple observability (so the trace has an execution node)
+                HistoryService.record_event(CoachingHistoryEventBase(
+                    player_id=user_id,
+                    session_id=match_id or "default_session",
+                    mode=game_mode,
+                    event_type="EXECUTION_COMPLETED",
+                    skill_id=skill_id_val,
+                    related_entity_id="",
+                    summary="Completed Execution",
+                    payload={"intervention_occurred": intervention.get("intervention_occurred", False), "coach_action": decision.action.value if hasattr(decision.action, 'value') else str(decision.action)}
+                ))
+                
+            except Exception as e:
+                logger.warning(f"History Tap failed: {e}")
+        except Exception:
+            pass
 
         if decision.action.value == "OBSERVE":
             # OBSERVE path - do not call Gemini, return Stockfish fallback immediately

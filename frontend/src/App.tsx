@@ -4,6 +4,7 @@ import { Chessboard } from 'react-chessboard';
 import type { AnalyzeMoveResponse, LearningExplainResponse, CandidateMoveExplanation } from './types';
 import { PlayerDashboard } from './components/PlayerDashboard';
 import { CacheDashboard } from './components/CacheDashboard';
+import { CoachLabDashboard } from './components/coach-lab/CoachLabDashboard';
 import { PromotionModal, type PendingPromotion } from './components/PromotionModal';
 import { GameControls } from './components/GameControls';
 import { MoveList } from './components/MoveList';
@@ -42,7 +43,7 @@ interface ChatMessage {
   confidence_note?: string;
 }
 
-type AppMode = 'play' | 'learn' | 'train' | 'analysis' | 'insights' | 'performance';
+type AppMode = 'play' | 'learn' | 'train' | 'analysis' | 'insights' | 'performance' | 'coach-lab';
 
 function App() {
   const gameRef = useRef(new Chess());
@@ -236,7 +237,7 @@ function App() {
     const game = gameRef.current;
     const fenBefore = game.fen();
     try {
-      const move = game.move({ from: pendingPromotion.from, to: pendingPromotion.to, promotion: piece });
+      const move = game.move({ from: pendingPromotion.sourceSquare, to: pendingPromotion.targetSquare, promotion: piece });
       if (move) {
         triggerMoveAudio(move.san);
         const postFen = game.fen();
@@ -886,6 +887,14 @@ function App() {
             <span className="nav-icon">⚡</span>
             <span className="nav-label">Cache Telemetry</span>
           </button>
+
+          <button
+            className={`aura-nav-item ${mode === 'coach-lab' ? 'active' : ''}`}
+            onClick={() => { setMode('coach-lab'); }}
+          >
+            <span className="nav-icon">🔬</span>
+            <span className="nav-label">Coach Intel Lab</span>
+          </button>
         </nav>
 
         {/* Bottom Controls */}
@@ -933,6 +942,10 @@ function App() {
         ) : mode === 'performance' ? (
           <div className="full-width-panel">
             <CacheDashboard apiBaseUrl={API_BASE_URL} />
+          </div>
+        ) : mode === 'coach-lab' ? (
+          <div className="full-width-panel">
+            <CoachLabDashboard userId={userId} apiBaseUrl={API_BASE_URL} />
           </div>
         ) : (
           <div className="stage-container">
