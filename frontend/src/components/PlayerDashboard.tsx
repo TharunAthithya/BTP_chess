@@ -1,17 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import type { PlayerProfile, CoachMemory } from '../types';
+import './PlayerDashboard.css';
 
-interface DnaTrait {
+interface SkillState {
+  player_id: string;
+  skill_id: string;
+  confidence: number;
+  score: number;
+  mastery: number;
+  evidence_count: number;
+  status: string;
+  last_evidence_at: string | null;
+}
+
+interface SrsItem {
   trait_name: string;
+  display_name: string;
   value: number;
   confidence: number;
   trend: string;
-  evidence_count: number;
-}
-
-interface PlayerDashboardProps {
-  userId: string;
-  apiBaseUrl: string;
+  interval_days: number;
+  priority: string;
+  recommended_drill: string;
+  next_review_at: string | null;
 }
 
 interface GameRecord {
@@ -24,23 +35,45 @@ interface GameRecord {
   played_at: string;
 }
 
-interface SrsItem {
-  trait_name: string;
-  display_name: string;
-  value: number;
-  confidence: number;
-  trend: string;
-  interval_days: number;
-  priority: string;
-  recommended_drill: string;
+interface PlayerDashboardProps {
+  userId: string;
+  apiBaseUrl: string;
 }
+
+const interpretSkill = (score: number) => {
+  if (score < 40) return { label: 'Needs Practice', cls: 'score-needs-practice' };
+  if (score < 60) return { label: 'Developing', cls: 'score-developing' };
+  if (score < 75) return { label: 'Good', cls: 'score-good' };
+  if (score < 90) return { label: 'Strong', cls: 'score-strong' };
+  return { label: 'Excellent', cls: 'score-excellent' };
+};
+
+const getPerformanceLevel = (accuracy: number, games: number) => {
+  if (games === 0) return 'Needs Games';
+  if (accuracy < 50) return 'Beginner';
+  if (accuracy < 65) return 'Developing';
+  if (accuracy < 80) return 'Solid';
+  return 'Advanced';
+};
+
+const formatSkillName = (str: string) => {
+  return str.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+};
+
+const getConfidenceLabel = (conf: number, count: number) => {
+  if (count === 0) return 'No Signal Yet';
+  if (conf < 0.3) return 'Low Confidence';
+  if (conf < 0.7) return 'Medium Confidence';
+  return 'High Confidence';
+};
 
 export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ userId, apiBaseUrl }) => {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [memories, setMemories] = useState<CoachMemory[]>([]);
-  const [dnaTraits, setDnaTraits] = useState<DnaTrait[]>([]);
+  const [skillsData, setSkillsData] = useState<SkillState[]>([]);
   const [gameHistory, setGameHistory] = useState<GameRecord[]>([]);
   const [srsItems, setSrsItems] = useState<SrsItem[]>([]);
+  
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,37 +81,39 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ userId, apiBas
     setLoading(true);
     setError(null);
     try {
-      const [profRes, memRes, dnaRes, gamesRes, srsRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/api/player/${userId}`),
-        fetch(`${apiBaseUrl}/api/player/${userId}/memories?limit=10`),
-        fetch(`${apiBaseUrl}/api/player/${userId}/dna`),
-        fetch(`${apiBaseUrl}/api/player/${userId}/games?limit=10`),
-        fetch(`${apiBaseUrl}/api/player/${userId}/srs`),
+      const [profRes, memRes, skillsRes, gamesRes, srsRes] = await Promise.all([
+        fetch(`${apiBaseUrl}/api/player/${userId}`, { headers: { 'X-User-Id': userId } }),
+        fetch(`${apiBaseUrl}/api/player/${userId}/memories?limit=10`, { headers: { 'X-User-Id': userId } }),
+        fetch(`${apiBaseUrl}/api/player/${userId}/skills`, { headers: { 'X-User-Id': userId } }),
+        fetch(`${apiBaseUrl}/api/player/${userId}/games?limit=10`, { headers: { 'X-User-Id': userId } }),
+        fetch(`${apiBaseUrl}/api/player/${userId}/srs`, { headers: { 'X-User-Id': userId } }),
       ]);
 
-      if (!profRes.ok) throw new Error('Failed to load player profile');
+      if (!profRes.ok) throw new Error('Failed to load player profile overview.');
+      
       const profData: PlayerProfile = await profRes.json();
       setProfile(profData);
-
+      
       if (memRes.ok) {
         const memData: CoachMemory[] = await memRes.json();
         setMemories(memData);
       }
-
-      if (dnaRes.ok) {
-        const dnaData = await dnaRes.json();
-        setDnaTraits(dnaData.traits || []);
+      
+      if (skillsRes.ok) {
+        const pSkills = await skillsRes.json();
+        setSkillsData(pSkills.skills || []);
       }
-
+      
       if (gamesRes.ok) {
         const gamesData = await gamesRes.json();
         setGameHistory(gamesData.games || []);
       }
-
+      
       if (srsRes.ok) {
         const srsData = await srsRes.json();
         setSrsItems(srsData.srs_schedule || []);
       }
+      
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Error fetching player stats');
@@ -93,307 +128,313 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ userId, apiBas
 
   if (loading) {
     return (
-      <div className="dashboard-loading">
-        <div className="spinner"></div>
-        <p>Loading Player Profile & Coaching Memory...</p>
+      <div className="empty-state" style={{ marginTop: '20vh' }}>
+        <div className="empty-state-icon">⏳</div>
+        <h3>Loading your profile...</h3>
+        <p>Crunching the latest statistics from the Chess Coach brain.</p>
       </div>
     );
   }
 
   if (error || !profile) {
     return (
-      <div className="error-card">
-        <h4>⚠️ Failed to load Player Profile</h4>
-        <p>{error || 'No data found'}</p>
-        <button className="btn-secondary" style={{ marginTop: '12px' }} onClick={fetchPlayerData}>Retry</button>
+      <div className="empty-state" style={{ marginTop: '20vh' }}>
+        <div className="empty-state-icon">⚠️</div>
+        <h3>Unable to load your chess profile.</h3>
+        <p>{error || 'An unexpected error occurred.'}</p>
+        <button className="btn-action" style={{ marginTop: '16px' }} onClick={fetchPlayerData}>Try Again</button>
       </div>
     );
   }
 
-  // Derive Recommended Training Areas dynamically
-  const recommendedAreas: string[] = [];
-  if (profile.opening_accuracy < 65) recommendedAreas.push('Opening Theory & Center Control');
-  if (profile.middlegame_accuracy < 65) recommendedAreas.push('Middlegame Tactics & Outposts');
-  if (profile.endgame_accuracy < 65) recommendedAreas.push('Endgame Conversion & Pawn Escort');
-  if (profile.piece_safety < 0.6) recommendedAreas.push('Tactical Blunder Prevention & Hanging Pieces');
-  if (profile.queen_safety < 0.6) recommendedAreas.push('Queen Safety & Proactive Defense');
-  if (recommendedAreas.length === 0) recommendedAreas.push('Complex Calculation & Positional Strategy');
+  const { games_played } = profile;
 
-  // Calculate overall learning progress index (0 - 100%)
-  const progressIndex = Math.min(100, Math.round(
-    (profile.overall_accuracy * 0.4) +
-    (profile.piece_safety * 30) +
-    ((profile.rating - 800) / 20)
-  ));
+  // Deriving Strengths & Weaknesses dynamically from Live Backend Model
+  const validSkills = skillsData.filter(s => s.evidence_count >= 1);
+  const strengths = validSkills.filter(s => s.score >= 55).sort((a, b) => b.score - a.score);
+  const weaknesses = validSkills.filter(s => s.score < 50 && s.confidence >= 0.3).sort((a, b) => a.score - b.score);
+
+  const strongestArea = strengths.length > 0 ? formatSkillName(strengths[0].skill_id) : 'Play more games';
+  const mainFocus = weaknesses.length > 0 ? formatSkillName(weaknesses[0].skill_id) : 'Keep Playing';
+
+  // Setup historic charts
+  const reversedHistory = [...gameHistory].reverse();
+  const getProgressMsg = () => {
+    if (reversedHistory.length < 2) return { text: 'More games needed', cls: 'text-muted' };
+    const latestAcc = reversedHistory[reversedHistory.length - 1].accuracy;
+    const prevAcc = reversedHistory[reversedHistory.length - 2].accuracy;
+    const diff = (latestAcc - prevAcc).toFixed(1);
+    if (latestAcc > prevAcc) return { text: `Improved by ${diff}% in latest game`, cls: 'metric-positive' };
+    return { text: `Dropped by ${Math.abs(parseFloat(diff))}% in latest game`, cls: 'metric-warning' };
+  };
 
   return (
-    <div className="dashboard-container">
-      <div className="dashboard-header-row">
+    <div className="dashboard-container-v2">
+      <div className="dashboard-header-v2">
         <div>
-          <h2>👤 Player Dashboard</h2>
-          <span className="dashboard-subtitle">User ID: {profile.user_id} | Level: {profile.learning_level} | Style: {profile.difficulty}</span>
+          <h1>My Chess Profile</h1>
+          <div className="dashboard-subtitle-v2">
+            Understand your game, improve your weaknesses, and track your progress.
+          </div>
+          <div style={{ marginTop: '12px' }}>
+            <span className="player-info-pill">Player: {profile.user_id}</span>
+            <span className="player-info-pill">{games_played} Analyzed {games_played === 1 ? 'Game' : 'Games'}</span>
+            <span className="player-info-pill">Level: {profile.learning_level}</span>
+          </div>
         </div>
-        <button className="btn-secondary" onClick={fetchPlayerData}>↺ Refresh Statistics</button>
+        <button className="btn-outline btn-action" onClick={fetchPlayerData}>↺ Refresh</button>
       </div>
 
-      {/* Top Level Summary Cards */}
-      <div className="stats-grid dashboard-summary-grid">
-        <div className="stat-card">
-          <span className="stat-label">Games Played</span>
-          <span className="stat-value">{profile.games_played}</span>
+      {games_played === 0 ? (
+        <div className="empty-state">
+          <div className="empty-state-icon">♟️</div>
+          <h3>Play your first game to start building your chess profile.</h3>
+          <p>The AI Coach needs game data to personalize your training and skill assessments.</p>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Accuracy</span>
-          <span className="stat-value" style={{ color: 'var(--accent-emerald)' }}>{profile.overall_accuracy}%</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">ACPL</span>
-          <span className="stat-value highlight-loss">{profile.average_acpl} cp</span>
-        </div>
-      </div>
-
-      {/* Ratings Breakdown Grid */}
-      <div className="exp-card">
-        <h3>🏆 Phase & Skill Ratings</h3>
-        <div className="ratings-grid">
-          <div className="rating-pill">
-            <span className="rating-label">Opening Rating</span>
-            <span className="rating-score">{profile.opening_rating}</span>
-            <span className="rating-acc">({profile.opening_accuracy}% Acc)</span>
-          </div>
-          <div className="rating-pill">
-            <span className="rating-label">Middlegame Rating</span>
-            <span className="rating-score">{profile.middlegame_rating}</span>
-            <span className="rating-acc">({profile.middlegame_accuracy}% Acc)</span>
-          </div>
-          <div className="rating-pill">
-            <span className="rating-label">Endgame Rating</span>
-            <span className="rating-score">{profile.endgame_rating}</span>
-            <span className="rating-acc">({profile.endgame_accuracy}% Acc)</span>
-          </div>
-          <div className="rating-pill">
-            <span className="rating-label">Tactical Rating</span>
-            <span className="rating-score">{profile.tactical_rating}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Safety & Aggression Index */}
-      <div className="exp-card">
-        <h3>🛡️ Safety & Style Index</h3>
-        <div className="safety-grid">
-          <div className="safety-item">
-            <span>Aggression Score</span>
-            <div className="progress-bar-bg">
-              <div className="progress-bar-fill aggression" style={{ width: `${Math.round(profile.aggression_score * 100)}%` }} />
-            </div>
-            <strong>{Math.round(profile.aggression_score * 100)}%</strong>
-          </div>
-          <div className="safety-item">
-            <span>Piece Safety</span>
-            <div className="progress-bar-bg">
-              <div className="progress-bar-fill safety" style={{ width: `${Math.round(profile.piece_safety * 100)}%` }} />
-            </div>
-            <strong>{Math.round(profile.piece_safety * 100)}%</strong>
-          </div>
-          <div className="safety-item">
-            <span>King Safety</span>
-            <div className="progress-bar-bg">
-              <div className="progress-bar-fill king" style={{ width: `${Math.round(profile.king_safety * 100)}%` }} />
-            </div>
-            <strong>{Math.round(profile.king_safety * 100)}%</strong>
-          </div>
-          <div className="safety-item">
-            <span>Queen Safety</span>
-            <div className="progress-bar-bg">
-              <div className="progress-bar-fill queen" style={{ width: `${Math.round(profile.queen_safety * 100)}%` }} />
-            </div>
-            <strong>{Math.round(profile.queen_safety * 100)}%</strong>
-          </div>
-        </div>
-      </div>
-
-      {/* Strengths & Weaknesses */}
-      <div className="concept-advice-row">
-        <div className="exp-card better">
-          <h3>💪 Strengths</h3>
-          {profile.strengths && profile.strengths.length > 0 ? (
-            <ul className="bullet-list">
-              {profile.strengths.map((st, i) => (
-                <li key={i}>{st}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted">Play more games to reveal your tactical & strategic strengths.</p>
-          )}
-        </div>
-
-        <div className="exp-card weaker">
-          <h3>🎯 Weaknesses</h3>
-          {profile.weaknesses && profile.weaknesses.length > 0 ? (
-            <ul className="bullet-list">
-              {profile.weaknesses.map((wk, i) => (
-                <li key={i}>{wk}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted">No critical weaknesses detected yet!</p>
-          )}
-        </div>
-      </div>
-
-      {/* Learning Progress & Recommended Training Areas */}
-      <div className="exp-card">
-        <h3>📈 Learning Progress & Recommended Training Areas</h3>
-        <div className="progress-section">
-          <div className="progress-header">
-            <span>Learning Progress</span>
-            <strong>{progressIndex}%</strong>
-          </div>
-          <div className="progress-bar-bg large">
-            <div className="progress-bar-fill main" style={{ width: `${progressIndex}%` }} />
-          </div>
-        </div>
-        <div className="training-recommendations" style={{ marginTop: '16px' }}>
-          <strong>Recommended Training Areas:</strong>
-          <ul className="bullet-list">
-            {recommendedAreas.map((area, idx) => (
-              <li key={idx}>📌 {area}</li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* Spaced Repetition (SRS) Adaptive Schedule */}
-      {srsItems.length > 0 && (
-        <div className="exp-card srs-card">
-          <h3>🎯 Spaced Repetition (SRS) Review Schedule</h3>
-          <p className="panel-sub" style={{ marginBottom: '14px', fontSize: '0.8rem', opacity: 0.7 }}>
-            Ebbinghaus forgetting-curve scheduled drills tailored to your confidence & performance.
-          </p>
-          <div className="ratings-grid">
-            {srsItems.map((item) => {
-              const pillCls = item.priority === 'High' ? 'loss' : item.priority === 'Medium' ? 'highlight-loss' : '';
-              return (
-                <div key={item.trait_name} className="rating-pill">
-                  <span className="rating-label">{item.display_name}</span>
-                  <span className={`rating-score ${pillCls}`}>
-                    {item.priority === 'High' ? '🔴 Due Today' : item.priority === 'Medium' ? '🟡 Due in 3d' : '🟢 Mastered'}
-                  </span>
-                  <span className="rating-acc">({item.recommended_drill})</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* DNA Traits Profile */}
-      <div className="exp-card dna-card">
-        <h3>🧬 DNA Skill Profile</h3>
-        <p className="panel-sub" style={{ marginBottom: '16px', fontSize: '0.8rem', opacity: 0.7 }}>
-          Bayesian confidence-weighted skill estimates — updated after every game.
-        </p>
-        {dnaTraits.length === 0 ? (
-          <p className="text-muted">No DNA data yet. Play games to build your skill profile.</p>
-        ) : (
-          <div className="dna-traits-grid">
-            {dnaTraits.map((trait) => {
-              const trendIcon = trait.trend === 'improving' ? '↑' : trait.trend === 'declining' ? '↓' : '→';
-              const trendCls = trait.trend === 'improving' ? 'trend-up' : trait.trend === 'declining' ? 'trend-down' : 'trend-stable';
-              const label = trait.trait_name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-              return (
-                <div key={trait.trait_name} className="dna-trait-row">
-                  <div className="dna-trait-header">
-                    <span className="dna-trait-name">{label}</span>
-                    <span className={`dna-trend ${trendCls}`}>{trendIcon}</span>
-                    <span className="dna-evidence">n={trait.evidence_count}</span>
-                  </div>
-                  <div className="dna-bars">
-                    <div className="dna-bar-wrap" title={`Skill: ${trait.value.toFixed(1)}`}>
-                      <div className="dna-bar-label">Skill</div>
-                      <div className="dna-bar-bg">
-                        <div className="dna-bar-fill skill" style={{ width: `${trait.value}%` }} />
-                      </div>
-                      <span className="dna-bar-val">{trait.value.toFixed(0)}</span>
-                    </div>
-                    <div className="dna-bar-wrap" title={`Confidence: ${trait.confidence.toFixed(1)}%`}>
-                      <div className="dna-bar-label">Confidence</div>
-                      <div className="dna-bar-bg">
-                        <div className="dna-bar-fill confidence" style={{ width: `${trait.confidence}%` }} />
-                      </div>
-                      <span className="dna-bar-val">{trait.confidence.toFixed(0)}%</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Game History & Performance Trend */}
-      <div className="exp-card history-card">
-        <h3>📜 Game History & Performance Trend</h3>
-        {gameHistory.length === 0 ? (
-          <p className="text-muted">No game history recorded yet. Review games in Analysis Mode to build your performance history.</p>
-        ) : (
-          <div className="game-history-section">
-            <div className="move-table-wrap" style={{ marginTop: '12px' }}>
-              <table className="move-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Date</th>
-                    <th>Moves</th>
-                    <th>Accuracy</th>
-                    <th>Avg ACPL</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {gameHistory.map((g, idx) => (
-                    <tr key={g.id || idx}>
-                      <td>#{gameHistory.length - idx}</td>
-                      <td>{g.played_at ? g.played_at.slice(0, 10) : 'Recent'}</td>
-                      <td>{g.move_count} moves</td>
-                      <td><strong style={{ color: 'var(--accent-emerald)' }}>{g.accuracy.toFixed(1)}%</strong></td>
-                      <td className={g.average_acpl > 50 ? 'loss' : ''}>{g.average_acpl.toFixed(1)} cp</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Coach Memories */}
-      <div className="exp-card memories-card">
-        <h3>🧠 Coach Memories</h3>
-        {memories.length > 0 ? (
-          <div className="memories-list">
-            {memories.map((mem) => (
-              <div key={mem.id} className="memory-item">
-                <div className="memory-badge-row">
-                  <span className={`badge-memory cat-${mem.category.toLowerCase().replace(/\s+/g, '-')}`}>
-                    {mem.category}
-                  </span>
-                  <span className="memory-occurrences">
-                    Seen {mem.occurrence_count}x
-                  </span>
-                  <span className="memory-importance">
-                    Importance: {Math.round(mem.importance_score * 100)}%
-                  </span>
-                </div>
-                <p className="memory-text">"{mem.memory_text}"</p>
-                <span className="memory-date">Updated: {mem.last_updated}</span>
+      ) : (
+        <>
+          <section className="section-v2">
+            <h2>Your Chess at a Glance</h2>
+            <div className="glance-grid">
+              <div className="glance-card primary">
+                <span className="glance-label">Overall Accuracy</span>
+                <span className="glance-value">{profile.overall_accuracy.toFixed(1)}%</span>
               </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-muted">No long-term memories recorded yet. Play and review games to build persistent coaching notes.</p>
-        )}
-      </div>
+              <div className="glance-card">
+                <span className="glance-label">Average Move Loss</span>
+                <span className="glance-value metric-warning">{profile.average_acpl.toFixed(1)} cp</span>
+                <span className="glance-sub">Lower is better</span>
+              </div>
+              <div className="glance-card">
+                <span className="glance-label">Performance Level</span>
+                <span className="glance-value">{getPerformanceLevel(profile.overall_accuracy, games_played)}</span>
+              </div>
+              <div className="glance-card">
+                <span className="glance-label">Strongest Area</span>
+                <span className="glance-value metric-positive">{strongestArea}</span>
+              </div>
+              <div className="glance-card">
+                <span className="glance-label">Main Focus</span>
+                <span className="glance-value metric-danger">{mainFocus}</span>
+              </div>
+            </div>
+          </section>
+
+          <section className="section-v2">
+            <h2>Your Chess Skills</h2>
+            {skillsData.length === 0 ? (
+              <p className="text-muted">No skills assessed yet. Play a game to assess tactical, strategic and endgame fundamentals.</p>
+            ) : (
+              <div className="skills-grid">
+                {skillsData.map((skill) => (
+                  <div className="skill-card" key={skill.skill_id}>
+                    <div className="skill-header">
+                      <span className="skill-title">{formatSkillName(skill.skill_id)}</span>
+                      {skill.evidence_count > 0 ? (
+                        <span className={`skill-score-badge ${interpretSkill(skill.score).cls}`}>
+                          {skill.score.toFixed(0)} • {interpretSkill(skill.score).label}
+                        </span>
+                      ) : (
+                        <span className="skill-score-badge text-muted">Awaiting Data</span>
+                      )}
+                    </div>
+                    <div className="skill-meta" style={{ marginTop: '12px' }}>
+                      <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                         {getConfidenceLabel(skill.confidence, skill.evidence_count)} 
+                         {skill.evidence_count > 0 ? ` (based on ${skill.evidence_count} observations)` : ''}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="section-v2">
+            <div className="sw-grid">
+              <div className="sw-section strengths">
+                <h2>Your Strengths</h2>
+                {strengths.length === 0 ? (
+                  <p className="text-muted">More games needed to reliably identify consistent strengths.</p>
+                ) : (
+                  <ul className="sw-list">
+                    {strengths.slice(0, 3).map((str) => (
+                      <li key={str.skill_id} className="sw-item">
+                        <div className="sw-item-title">✧ {formatSkillName(str.skill_id)}</div>
+                        <div className="sw-item-desc">Demonstrating solid mastery across recent data.</div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="sw-section weaknesses">
+                <h2>Areas That Need Work</h2>
+                {weaknesses.length === 0 ? (
+                  <p className="text-muted">No major critical weaknesses confidently detected in recent history.</p>
+                ) : (
+                  <ul className="sw-list">
+                    {weaknesses.slice(0, 3).map((wk) => (
+                      <li key={wk.skill_id} className="sw-item">
+                        <div className="sw-item-title">⚠️ {formatSkillName(wk.skill_id)}</div>
+                        <div className="sw-item-desc">High priority target based on {wk.evidence_count} evaluated moments.</div>
+                        <button className="btn-action btn-outline" style={{marginTop: '8px', padding: '4px 8px', fontSize: '0.8rem'}} onClick={() => alert('Redirecting to Training Mode...')}>Start Training</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <section className="section-v2">
+            <h2>What Your Coach Has Noticed</h2>
+            {memories.length === 0 ? (
+               <p className="text-muted">No specific recurring patterns noticed by the coach yet. Keep playing!</p>
+            ) : (
+              <div>
+                {memories.map(mem => (
+                  <div key={mem.id} className="coach-memory-card">
+                    <p className="coach-memory-quote">"{mem.memory_text}"</p>
+                    <div className="coach-memory-meta">
+                      <strong>Pattern: </strong> {mem.category} • Seen {mem.occurrence_count} time(s) • Last seen {mem.last_updated?.slice(0, 10)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="section-v2">
+            <h2>Your Review Plan</h2>
+            <p className="dashboard-subtitle-v2" style={{marginBottom: '20px', fontSize: '0.95rem'}}>
+              Review important skills at the right time to help you remember them permanently. Powered by our Smart Review System.
+            </p>
+            {srsItems.length === 0 ? (
+               <p className="text-muted">No skills are currently scheduled in your review pipeline.</p>
+            ) : (
+              <div>
+                {srsItems.map(srs => {
+                  const isHigh = srs.priority === 'High';
+                  const isMastered = srs.value === 5; // Assumed System Mastered or Graduated State
+                  return (
+                    <div key={srs.trait_name} className={`srs-item ${isHigh ? 'srs-due-now' : isMastered ? '' : 'srs-due-soon'}`}>
+                      <div>
+                        <div style={{fontWeight: 600, color: '#f1f5f9'}}>{srs.display_name}</div>
+                        <div style={{fontSize: '0.85rem', color: '#94a3b8', marginTop: '4px'}}>
+                          {isHigh ? 'Due for review today to reinforce the habit.' : 
+                           isMastered ? 'Currently consistently strong. Ready for a later review.' : 
+                           `Scheduled to review in ${srs.interval_days} days.`}
+                        </div>
+                      </div>
+                      {!isMastered && (
+                        <button className="btn-action" onClick={() => alert('Starting Practice Drill...')}>Review Now</button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="section-v2">
+            <h2>Performance Over Time</h2>
+            {reversedHistory.length < 2 ? (
+              <p className="text-muted">Play at least 2 analyzed games to reveal your performance trend.</p>
+            ) : (
+              <div style={{background: '#1e293b', border: '1px solid #334155', borderRadius: '12px', padding: '24px'}}>
+                <div style={{marginBottom: '16px'}}>
+                   <strong>Accuracy Trend: </strong> <span className={getProgressMsg().cls}>{getProgressMsg().text}</span>
+                </div>
+                <div style={{ position: 'relative', width: '100%', maxWidth: '600px', height: '150px' }}>
+                  <svg viewBox="0 0 600 150" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
+                    {/* Background Grid Lines */}
+                    <line x1="0" y1="0" x2="600" y2="0" stroke="#334155" strokeDasharray="4 4" />
+                    <line x1="0" y1="75" x2="600" y2="75" stroke="#334155" strokeDasharray="4 4" />
+                    <line x1="0" y1="150" x2="600" y2="150" stroke="#334155" strokeDasharray="4 4" />
+
+                    {/* Data Line */}
+                    <polyline
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="3"
+                      points={reversedHistory.map((g, i) => `${(i / (reversedHistory.length - 1)) * 600},${150 - (g.accuracy / 100 * 150)}`).join(' ')}
+                    />
+
+                    {/* Data Points */}
+                    {reversedHistory.map((g, i) => {
+                      const x = (i / (reversedHistory.length - 1)) * 600;
+                      const y = 150 - (g.accuracy / 100 * 150);
+                      return (
+                        <circle key={i} cx={x} cy={y} r="5" fill="#0f172a" stroke="#38bdf8" strokeWidth="2">
+                          <title>{g.played_at?.slice(0, 10)} - {g.accuracy.toFixed(1)}%</title>
+                        </circle>
+                      );
+                    })}
+                  </svg>
+                  <div style={{display: 'flex', justifyContent: 'space-between', marginTop: '12px', fontSize: '0.75rem', color: '#64748b'}}>
+                    <span>Earliest</span>
+                    <span>Latest</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="section-v2">
+            <h2>Recent Games</h2>
+            {gameHistory.length === 0 ? (
+              <p className="text-muted">No analyzed games yet.</p>
+            ) : (
+              <div style={{overflowX: 'auto', borderRadius: '8px', border: '1px solid #334155'}}>
+                <table className="history-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Moves</th>
+                      <th>Your Accuracy</th>
+                      <th>Avg Move Loss</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gameHistory.map(g => (
+                      <tr key={g.id}>
+                        <td>{g.played_at ? g.played_at.slice(0, 10) : 'Recent'}</td>
+                        <td>{g.move_count}</td>
+                        <td className={g.accuracy < 50 ? 'metric-warning' : 'metric-positive'}>{g.accuracy.toFixed(1)}%</td>
+                        <td>{g.average_acpl.toFixed(1)} cp</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <details className="technical-accordion">
+            <summary className="technical-summary">
+              Technical Analysis & Research Insights
+            </summary>
+            <div className="technical-content">
+              <div><strong>EMA Skill Math System:</strong></div>
+              {skillsData.length === 0 ? (
+                <div>No raw EMA arrays populated.</div>
+              ) : (
+                skillsData.map(s => (
+                  <div key={s.skill_id} style={{marginBottom: '4px'}}>
+                    - {s.skill_id}: score={s.score.toFixed(4)}, conf={s.confidence.toFixed(4)}, ev_count={s.evidence_count}, status={s.status}
+                  </div>
+                ))
+              )}
+              
+              <div style={{marginTop: '16px'}}><strong>System Debug Info:</strong></div>
+              <div>- Backend Storage ID: {profile.user_id}</div>
+              <div>- Total Analyzed Payload Size: {gameHistory.reduce((acc, g) => acc + (g.pgn?.length || 0), 0)} characters</div>
+              <div>- Sourced from active SQlite Stateful Memory Store.</div>
+            </div>
+          </details>
+        </>
+      )}
     </div>
   );
 };

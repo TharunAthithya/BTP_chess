@@ -21,7 +21,7 @@ from skills.taxonomy import (
 from skills.mapper import map_event_to_evidence, map_events_to_evidence
 from skills.state import (
     calculate_evidence_weight, calculate_updated_confidence,
-    calculate_mastery, determine_status
+    calculate_updated_score, calculate_mastery, determine_status
 )
 
 logger = logging.getLogger("chess_coach_skill_service")
@@ -49,6 +49,7 @@ def init_player_skills(player_id: str) -> List[PlayerSkillState]:
                 "player_id": player_id,
                 "skill_id": skill_id,
                 "confidence": 0.5,
+                "score": 50.0,
                 "mastery": 0.0,
                 "evidence_count": 0,
                 "status": SkillStatus.NEW.value,
@@ -81,6 +82,7 @@ def get_player_skill_states(player_id: str) -> List[PlayerSkillState]:
                 player_id=row["player_id"],
                 skill_id=row["skill_id"],
                 confidence=float(row["confidence"]),
+                score=float(row["score"]) if "score" in row.keys() else 50.0,
                 mastery=float(row["mastery"]),
                 evidence_count=int(row["evidence_count"]),
                 status=SkillStatus(row["status"]),
@@ -106,6 +108,7 @@ def get_skill_state(player_id: str, skill_id: str) -> Optional[PlayerSkillState]
         player_id=row["player_id"],
         skill_id=row["skill_id"],
         confidence=float(row["confidence"]),
+        score=float(row["score"]) if "score" in row.keys() else 50.0,
         mastery=float(row["mastery"]),
         evidence_count=int(row["evidence_count"]),
         status=SkillStatus(row["status"]),
@@ -145,6 +148,7 @@ def update_skill_state(player_id: str, evidence: SkillEvidence) -> PlayerSkillSt
                 player_id=player_id,
                 skill_id=evidence.skill_id,
                 confidence=0.5,
+                score=50.0,
                 mastery=0.0,
                 evidence_count=0,
                 status=SkillStatus.NEW,
@@ -189,18 +193,27 @@ def update_skill_state(player_id: str, evidence: SkillEvidence) -> PlayerSkillSt
     new_conf = calculate_updated_confidence(
         current_confidence=current_state.confidence,
         weight=weight,
-        is_positive=evidence.is_positive
+        is_positive=evidence.is_positive,
+        evidence_count=total_evidence
+    )
+
+    new_score = calculate_updated_score(
+        current_score=current_state.score,
+        weight=weight,
+        is_positive=evidence.is_positive,
+        evidence_count=total_evidence
     )
 
     new_mastery = calculate_mastery(
         evidence_count=total_evidence,
-        positive_count=pos_evidence,
+        score=new_score,
         confidence=new_conf
     )
 
     new_status = determine_status(
         evidence_count=total_evidence,
         confidence=new_conf,
+        score=new_score,
         mastery=new_mastery,
         current_status=current_state.status,
         latest_evidence_is_positive=evidence.is_positive,
@@ -212,6 +225,7 @@ def update_skill_state(player_id: str, evidence: SkillEvidence) -> PlayerSkillSt
         "player_id": player_id,
         "skill_id": evidence.skill_id,
         "confidence": new_conf,
+        "score": new_score,
         "mastery": new_mastery,
         "evidence_count": total_evidence,
         "status": new_status.value,
@@ -225,6 +239,7 @@ def update_skill_state(player_id: str, evidence: SkillEvidence) -> PlayerSkillSt
         player_id=player_id,
         skill_id=evidence.skill_id,
         confidence=new_conf,
+        score=new_score,
         mastery=new_mastery,
         evidence_count=total_evidence,
         status=new_status,

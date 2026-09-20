@@ -44,7 +44,7 @@ An interactive chess coaching prototype that integrates Stockfish analysis with 
 
 1. **Navigate to the frontend directory:**
    ```bash
-   cd frontend
+   
    ```
 
 2. **Install Dependencies:**

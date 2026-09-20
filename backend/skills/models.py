@@ -47,6 +47,7 @@ class PlayerSkillState(BaseModel):
     player_id: str
     skill_id: str
     confidence: float = Field(default=0.5, ge=0.0, le=1.0, description="System confidence in skill state (0.0 to 1.0)")
+    score: float = Field(default=50.0, ge=0.0, le=100.0, description="Adaptive EMA skill score")
     mastery: float = Field(default=0.0, ge=0.0, le=1.0, description="Demonstrated skill consistency (0.0 to 1.0)")
     evidence_count: int = Field(default=0, ge=0, description="Total accumulated pieces of behavioral evidence")
     status: SkillStatus = Field(default=SkillStatus.NEW, description="Current deterministic skill status")

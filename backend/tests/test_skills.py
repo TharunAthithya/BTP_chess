@@ -222,23 +222,23 @@ def test_evidence_weight_calculation():
 def test_confidence_update_boundaries():
     conf = 0.5
     # Negative evidence decreases confidence
-    conf_after_neg = calculate_updated_confidence(conf, weight=0.5, is_positive=False)
+    conf_after_neg = calculate_updated_confidence(conf, weight=0.5, is_positive=False, evidence_count=5)
     assert 0.0 <= conf_after_neg < conf
 
     # Positive evidence increases confidence
-    conf_after_pos = calculate_updated_confidence(conf, weight=0.5, is_positive=True)
+    conf_after_pos = calculate_updated_confidence(conf, weight=0.5, is_positive=True, evidence_count=5)
     assert conf < conf_after_pos <= 1.0
 
     # Ensure hard bounds at 0.0 and 1.0
-    assert calculate_updated_confidence(0.0, weight=1.0, is_positive=False) == 0.0
-    assert calculate_updated_confidence(1.0, weight=1.0, is_positive=True) == 1.0
+    assert calculate_updated_confidence(0.0, weight=1.0, is_positive=False, evidence_count=5) == 0.0
+    assert calculate_updated_confidence(1.0, weight=1.0, is_positive=True, evidence_count=5) == 1.0
 
 
 def test_mastery_different_from_confidence():
     # 10 positive evidences -> high mastery
-    m_high = calculate_mastery(evidence_count=10, positive_count=10, confidence=0.9)
+    m_high = calculate_mastery(evidence_count=10, score=90.0, confidence=0.9)
     # 10 negative evidences -> low mastery despite initial confidence
-    m_low = calculate_mastery(evidence_count=10, positive_count=0, confidence=0.9)
+    m_low = calculate_mastery(evidence_count=10, score=20.0, confidence=0.9)
 
     assert m_high > m_low
     assert 0.0 <= m_high <= 1.0
@@ -252,42 +252,42 @@ def test_mastery_different_from_confidence():
 def test_status_transitions():
     # New state (< 3 evidence)
     s_new = determine_status(
-        evidence_count=2, confidence=0.5, mastery=0.1,
+        evidence_count=2, confidence=0.5, score=50.0, mastery=0.1,
         current_status=SkillStatus.NEW, latest_evidence_is_positive=False
     )
     assert s_new == SkillStatus.NEW
 
     # Learning state (evidence >= 3, mastery < 0.4)
     s_learn = determine_status(
-        evidence_count=4, confidence=0.4, mastery=0.2,
+        evidence_count=4, confidence=0.4, score=40.0, mastery=0.2,
         current_status=SkillStatus.NEW, latest_evidence_is_positive=True
     )
     assert s_learn == SkillStatus.LEARNING
 
     # Developing state (mastery >= 0.4)
     s_dev = determine_status(
-        evidence_count=6, confidence=0.6, mastery=0.5,
+        evidence_count=6, confidence=0.6, score=60.0, mastery=0.5,
         current_status=SkillStatus.LEARNING, latest_evidence_is_positive=True
     )
     assert s_dev == SkillStatus.DEVELOPING
 
     # Stable state (mastery >= 0.7)
     s_stable = determine_status(
-        evidence_count=8, confidence=0.75, mastery=0.75,
+        evidence_count=8, confidence=0.75, score=77.0, mastery=0.75,
         current_status=SkillStatus.DEVELOPING, latest_evidence_is_positive=True
     )
     assert s_stable == SkillStatus.STABLE
 
     # Mastered state (mastery >= 0.85, confidence >= 0.7)
     s_master = determine_status(
-        evidence_count=12, confidence=0.88, mastery=0.90,
+        evidence_count=12, confidence=0.88, score=88.0, mastery=0.90,
         current_status=SkillStatus.STABLE, latest_evidence_is_positive=True
     )
     assert s_master == SkillStatus.MASTERED
 
     # Refresh state (Severe blunder from STABLE/MASTERED)
     s_refresh = determine_status(
-        evidence_count=13, confidence=0.70, mastery=0.80,
+        evidence_count=13, confidence=0.70, score=70.0, mastery=0.80,
         current_status=SkillStatus.MASTERED, latest_evidence_is_positive=False,
         latest_severity="CRITICAL"
     )

@@ -2127,3 +2127,69 @@ body {
   box-shadow: 0 2px 8px var(--accent-amber-glow);
 }
 
+/* Gameplay Header & Runtime Info */
+.game-status-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.opponent-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.opponent-icon {
+  font-size: 1.4rem;
+}
+
+.opponent-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.opponent-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.opponent-meta {
+  font-size: 0.72rem;
+  color: #818cf8;
+  font-weight: 600;
+}
+
+.header-action-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-setup-trigger {
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-setup-trigger:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+

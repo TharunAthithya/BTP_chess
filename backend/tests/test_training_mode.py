@@ -236,3 +236,14 @@ def test_16_guided_training_demonstration_preserves_real_board():
     DemonstrationService.restore_original(session.demonstration_id)
 
     assert real_board.fen() == original_fen
+
+
+def test_ai_move_generation_fast_and_accurate():
+    from analysis.ai_move import calculate_ai_move
+    res = calculate_ai_move(FEN_START, difficulty="intermediate", user_id="test_u")
+    assert "coach_move" in res
+    assert res["coach_move"] != ""
+    assert "search_duration_ms" in res
+    assert res["search_duration_ms"] >= 1
+    assert res["fen"] == FEN_START
+

@@ -166,7 +166,7 @@ class OpportunityService:
         if record.skill_id and record.outcome in (OpportunityOutcome.CORRECT, OpportunityOutcome.MISSED):
             try:
                 from skills import process_chess_event
-                from analysis.chess_interpreter import ChessEvent, EventType, Severity
+                from analysis.chess_interpreter import ChessEvent, EventType, Severity, EventTheme
                 # Create corresponding ChessEvent for Phase 2 skill evidence recording
                 try:
                     evt_enum = EventType(record.event_type)
@@ -180,8 +180,13 @@ class OpportunityService:
                 chess_evt = ChessEvent(
                     event_type=evt_enum,
                     severity=sev_enum,
+                    theme=EventTheme.TACTICS,
                     move=record.player_move or "",
-                    fen_before=record.fen_before or ""
+                    fen_before=record.fen_before or "",
+                    evaluation_before=0.0,
+                    evaluation_after=-1.0,
+                    evaluation_loss=1.0,
+                    side="white"
                 )
                 process_chess_event(
                     player_id=record.player_id,

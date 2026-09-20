@@ -14,6 +14,8 @@ from skills.models import SkillStatus, SkillEvidence, PlayerSkillState
 BASE_LEARNING_RATE: float = 0.15
 MIN_CONFIDENCE: float = 0.0
 MAX_CONFIDENCE: float = 1.0
+MIN_SCORE: float = 0.0
+MAX_SCORE: float = 100.0
 MIN_MASTERY: float = 0.0
 MAX_MASTERY: float = 1.0
 
@@ -54,13 +56,14 @@ def calculate_updated_confidence(
     current_confidence: float,
     weight: float,
     is_positive: bool,
+    evidence_count: int,
     learning_rate: float = BASE_LEARNING_RATE
 ) -> float:
     """
     Computes updated system confidence using a bounded proportional update.
 
     Requirements:
-    - Guaranteed confidence in [0.0, 1.0]
+    Computes updated system confidence heavily damped for the first 5 observations (cold start).
     - Positive evidence gradually increases confidence
     - Negative evidence gradually decreases confidence
     - One single event cannot cause unreasonable jumps
@@ -79,60 +82,80 @@ def calculate_updated_confidence(
     return round(min(MAX_CONFIDENCE, max(MIN_CONFIDENCE, new_conf)), 4)
 
 
+def calculate_updated_score(
+    current_score: float,
+    weight: float,
+    is_positive: bool,
+    evidence_count: int,
+    learning_rate: float = BASE_LEARNING_RATE
+) -> float:
+    """
+    Exponential Moving Average (EMA) for the Adaptive Skill Score.
+    Cold Start Mapping:
+        During the first 3 observations, jumps are clamped to max 10 points.
+    Formula:
+        Observation = 100.0 if is_positive else 20.0
+        new_score = current_score + (Learning Rate * Weight) * (Observation - current_score)
+    """
+    observation_value = 100.0
+    if not is_positive:
+        # A bad blunder mapping gives you a '0', low severity gives '40' implicitly depending on weight
+        observation_value = max(0.0, 40.0 * (1.0 - weight))
+        
+    delta = (learning_rate * weight) * (observation_value - current_score)
+    
+    # Cold start damping
+    if evidence_count <= 3:
+        delta = max(-10.0, min(10.0, delta))
+        
+    new_score = current_score + delta
+    return round(min(MAX_SCORE, max(MIN_SCORE, new_score)), 4)
+
+
 def calculate_mastery(
     evidence_count: int,
-    positive_count: int,
+    score: float,
     confidence: float
 ) -> float:
     """
     Computes demonstrated skill mastery (consistency over time).
-
-    Mastery semantics differ from confidence:
-    - Confidence: System belief in skill state right now
-    - Mastery: Demonstrated player performance consistency over total attempts
-
-    Formula:
-      Positivity Ratio R_pos = positive_count / evidence_count (if evidence_count > 0 else 0)
-      Volume Scale E = min(1.0, evidence_count / 10.0)
-      Mastery = min(1.0, max(0.0, (0.6 * R_pos + 0.4 * confidence) * E))
+    Mastery requires:
+    1. Minimum independent evidence volume (>= 10 observations)
+    2. High demonstrated EMA score (>= 85.0)
+    3. High confidence (>= 0.8)
     """
-    if evidence_count <= 0:
+    if evidence_count < 10:
         return 0.0
 
-    pos_ratio = min(1.0, max(0.0, positive_count / float(evidence_count)))
-    volume_scale = min(1.0, evidence_count / 10.0)
-    conf_clamped = min(MAX_CONFIDENCE, max(MIN_CONFIDENCE, confidence))
-
-    mastery_raw = (0.6 * pos_ratio + 0.4 * conf_clamped) * volume_scale
-    return round(min(MAX_MASTERY, max(MIN_MASTERY, mastery_raw)), 4)
+    if score >= 85.0 and confidence >= 0.8:
+        volume_scale = min(1.0, evidence_count / 30.0)
+        mastery_raw = min(1.0, max(0.0, (score / 100.0) * volume_scale))
+        return round(mastery_raw, 4)
+        
+    return 0.0
 
 
 def determine_status(
     evidence_count: int,
     confidence: float,
+    score: float,
     mastery: float,
     current_status: SkillStatus,
     latest_evidence_is_positive: bool,
     latest_severity: str = "LOW"
 ) -> SkillStatus:
     """
-    Deterministically determines skill status transitions.
+    Deterministically determines skill status transitions mapped to EMA Score and Evidence.
 
     Rules:
     1. evidence_count < 3 -> NEW
-    2. If currently STABLE, MASTERED, or MAINTENANCE, and recent negative evidence has HIGH/CRITICAL severity -> REFRESH (regression detected)
-    3. If currently REFRESH:
-       - If mastery recovers >= 0.7 -> STABLE or MASTERED
-       - If mastery falls < 0.4 -> LEARNING
-       - Else remains REFRESH
-    4. General progression based on mastery & confidence:
-       - mastery >= 0.85 AND confidence >= 0.7 -> MASTERED
-       - mastery >= 0.85 AND confidence < 0.7 -> STABLE
-       - mastery >= 0.7 -> STABLE
-       - mastery >= 0.4 -> DEVELOPING
-       - mastery < 0.4 -> LEARNING
-    5. MAINTENANCE state:
-       - If skill was MASTERED or STABLE, evidence_count >= 10, and latest evidence was positive or low severity -> MAINTENANCE
+    2. If currently STABLE, MASTERED, or MAINTENANCE, and recent severe negative -> REFRESH 
+    3. General progression based on score (NOT raw positivity anymore):
+       - score >= 85 AND mastery >= 0.8 -> MASTERED
+       - score >= 75 -> STABLE
+       - score >= 50 -> DEVELOPING
+       - score < 50 -> LEARNING
+    4. MAINTENANCE state activates after extensive stable evidence history.
     """
     if evidence_count < 3:
         return SkillStatus.NEW
@@ -146,26 +169,25 @@ def determine_status(
 
     # Handling REFRESH state
     if current_status == SkillStatus.REFRESH:
-        if mastery >= 0.85 and confidence >= 0.7:
+        if score >= 85.0 and mastery >= 0.8:
             return SkillStatus.MASTERED
-        elif mastery >= 0.7:
+        elif score >= 75.0:
             return SkillStatus.STABLE
-        elif mastery < 0.4:
+        elif score < 50.0:
             return SkillStatus.LEARNING
         else:
             return SkillStatus.REFRESH
 
     # Standard state mapping
-    if mastery >= 0.85 and confidence >= 0.7:
-        # If evidence count is high and stable, can be MAINTENANCE or MASTERED
+    if score >= 85.0 and mastery >= 0.8:
         if current_status == SkillStatus.MAINTENANCE and latest_evidence_is_positive:
             return SkillStatus.MASTERED
         return SkillStatus.MASTERED
-    elif mastery >= 0.7:
-        if current_status == SkillStatus.MASTERED and evidence_count >= 10 and latest_evidence_is_positive:
+    elif score >= 75.0:
+        if current_status == SkillStatus.MASTERED and evidence_count >= 20 and latest_evidence_is_positive:
             return SkillStatus.MAINTENANCE
         return SkillStatus.STABLE
-    elif mastery >= 0.4:
+    elif score >= 50.0:
         return SkillStatus.DEVELOPING
     else:
         return SkillStatus.LEARNING

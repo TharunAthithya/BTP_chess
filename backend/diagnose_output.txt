@@ -1,0 +1,93 @@
+﻿============================================================
+TRAINING POSITIONS IN DB
+============================================================
+  id=19aaed21 status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p4n2/1pp1p1N1/3nP1b1/1BNP4/PPP2PPP/R3QRK1 w - - 4 12
+  id=2cb18e7f status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p4n2/1pp1p1N1/3nP1b1/1BNP4/PPP2PPP/R3QRK1 w - - 4 12
+  id=29c9ecba status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p4n2/4p1N1/1pPnP1b1/1BN5/PPP2PPP/R1Q2RK1 w - - 0 14
+  id=d352cd3f status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p4n2/4p1N1/1pPnP1b1/1BN5/PPP2PPP/R1Q2RK1 w - - 0 14
+  id=c2e25729 status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p7/4p1Nn/NpP1P1b1/1B6/PPP2PPP/R1R4K w - - 1 17
+  id=87f117b6 status=REJECTED valid_fen=True
+    fen=r4rk1/2p2ppp/p7/4p1q1/NpP1Pnb1/1BP5/PP3PPP/R2R3K w - - 2 19
+  id=55151a7d status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p7/4p1Nn/NpP1P1b1/1B6/PPP2PPP/R1R4K w - - 1 17
+  id=ee095387 status=REJECTED valid_fen=True
+    fen=r4rk1/2p2ppp/p7/4p1q1/NpP1Pnb1/1BP5/PP3PPP/R2R3K w - - 2 19
+  id=f6d38c34 status=REJECTED valid_fen=True
+    fen=r1b1k2r/pp1p1ppp/2n1pn2/q7/1b1NP3/2N1BP2/PPP3PP/R2QKB1R w KQkq - 1 8
+  id=4626bf53 status=READY valid_fen=True
+    fen=8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1
+  id=725b71e5 status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p4n2/1pp1p1N1/3nP1b1/1BNP4/PPP2PPP/R3QRK1 w - - 4 12
+  id=a4a5dc39 status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p4n2/4p1N1/1pPnP1b1/1BN5/PPP2PPP/R1Q2RK1 w - - 0 14
+  id=e468ca06 status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p7/4p1Nn/NpP1P1b1/1B6/PPP2PPP/R1R4K w - - 1 17
+  id=e1ba82b9 status=REJECTED valid_fen=True
+    fen=r4rk1/2p2ppp/p7/4p1q1/NpP1Pnb1/1BP5/PP3PPP/R2R3K w - - 2 19
+  id=7908b9cd status=SERVED valid_fen=True
+    fen=8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1
+  id=04a25d7c status=SERVED valid_fen=True
+    fen=8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1
+  id=d1685ecc status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p4n2/1pp1p1N1/3nP1b1/1BNP4/PPP2PPP/R3QRK1 w - - 4 12
+  id=e7ce6492 status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p4n2/4p1N1/1pPnP1b1/1BN5/PPP2PPP/R1Q2RK1 w - - 0 14
+  id=fce9c3c8 status=REJECTED valid_fen=True
+    fen=r2q1rk1/2p2ppp/p7/4p1Nn/NpP1P1b1/1B6/PPP2PPP/R1R4K w - - 1 17
+  id=cad29295 status=REJECTED valid_fen=True
+    fen=r4rk1/2p2ppp/p7/4p1q1/NpP1Pnb1/1BP5/PP3PPP/R2R3K w - - 2 19
+
+============================================================
+TRAINING OBJECTIVES
+============================================================
+{'id': '97a39270-aa18-4dc6-9481-2a724a31d29e', 'session_id': 'a5f30122-00d5-488c-b8d6-5edd4a2b9dc9', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': '4124a7e2-b980-46a0-bf27-99cc099a85f1', 'session_id': '2eb53c37-fb11-4fd4-b17c-8a1a8b42bc7a', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': '607ab678-1f36-4cf7-a7b6-e0fb27194187', 'session_id': 'f37436df-130f-4a21-b75e-43a4c0045bee', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': 'e98a7ea3-e29a-45a3-91d1-932f57958c0a', 'session_id': 'e59b054a-20af-4a33-b125-3cb7d2c539ba', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': 'b99aeb39-dfcb-4487-910d-004320417aa6', 'session_id': 'a624733c-b5e5-4313-9c4f-d4e9d3c9e41a', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': 'dd4b57f7-a540-48f2-9cd5-fa97d895e0d9', 'session_id': 'd39c2455-14ef-4bf9-87b1-b4305875b8e4', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': '6234bf94-87be-46d3-ba8d-5a0c3d8409a7', 'session_id': 'c883af0d-ca1e-49d7-b9e5-ad1c963df2f4', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': 'fb3d9b74-5954-489d-8b87-5a44b8139cfe', 'session_id': 'a32a9468-c9fc-479e-a496-6b5682a97a8a', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': '26882070-6c5e-44b0-8431-fc39e0731480', 'session_id': 'd61408fb-7dd6-47ff-aab3-e543365f578d', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': 'bbe7ec60-40c9-4d9a-98f4-96ea66dba9b3', 'session_id': 'ea19c290-68e1-4863-a5cf-1c6522a441d3', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': '6ddc8291-fa29-4f53-af67-26e73e6e2345', 'session_id': '0defe41a-df8d-4819-b593-ee93f3d3bbb1', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+{'id': '0b53b4b0-a54c-4008-ac3c-fba8ddbfc0f4', 'session_id': 'd813dcad-5323-4102-b58d-c7fd64a81b44', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+
+============================================================
+POSITION_ANALYSIS ROWS
+============================================================
+{'position_id': 'c1ba8f3e-2b2c-48ba-ac4b-2fda01fd0b2b', 'best_moves_san': '[null]'}
+{'position_id': '732ad138-5b97-49c8-be5e-ed4c64aabdfe', 'best_moves_san': '[null]'}
+{'position_id': '992cef7f-2f58-4b5a-8191-b324c1186c0c', 'best_moves_san': '[null]'}
+{'position_id': '16bd2bd8-bb81-457e-834d-eba86ddfbd94', 'best_moves_san': '[null]'}
+{'position_id': 'ce6c38d1-a7bd-44ea-8e36-0bc40dc72a34', 'best_moves_san': '[null]'}
+{'position_id': '02d2ef10-4c0f-4a2d-9d53-35046b0182c6', 'best_moves_san': '[null]'}
+{'position_id': '75312637-6356-45b0-861e-324340b734dd', 'best_moves_san': '[null]'}
+{'position_id': '313209da-d16c-44a0-a24b-a5bdb299ee1a', 'best_moves_san': '[null]'}
+{'position_id': 'cfa05057-5f9e-46b4-9449-1ea622dd9ffd', 'best_moves_san': '[null]'}
+{'position_id': '32a0c80e-f5ef-4301-9966-6a8d60ee5cbc', 'best_moves_san': '[null]'}
+
+============================================================
+VALIDATING FALLBACK FENS
+============================================================
+FEN: 8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1
+  valid=True legal_moves=9 turn=white
+FEN: r1b1k2r/pp1p1ppp/2n1pn2/q7/1b1NP3/2N1BP2/PPP3PP/R2QKB1R w KQkq - 1 8
+  valid=True legal_moves=38 turn=white
+FEN: 6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1
+  valid=True legal_moves=17 turn=white
+FEN: r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 4
+  valid=True legal_moves=42 turn=white
+
+============================================================
+WHAT /api/training/sessions/*/current WOULD RETURN
+============================================================
+Most recent session: {'id': 'd813dcad-5323-4102-b58d-c7fd64a81b44', 'user_id': 'tharun', 'weakness_id': 2, 'status': 'ACTIVE', 'current_position_id': 'b5f5c4b3-dff6-4852-9e59-9be0303d816a', 'start_time': '2026-09-16 19:06:14', 'end_time': None, 'initial_mastery': 0.0, 'final_mastery': 0.0}
+Objective: {'id': '0b53b4b0-a54c-4008-ac3c-fba8ddbfc0f4', 'session_id': 'd813dcad-5323-4102-b58d-c7fd64a81b44', 'skill': 'Tactical Awareness', 'sub_skill': 'Missed Knight Fork', 'player_problem': 'Struggles with Tactical Awareness under pressure', 'training_goal': 'Improve consistency in Missed Knight Fork', 'difficulty': 1}
+READY positions: 1
+First position: {'id': '4626bf53-cd01-4042-b4dc-2784e5219910', 'objective_id': '0b53b4b0-a54c-4008-ac3c-fba8ddbfc0f4', 'fen': '8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1', 'side_to_move': 'white', 'difficulty': 1, 'canonical_hash': '8220369184055118363', 'status': 'READY', 'generation_metadata': '{"source": "fallback"}', 'created_at': '2026-09-16 19:08:21'}

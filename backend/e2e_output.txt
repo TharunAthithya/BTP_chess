@@ -1,0 +1,296 @@
+﻿============================================================
+STEP 1: Inject test weakness
+============================================================
+Status: 200
+Response: {
+  "status": "success",
+  "weakness_id": 3
+}
+
+============================================================
+STEP 2: Get all weaknesses (verify it shows up)
+============================================================
+Status: 200
+Response: [
+  {
+    "id": 3,
+    "user_id": "tharun_test_e2e",
+    "skill": "Tactical Awareness",
+    "sub_skill": "Missed Knight Fork",
+    "status": "DETECTED",
+    "severity": "HIGH",
+    "current_mastery": 0.0,
+    "monitoring_state": "NONE",
+    "created_at": "2026-09-16 19:17:48",
+    "updated_at": "2026-09-16 19:17:48",
+    "description": "A knight fork is a tactic where a knight attacks two or more enemy pieces simultaneously. Missing it means losing out on free material or a massive advantage."
+  }
+]
+
+============================================================
+STEP 3: Start practice session
+============================================================
+Status: 200
+Response: {
+  "session_id": "8dbcc2df-7552-4519-8af2-a21672cfd4f5",
+  "weakness_id": 3,
+  "objective": {
+    "id": "e1ff728a-2b95-429f-9fab-6f484b1343cc",
+    "session_id": "8dbcc2df-7552-4519-8af2-a21672cfd4f5",
+    "skill": "Tactical Awareness",
+    "sub_skill": "Missed Knight Fork",
+    "player_problem": "Struggles with Tactical Awareness under pressure",
+    "observed_behavior": {
+      "error_rate": "HIGH"
+    },
+    "training_goal": "Your ultimate goal here is to identify the critical square where your Knight can safely fork two major pieces, winning material.",
+    "weakness_description": "A knight fork is a tactic where a knight attacks two or more enemy pieces simultaneously. Missing it means losing out on free material or a massive advantage.",
+    "difficulty": 2,
+    "constraints": {
+      "legal": true,
+      "relevant": true,
+      "avoid_unrelated_tactics": true
+    }
+  }
+}
+
+============================================================
+STEP 4: Fetch current position (first poll)
+============================================================
+Status: 200
+Response: {
+  "position": {
+    "id": "007e776e-8229-4a88-97e0-3654318ad395",
+    "objective_id": "e1ff728a-2b95-429f-9fab-6f484b1343cc",
+    "fen": "8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1",
+    "side_to_move": "white",
+    "difficulty": 1,
+    "canonical_hash": "8220369184055118363",
+    "status": "READY",
+    "generation_metadata": "{\"source\": \"fallback\"}",
+    "created_at": "2026-09-16 19:17:48"
+  },
+  "analysis": {
+    "id": 59,
+    "position_id": "007e776e-8229-4a88-97e0-3654318ad395",
+    "depth": 15,
+    "evaluation_cp": 503.0,
+    "best_moves_san": "[\"Ne3+\"]",
+    "principal_variations": "[[\"Ne3+\", \"Kf4\", \"Nxc4\", \"Ke4\", \"Kf2\"], [\"Kd2\", \"Qb4+\", \"Kd3\", \"Kf4\", \"Kc2\"]]",
+    "tactical_motifs": "[]"
+  }
+}
+
+*** SCENARIO LOADED ***
+  FEN: 8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1
+  Side to move: white
+  Position ID: 007e776e-8229-4a88-97e0-3654318ad395
+  Board valid: True
+  Legal moves: ['Kf2', 'Kd2', 'Kf1', 'Ne3+', 'Nc3', 'Nf2+', 'Nb2', 'e3', 'e4']
+
+============================================================
+STEP 5: Submit a move attempt (best move)
+============================================================
+Submitting move: Kf2
+Status: 200
+Response: {
+  "analysis": {
+    "fen_before": "8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1",
+    "fen_after": "8/8/8/8/2q3k1/8/4PK2/3N4 b - - 1 1",
+    "player_color": "white",
+    "player_move": "Kf2",
+    "best_move": "Ne3+",
+    "evaluation_before_cp": 483,
+    "evaluation_after_cp": -19450,
+    "centipawn_loss": 19933,
+    "classification": "blunder",
+    "best_line": [
+      "Ne3+",
+      "Kg5",
+      "Nxc4",
+      "Kf6",
+      "Kf2"
+    ],
+    "played_move_line": [
+      "Kf2",
+      "Qd4+",
+      "Ke1",
+      "Kg3",
+      "e3"
+    ],
+    "candidate_moves": [
+      {
+        "rank": 1,
+        "move_san": "Ne3+",
+        "move_uci": "d1e3",
+        "evaluation": {
+          "type": "cp",
+          "value": 483
+        },
+        "evaluation_cp": 483,
+        "win_probability": 0.9416,
+        "pv_san": [
+          "Ne3+",
+          "Kg5",
+          "Nxc4",
+          "Kf6",
+          "Kf2"
+        ],
+        "pv_uci": [
+          "d1e3",
+          "g4g5",
+          "e3c4",
+          "g5f6",
+          "e1f2",
+          "f6f5",
+          "f2g3",
+          "f5e4",
+          "g3h3",
+          "e4d5",
+          "h3g4",
+          "d5c4",
+          "g4f5",
+          "c4c5"
+        ]
+      },
+      {
+        "rank": 2,
+        "move_san": "Kd2",
+        "move_uci": "e1d2",
+        "evaluation": {
+          "type": "cp",
+          "value": -371
+        },
+        "evaluation_cp": -371,
+        "win_probability": 0.1057,
+        "pv_san": [
+          "Kd2",
+          "Qd5+",
+          "Kc2",
+          "Kg3",
+          "Nc3"
+        ],
+        "pv_uci": [
+          "e1d2",
+          "c4d5",
+          "d2c2",
+          "g4g3",
+          "d1c3",
+          "d5d4",
+          "c3d1"
+        ]
+      },
+      {
+        "rank": 3,
+        "move_san": "Kf2",
+        "move_uci": "e1f2",
+        "evaluation": {
+          "type": "cp",
+          "value": -476
+        },
+        "evaluation_cp": -476,
+        "win_probability": 0.0606,
+        "pv_san": [
+          "Kf2",
+          "Qd4+",
+          "Ke1",
+          "Kg3",
+          "e3"
+        ],
+        "pv_uci": [
+          "e1f2",
+          "c4d4",
+          "f2e1",
+          "g4g3",
+          "e2e3",
+          "d4d3",
+          "d1b2",
+          "d3e3",
+          "e1d1"
+        ]
+      },
+      {
+        "rank": 4,
+        "move_san": "Nf2+",
+        "move_uci": "d1f2",
+        "evaluation": {
+          "type": "cp",
+          "value": -527
+        },
+        "evaluation_cp": -527,
+        "win_probability": 0.0459,
+        "pv_san": [
+          "Nf2+",
+          "Kg3",
+          "Nh1+",
+          "Kg2",
+          "Kd2"
+        ],
+        "pv_uci": [
+          "d1f2",
+          "g4g3",
+          "f2h1",
+          "g3g2",
+          "e1d2",
+          "g2h1",
+          "e2e4",
+          "c4e4",
+          "d2c3",
+          "e4h4"
+        ]
+      },
+      {
+        "rank": 5,
+        "move_san": "Nb2",
+        "move_uci": "d1b2",
+        "evaluation": {
+          "type": "cp",
+          "value": -544
+        },
+        "evaluation_cp": -544,
+        "win_probability": 0.0418,
+        "pv_san": [
+          "Nb2",
+          "Qc1+",
+          "Kf2",
+          "Qxb2",
+          "Ke3"
+        ],
+        "pv_uci": [
+          "d1b2",
+          "c4c1",
+          "e1f2",
+          "c1b2",
+          "f2e3",
+          "b2c2",
+          "e3d4",
+          "c2e2",
+          "d4c3",
+          "e2g2",
+          "c3b4",
+          "g2e4",
+          "b4a3"
+        ]
+      }
+    ],
+    "win_probability_before": 0.9416,
+    "win_probability_after": 1.0
+  },
+  "feedback": "That move drops significant centipawns or piece material. Look carefully at your opponent's threats!",
+  "result_status": "FAILURE",
+  "mastery_updated": true,
+  "current_mastery": 0.0,
+  "session_completed": false,
+  "new_difficulty": 1
+}
+
+============================================================
+STEP 6: Test idempotency ù same move again
+============================================================
+Status: 200
+Idempotent replay: True
+Mastery same as first?: 0.0
+
+============================================================
+E2E TEST COMPLETE
+============================================================

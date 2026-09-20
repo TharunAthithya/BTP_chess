@@ -1,0 +1,168 @@
+.training-session-container {
+  padding: 2rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-color-alt, #111115);
+  color: var(--text-color);
+}
+
+.train-header {
+  margin-bottom: 2rem;
+}
+
+.train-back-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.95rem;
+  padding: 0;
+  margin-bottom: 1rem;
+}
+.train-back-btn:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.train-header h2 {
+  font-size: 2rem;
+  margin: 0;
+}
+
+.highlight-text {
+  color: #ff8a00;
+}
+
+.train-goal {
+  color: #e52e71;
+  font-size: 1.1rem;
+  margin-top: 0.5rem;
+}
+
+.train-layout {
+  display: flex;
+  gap: 3rem;
+  flex-grow: 1;
+}
+
+.board-container {
+  width: 500px;
+  height: 500px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.train-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.train-mastery {
+  background: rgba(255,255,255,0.05);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.mastery-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+  font-weight: 600;
+}
+
+.mastery-hint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-top: 0.8rem;
+}
+
+.train-coach-box {
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 12px;
+  padding: 1.5rem;
+  flex-grow: 1;
+}
+
+.coach-avatar {
+  font-weight: 700;
+  color: #2ed573;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.coach-message {
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+.text-success { color: #2ed573; }
+.text-error { color: #ff4757; }
+
+.session-success-banner {
+  margin-top: 1.5rem;
+  background: rgba(46, 213, 115, 0.1);
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid rgba(46, 213, 115, 0.4);
+}
+.session-success-banner h3 {
+  color: #2ed573;
+  margin: 0 0 0.5rem 0;
+}
+
+.train-actions {
+  display: flex;
+  gap: 1rem;
+}
+
+.train-btn {
+  padding: 1rem 1.5rem;
+  border-radius: 8px;
+  border: none;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 1;
+}
+
+.btn-next {
+  background: linear-gradient(90deg, #3742fa, #5352ed);
+  color: white;
+}
+.btn-hint {
+  background: rgba(255,255,255,0.1);
+  color: white;
+}
+.btn-finish {
+  background: #2ed573;
+  color: black;
+}
+
+.train-spinner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  color: var(--text-muted);
+}
+.spinner-ring {
+  width: 40px;
+  height: 40px;
+  border: 4px solid rgba(255,255,255,0.1);
+  border-left-color: #ff8a00;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

@@ -1,0 +1,29 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Projects\chess_coach\backend
+plugins: anyio-4.14.1
+collecting ... collected 4 items
+
+test_stage3.py::test_cold_start_damping FAILED                           [ 25%]
+test_stage3.py::test_ema_bounds PASSED                                   [ 50%]
+test_stage3.py::test_mastery_requires_multi_game_evidence PASSED         [ 75%]
+test_stage3.py::test_status_transitions PASSED                           [100%]
+
+================================== FAILURES ===================================
+___________________________ test_cold_start_damping ___________________________
+
+    def test_cold_start_damping():
+        """Ensure EMA is damped during early evidence to prevent massive swings."""
+        initial_score = 50.0
+        weight = 1.0
+        # Positive case
+        score1 = calculate_updated_score(initial_score, weight, True, evidence_count=1)
+        # The max jump is +10.0 because evidence_count <= 3
+>       assert score1 == 60.0
+E       assert 57.5 == 60.0
+
+test_stage3.py:17: AssertionError
+=========================== short test summary info ===========================
+FAILED test_stage3.py::test_cold_start_damping - assert 57.5 == 60.0
+========================= 1 failed, 3 passed in 0.19s =========================

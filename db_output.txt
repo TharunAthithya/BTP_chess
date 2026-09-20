@@ -1,0 +1,97 @@
+﻿=== TABLES ===
+['engine_cache', 'general_cache', 'personalized_cache', 'player_profiles', 'coach_memories', 'sqlite_sequence', 'player_dna_traits', 'player_coaching_goals', 'causal_hypotheses', 'opportunity_tracks', 'meta_learning_profiles', 'game_history', 'player_skills', 'skill_evidence', 'coaching_sessions_history', 'coaching_history_events']
+
+=== player_profiles SCHEMA ===
+{'cid': 0, 'name': 'user_id', 'type': 'TEXT', 'notnull': 0, 'dflt_value': None, 'pk': 1}
+{'cid': 1, 'name': 'rating', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '1200', 'pk': 0}
+{'cid': 2, 'name': 'games_played', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '0', 'pk': 0}
+{'cid': 3, 'name': 'learning_level', 'type': 'TEXT', 'notnull': 0, 'dflt_value': "'Intermediate'", 'pk': 0}
+{'cid': 4, 'name': 'difficulty', 'type': 'TEXT', 'notnull': 0, 'dflt_value': "'intermediate'", 'pk': 0}
+{'cid': 5, 'name': 'average_accuracy', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 6, 'name': 'average_acpl', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 7, 'name': 'opening_accuracy', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 8, 'name': 'middlegame_accuracy', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 9, 'name': 'endgame_accuracy', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 10, 'name': 'aggression_score', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.5', 'pk': 0}
+{'cid': 11, 'name': 'king_safety_score', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.5', 'pk': 0}
+{'cid': 12, 'name': 'queen_safety_score', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.5', 'pk': 0}
+{'cid': 13, 'name': 'piece_safety_score', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.5', 'pk': 0}
+{'cid': 14, 'name': 'tactical_score', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.5', 'pk': 0}
+{'cid': 15, 'name': 'blunders_per_game', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 16, 'name': 'mistakes_per_game', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 17, 'name': 'missed_tactics', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '0', 'pk': 0}
+{'cid': 18, 'name': 'preferred_openings', 'type': 'TEXT', 'notnull': 0, 'dflt_value': "'[]'", 'pk': 0}
+{'cid': 19, 'name': 'preferred_piece_trades', 'type': 'TEXT', 'notnull': 0, 'dflt_value': "'[]'", 'pk': 0}
+{'cid': 20, 'name': 'strengths', 'type': 'TEXT', 'notnull': 0, 'dflt_value': "'[]'", 'pk': 0}
+{'cid': 21, 'name': 'weaknesses', 'type': 'TEXT', 'notnull': 0, 'dflt_value': "'[]'", 'pk': 0}
+{'cid': 22, 'name': 'coach_notes', 'type': 'TEXT', 'notnull': 0, 'dflt_value': "''", 'pk': 0}
+{'cid': 23, 'name': 'last_updated', 'type': 'TIMESTAMP', 'notnull': 0, 'dflt_value': 'CURRENT_TIMESTAMP', 'pk': 0}
+{'cid': 24, 'name': 'overall_accuracy', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 25, 'name': 'piece_safety', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.5', 'pk': 0}
+{'cid': 26, 'name': 'king_safety', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.5', 'pk': 0}
+{'cid': 27, 'name': 'queen_safety', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.5', 'pk': 0}
+{'cid': 28, 'name': 'opening_rating', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '1200', 'pk': 0}
+{'cid': 29, 'name': 'middlegame_rating', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '1200', 'pk': 0}
+{'cid': 30, 'name': 'endgame_rating', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '1200', 'pk': 0}
+{'cid': 31, 'name': 'tactical_rating', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '1200', 'pk': 0}
+{'cid': 32, 'name': 'strategic_rating', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '1200', 'pk': 0}
+
+=== player_profiles ROWS ===
+Total rows: 7
+{'user_id': 'test_player_99', 'rating': 1200, 'games_played': 0, 'learning_level': 'Intermediate', 'difficulty': 'intermediate', 'average_accuracy': 0.0, 'average_acpl': 0.0, 'opening_accuracy': 0.0, 'middlegame_accuracy': 0.0, 'endgame_accuracy': 0.0, 'aggression_score': 0.5, 'king_safety_score': 0.5, 'queen_safety_score': 0.5, 'piece_safety_score': 0.5, 'tactical_score': 0.5, 'blunders_per_game': 0.0, 'mistakes_per_game': 0.0, 'missed_tactics': 0, 'preferred_openings': '[]', 'preferred_piece_trades': '[]', 'strengths': '[]', 'weaknesses': '[]', 'coach_notes': '', 'last_updated': '2026-07-29 14:22:55', 'overall_accuracy': 0.0, 'piece_safety': 0.5, 'king_safety': 0.5, 'queen_safety': 0.5, 'opening_rating': 1200, 'middlegame_rating': 1200, 'endgame_rating': 1200, 'tactical_rating': 1200, 'strategic_rating': 1200}
+{'user_id': 'test_stage2_user', 'rating': 1170, 'games_played': 2, 'learning_level': 'Intermediate', 'difficulty': 'intermediate', 'average_accuracy': 45.0, 'average_acpl': 80.0, 'opening_accuracy': 57.69, 'middlegame_accuracy': 45.0, 'endgame_accuracy': 45.0, 'aggression_score': 0.0, 'king_safety_score': 0.5, 'queen_safety_score': 0.5, 'piece_safety_score': 0.5, 'tactical_score': 0.5, 'blunders_per_game': 0.0, 'mistakes_per_game': 0.0, 'missed_tactics': 0, 'preferred_openings': '[]', 'preferred_piece_trades': '[]', 'strengths': '["High Tactical Awareness & Piece Safety"]', 'weaknesses': '["Inconsistent Opening Moves", "Middlegame Tactical Blunders", "Endgame Conversion Issues"]', 'coach_notes': '', 'last_updated': '2026-07-29 14:26:35', 'overall_accuracy': 45.0, 'piece_safety': 0.8, 'king_safety': 0.85, 'queen_safety': 0.9, 'opening_rating': 1184, 'middlegame_rating': 1170, 'endgame_rating': 1170, 'tactical_rating': 1204, 'strategic_rating': 1170}
+{'user_id': 'test_user', 'rating': 1250, 'games_played': 8, 'learning_level': 'Intermediate', 'difficulty': 'intermediate', 'average_accuracy': 82.5, 'average_acpl': 22.4, 'opening_accuracy': 86.2, 'middlegame_accuracy': 79.8, 'endgame_accuracy': 81.5, 'aggression_score': 0.65, 'king_safety_score': 0.5, 'queen_safety_score': 0.5, 'piece_safety_score': 0.5, 'tactical_score': 0.5, 'blunders_per_game': 0.0, 'mistakes_per_game': 0.0, 'missed_tactics': 0, 'preferred_openings': '["King\'s Pawn Game", "Sicilian Defense"]', 'preferred_piece_trades': '["Knight for Bishop"]', 'strengths': '["Solid Opening Preparation", "Piece Safety Awareness", "Center Control"]', 'weaknesses': '["Rook Endgame Pawn Structure", "Time Pressure Oversights"]', 'coach_notes': 'Active player with solid tactical instincts. Recommended focus: conversion in technical endgames.', 'last_updated': '2026-07-30 06:31:43', 'overall_accuracy': 82.5, 'piece_safety': 0.78, 'king_safety': 0.82, 'queen_safety': 0.88, 'opening_rating': 1265, 'middlegame_rating': 1240, 'endgame_rating': 1245, 'tactical_rating': 1260, 'strategic_rating': 1235}
+{'user_id': 'test_dna_user_99', 'rating': 1200, 'games_played': 0, 'learning_level': 'Intermediate', 'difficulty': 'intermediate', 'average_accuracy': 0.0, 'average_acpl': 0.0, 'opening_accuracy': 0.0, 'middlegame_accuracy': 0.0, 'endgame_accuracy': 0.0, 'aggression_score': 0.5, 'king_safety_score': 0.5, 'queen_safety_score': 0.5, 'piece_safety_score': 0.5, 'tactical_score': 0.5, 'blunders_per_game': 0.0, 'mistakes_per_game': 0.0, 'missed_tactics': 0, 'preferred_openings': '[]', 'preferred_piece_trades': '[]', 'strengths': '[]', 'weaknesses': '[]', 'coach_notes': '', 'last_updated': '2026-08-20 07:15:07', 'overall_accuracy': 0.0, 'piece_safety': 0.5, 'king_safety': 0.5, 'queen_safety': 0.5, 'opening_rating': 1200, 'middlegame_rating': 1200, 'endgame_rating': 1200, 'tactical_rating': 1200, 'strategic_rating': 1200}
+{'user_id': 'tharun', 'rating': 1200, 'games_played': 0, 'learning_level': 'Intermediate', 'difficulty': 'intermediate', 'average_accuracy': 0.0, 'average_acpl': 0.0, 'opening_accuracy': 0.0, 'middlegame_accuracy': 0.0, 'endgame_accuracy': 0.0, 'aggression_score': 0.5, 'king_safety_score': 0.5, 'queen_safety_score': 0.5, 'piece_safety_score': 0.5, 'tactical_score': 0.5, 'blunders_per_game': 0.0, 'mistakes_per_game': 0.0, 'missed_tactics': 0, 'preferred_openings': '[]', 'preferred_piece_trades': '[]', 'strengths': '[]', 'weaknesses': '[]', 'coach_notes': '', 'last_updated': '2026-08-28 15:01:41', 'overall_accuracy': 0.0, 'piece_safety': 0.5, 'king_safety': 0.5, 'queen_safety': 0.5, 'opening_rating': 1200, 'middlegame_rating': 1200, 'endgame_rating': 1200, 'tactical_rating': 1200, 'strategic_rating': 1200}
+{'user_id': 'testplayer', 'rating': 1200, 'games_played': 0, 'learning_level': 'Intermediate', 'difficulty': 'intermediate', 'average_accuracy': 0.0, 'average_acpl': 0.0, 'opening_accuracy': 0.0, 'middlegame_accuracy': 0.0, 'endgame_accuracy': 0.0, 'aggression_score': 0.0, 'king_safety_score': 0.5, 'queen_safety_score': 0.5, 'piece_safety_score': 0.5, 'tactical_score': 0.5, 'blunders_per_game': 0.0, 'mistakes_per_game': 0.0, 'missed_tactics': 0, 'preferred_openings': '[]', 'preferred_piece_trades': '[]', 'strengths': '[]', 'weaknesses': '[]', 'coach_notes': '', 'last_updated': '2026-09-03 18:15:02', 'overall_accuracy': 0.0, 'piece_safety': 0.0, 'king_safety': 0.0, 'queen_safety': 0.0, 'opening_rating': 1200, 'middlegame_rating': 1200, 'endgame_rating': 1200, 'tactical_rating': 1200, 'strategic_rating': 1200}
+{'user_id': 'default_user', 'rating': 1520, 'games_played': 49, 'learning_level': 'Intermediate', 'difficulty': 'intermediate', 'average_accuracy': 96.74, 'average_acpl': 6.01, 'opening_accuracy': 96.74, 'middlegame_accuracy': 96.74, 'endgame_accuracy': 96.74, 'aggression_score': 0.01, 'king_safety_score': 0.5, 'queen_safety_score': 0.5, 'piece_safety_score': 0.5, 'tactical_score': 0.5, 'blunders_per_game': 0.0, 'mistakes_per_game': 0.0, 'missed_tactics': 0, 'preferred_openings': '[]', 'preferred_piece_trades': '[]', 'strengths': '["Solid Opening Preparation", "Strong Middlegame Execution", "Precise Endgame Technique", "High Tactical Awareness & Piece Safety"]', 'weaknesses': '[]', 'coach_notes': '', 'last_updated': '2026-09-03 18:39:08', 'overall_accuracy': 96.74, 'piece_safety': 0.99, 'king_safety': 0.99, 'queen_safety': 0.99, 'opening_rating': 1520, 'middlegame_rating': 1520, 'endgame_rating': 1520, 'tactical_rating': 1785, 'strategic_rating': 1531}
+
+=== game_history SCHEMA ===
+{'cid': 0, 'name': 'id', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': None, 'pk': 1}
+{'cid': 1, 'name': 'user_id', 'type': 'TEXT', 'notnull': 1, 'dflt_value': None, 'pk': 0}
+{'cid': 2, 'name': 'pgn', 'type': 'TEXT', 'notnull': 1, 'dflt_value': None, 'pk': 0}
+{'cid': 3, 'name': 'accuracy', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 4, 'name': 'average_acpl', 'type': 'REAL', 'notnull': 0, 'dflt_value': '0.0', 'pk': 0}
+{'cid': 5, 'name': 'move_count', 'type': 'INTEGER', 'notnull': 0, 'dflt_value': '0', 'pk': 0}
+{'cid': 6, 'name': 'played_at', 'type': 'TIMESTAMP', 'notnull': 0, 'dflt_value': 'CURRENT_TIMESTAMP', 'pk': 0}
+
+=== game_history ROWS ===
+Total rows: 33
+{'id': 33, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:39:08', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 32, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:39:03', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 31, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:38:59', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 30, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:20:17', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 29, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:20:12', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 28, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:20:07', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 27, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:13:47', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 26, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:13:42', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 25, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 18:13:38', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 24, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 15:44:47', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 23, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 15:44:40', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 22, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 15:44:22', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 21, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 13:15:10', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 20, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 13:14:52', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 19, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-09-03 13:14:40', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 18, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-28 11:46:54', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 17, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-28 11:46:49', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 16, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-28 11:46:45', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 15, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-28 11:43:39', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 14, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-28 11:43:32', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 13, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-28 11:43:26', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 12, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:45:09', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 11, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:45:05', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 10, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:45:01', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 9, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:39:10', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 8, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:39:06', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 7, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:39:03', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 6, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:38:39', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 5, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:38:35', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 4, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-27 21:38:32', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 3, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-20 07:15:02', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 2, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-20 07:14:55', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+{'id': 1, 'user_id': 'default_user', 'accuracy': 96.75, 'average_acpl': 6.0, 'move_count': 4, 'played_at': '2026-08-20 07:14:51', 'pgn': '1. e4 e5 2. Nf3 Nc6'}
+
+=== COUNT BY USER IN game_history ===
+{'user_id': 'default_user', 'cnt': 33}
+
+Done.

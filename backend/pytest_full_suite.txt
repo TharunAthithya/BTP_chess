@@ -1,0 +1,688 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.1.1, pluggy-1.6.0
+rootdir: D:\Projects\chess_coach\backend
+plugins: anyio-4.14.1
+collected 269 items
+
+test_stage2_core.py .....                                                [  1%]
+test_stage3.py ....                                                      [  3%]
+test_stage4.py ..                                                        [  4%]
+test_stage5.py ...                                                       [  5%]
+tests\test_adaptation.py ....................                            [ 12%]
+tests\test_chess_interpreter.py ........................................ [ 27%]
+..                                                                       [ 28%]
+tests\test_chess_interpreter_integration.py F..F                         [ 29%]
+tests\test_coach_brain.py .............                                  [ 34%]
+tests\test_coaching_session.py .........                                 [ 37%]
+tests\test_demonstration_service.py ............................         [ 48%]
+tests\test_effectiveness.py ...............                              [ 53%]
+tests\test_engine_cache.py ..                                            [ 54%]
+tests\test_execution.py ...........                                      [ 58%]
+tests\test_game_review.py .F..F                                          [ 60%]
+tests\test_hypotheses.py ................                                [ 66%]
+tests\test_intervention_service.py .....                                 [ 68%]
+tests\test_learning_and_personalized_training.py ...F                    [ 69%]
+tests\test_opportunity_learning.py ........F...                          [ 74%]
+tests\test_orchestration.py .............                                [ 79%]
+tests\test_player_dna_v3.py ........                                     [ 82%]
+tests\test_player_profile_fix.py ....                                    [ 83%]
+tests\test_review_game_persistence.py .F                                 [ 84%]
+tests\test_skills.py ............FFF........                             [ 92%]
+tests\test_training_mode.py .............                                [ 97%]
+tests\test_validator.py ......                                           [100%]
+
+================================== FAILURES ===================================
+___________________ test_integration_obvious_hanging_queen ____________________
+
+run_interpreter_with_stockfish = <function run_interpreter_with_stockfish.<locals>._interpret at 0x0000024DDA1FE6C0>
+
+    def test_integration_obvious_hanging_queen(run_interpreter_with_stockfish):
+        # White Queen moves to d4 blundering to Black Knight on c6
+        fen_before = "r1bqkbnr/pp1ppppp/2n5/8/4P3/8/PPP2PPP/RNBQKBNR w KQkq - 0 1"
+        events = run_interpreter_with_stockfish(fen_before, "Qd4")
+    
+        assert len(events) >= 1
+        hanging = [e for e in events if e.event_type == EventType.HANGING_PIECE]
+>       assert len(hanging) >= 1
+E       assert 0 >= 1
+E        +  where 0 = len([])
+
+tests\test_chess_interpreter_integration.py:42: AssertionError
+____________________ test_integration_king_safety_failure _____________________
+
+run_interpreter_with_stockfish = <function run_interpreter_with_stockfish.<locals>._interpret at 0x0000024DDC27C0F0>
+
+    def test_integration_king_safety_failure(run_interpreter_with_stockfish):
+        # White plays f3 weakening king diagonal
+        fen_before = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1"
+        events = run_interpreter_with_stockfish(fen_before, "f3")
+    
+        assert isinstance(events, list)
+>       assert len(events) >= 1
+E       assert 0 >= 1
+E        +  where 0 = len([])
+
+tests\test_chess_interpreter_integration.py:73: AssertionError
+_____________ TestGameReview.test_analyze_game_moves_and_metrics ______________
+
+self = <test_game_review.TestGameReview testMethod=test_analyze_game_moves_and_metrics>
+
+    def test_analyze_game_moves_and_metrics(self):
+        # Run Stockfish analysis on the list of moves (use small depth for speed in testing)
+>       analysis_results = analyze_game_moves(self.sample_moves, depth=5)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_game_review.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+moves = ['e4', 'e5', 'Nf3', 'Nc6'], depth = 5
+
+    def analyze_game_moves(moves: List[str], depth: int = 15) -> List[Dict[str, Any]]:
+        """
+        Analyzes a sequence of moves using a single persistent Stockfish engine instance
+        bound inside a context manager to maximize Level 1 Engine Cache utilization.
+        Returns a list of move-by-move analysis dicts.
+        """
+        board = chess.Board()
+        analysis_results = []
+    
+        with managed_engine() as engine:
+            for idx, move_san in enumerate(moves):
+                player = board.turn
+                player_color_str = "white" if player == chess.WHITE else "black"
+                move_number = (idx // 2) + 1
+    
+                fen_before = board.fen()
+    
+                # 1. Analyze position before the move
+                before_eval_data = get_or_analyze_position(fen_before, depth=depth, engine=engine)
+>               b_ev = before_eval_data.get("evaluation", {"type": "cp", "value": before_eval_data.get("evaluation_cp", 0)})
+                       ^^^^^^^^^^^^^^^^^^^^
+E               AttributeError: 'NoneType' object has no attribute 'get'
+
+analysis\game_review.py:56: AttributeError
+________________ TestGameReview.test_turning_points_detection _________________
+
+self = <test_game_review.TestGameReview testMethod=test_turning_points_detection>
+
+    def test_turning_points_detection(self):
+        from analysis.turning_points import detect_turning_points
+>       analysis_results = analyze_game_moves(self.sample_moves, depth=5)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_game_review.py:83: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+moves = ['e4', 'e5', 'Nf3', 'Nc6'], depth = 5
+
+    def analyze_game_moves(moves: List[str], depth: int = 15) -> List[Dict[str, Any]]:
+        """
+        Analyzes a sequence of moves using a single persistent Stockfish engine instance
+        bound inside a context manager to maximize Level 1 Engine Cache utilization.
+        Returns a list of move-by-move analysis dicts.
+        """
+        board = chess.Board()
+        analysis_results = []
+    
+        with managed_engine() as engine:
+            for idx, move_san in enumerate(moves):
+                player = board.turn
+                player_color_str = "white" if player == chess.WHITE else "black"
+                move_number = (idx // 2) + 1
+    
+                fen_before = board.fen()
+    
+                # 1. Analyze position before the move
+                before_eval_data = get_or_analyze_position(fen_before, depth=depth, engine=engine)
+>               b_ev = before_eval_data.get("evaluation", {"type": "cp", "value": before_eval_data.get("evaluation_cp", 0)})
+                       ^^^^^^^^^^^^^^^^^^^^
+E               AttributeError: 'NoneType' object has no attribute 'get'
+
+analysis\game_review.py:56: AttributeError
+_____ TestLearningAndPersonalizedTraining.test_training_chat_personalized _____
+
+self = <test_learning_and_personalized_training.TestLearningAndPersonalizedTraining testMethod=test_training_chat_personalized>
+
+    def test_training_chat_personalized(self):
+        start_fen = chess.STARTING_FEN
+        response = self.client.post(
+            "/api/training/chat",
+            json={
+                "fen": start_fen,
+                "message": "Hello coach, what move should I play?",
+                "history": [],
+                "difficulty": "intermediate",
+                "user_id": "test_user"
+            }
+        )
+>       self.assertEqual(response.status_code, 200)
+E       AssertionError: 500 != 200
+
+tests\test_learning_and_personalized_training.py:76: AssertionError
+------------------------------ Captured log call ------------------------------
+ERROR    chess_coach_api:main.py:409 Unexpected error in training chat endpoint
+Traceback (most recent call last):
+  File "D:\Projects\chess_coach\backend\api\main.py", line 394, in training_chat
+    result = handle_training_chat(
+        fen=request.fen,
+    ...<3 lines>...
+        user_id=request.user_id or "default_user"
+    )
+  File "D:\Projects\chess_coach\backend\analysis\training_coach.py", line 427, in handle_training_chat
+    response = client.models.generate_content(
+        model=model_name,
+    ...<5 lines>...
+        )
+    )
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\models.py", line 6549, in generate_content
+    response = self._generate_content(
+        model=model, contents=contents, config=parsed_config_to_call
+    )
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\models.py", line 4977, in _generate_content
+    response = self._api_client.request(
+        'post', path, request_dict, http_options
+    )
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\_api_client.py", line 1650, in request
+    response = self._request(http_request, http_options, stream=False)
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\_api_client.py", line 1443, in _request
+    return self._retry(self._request_once, http_request, stream)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\tenacity\__init__.py", line 470, in __call__
+    do = self.iter(retry_state=retry_state)
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\tenacity\__init__.py", line 371, in iter
+    result = action(retry_state)
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\tenacity\__init__.py", line 413, in exc_check
+    raise retry_exc.reraise()
+          ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\tenacity\__init__.py", line 184, in reraise
+    raise self.last_attempt.result()
+          ~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\tenacity\__init__.py", line 473, in __call__
+    result = fn(*args, **kwargs)
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\_api_client.py", line 1420, in _request_once
+    errors.APIError.raise_for_response(response)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\errors.py", line 155, in raise_for_response
+    cls.raise_error(response.status_code, response_json, response)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\errors.py", line 186, in raise_error
+    raise ServerError(status_code, response_json, response)
+google.genai.errors.ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+__________________ test_20_phase2_skill_state_compatibility ___________________
+
+    def test_20_phase2_skill_state_compatibility():
+        opp = OpportunityService.create_opportunity("p1", "HANGING_PIECE", skill_id="piece_safety")
+        OpportunityService.resolve_opportunity(opp.opportunity_id, outcome="CORRECT")
+    
+        from skills import get_skill_state
+        skill_state = get_skill_state("p1", "piece_safety")
+>       assert skill_state is not None
+E       assert None is not None
+
+tests\test_opportunity_learning.py:191: AssertionError
+------------------------------ Captured log call ------------------------------
+WARNING  chess_coach_api:service.py:192 Could not process Phase 2 skill evidence for resolved opportunity: 5 validation errors for ChessEvent
+theme
+  Field required [type=missing, input_value={'event_type': <EventType...': '', 'fen_before': ''}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.13/v/missing
+evaluation_before
+  Field required [type=missing, input_value={'event_type': <EventType...': '', 'fen_before': ''}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.13/v/missing
+evaluation_after
+  Field required [type=missing, input_value={'event_type': <EventType...': '', 'fen_before': ''}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.13/v/missing
+evaluation_loss
+  Field required [type=missing, input_value={'event_type': <EventType...': '', 'fen_before': ''}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.13/v/missing
+side
+  Field required [type=missing, input_value={'event_type': <EventType...': '', 'fen_before': ''}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.13/v/missing
+__________________ test_review_game_increments_games_played ___________________
+
+    def test_review_game_increments_games_played():
+        user_id = "test_api_user_" + str(uuid.uuid4())[:8]
+    
+        client.post("/api/review-game", json={
+            "pgn": "1. e4 e5",
+            "difficulty": "intermediate",
+            "user_id": user_id
+        })
+    
+        profile = get_player_profile(user_id)
+        assert profile["games_played"] == 1
+    
+        client.post("/api/review-game", json={
+            "pgn": "1. d4 d5",
+            "difficulty": "intermediate",
+            "user_id": user_id
+        })
+    
+        profile = get_player_profile(user_id)
+>       assert profile["games_played"] == 2
+E       assert 1 == 2
+
+tests\test_review_game_persistence.py:41: AssertionError
+------------------------------ Captured log call ------------------------------
+ERROR    chess_coach_api:main.py:318 Unexpected error in chess game analysis phase
+Traceback (most recent call last):
+  File "D:\Projects\chess_coach\backend\api\main.py", line 311, in review_game
+    analysis_results = analyze_game_moves(moves)
+  File "D:\Projects\chess_coach\backend\analysis\game_review.py", line 75, in analyze_game_moves
+    a_ev = after_eval_data.get("evaluation", {"type": "cp", "value": after_eval_data.get("evaluation_cp", 0)})
+           ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'get'
+______________________ test_confidence_update_boundaries ______________________
+
+    def test_confidence_update_boundaries():
+        conf = 0.5
+        # Negative evidence decreases confidence
+>       conf_after_neg = calculate_updated_confidence(conf, weight=0.5, is_positive=False)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: calculate_updated_confidence() missing 1 required positional argument: 'evidence_count'
+
+tests\test_skills.py:225: TypeError
+___________________ test_mastery_different_from_confidence ____________________
+
+    def test_mastery_different_from_confidence():
+        # 10 positive evidences -> high mastery
+>       m_high = calculate_mastery(evidence_count=10, positive_count=10, confidence=0.9)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: calculate_mastery() got an unexpected keyword argument 'positive_count'
+
+tests\test_skills.py:239: TypeError
+___________________________ test_status_transitions ___________________________
+
+    def test_status_transitions():
+        # New state (< 3 evidence)
+>       s_new = determine_status(
+            evidence_count=2, confidence=0.5, mastery=0.1,
+            current_status=SkillStatus.NEW, latest_evidence_is_positive=False
+        )
+E       TypeError: determine_status() missing 1 required positional argument: 'score'
+
+tests\test_skills.py:254: TypeError
+============================== warnings summary ===============================
+C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\chess\engine.py:54
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\chess\engine.py:54: DeprecationWarning: 'asyncio.DefaultEventLoopPolicy' is deprecated and slated for removal in Python 3.16
+    EventLoopPolicy = asyncio.DefaultEventLoopPolicy
+
+C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\types.py:42
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\types.py:42: DeprecationWarning: '_UnionGenericAlias' is deprecated and slated for removal in Python 3.17
+    VersionedUnionType = Union[builtin_types.UnionType, _UnionGenericAlias]
+
+C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+test_stage4.py: 4 warnings
+tests/test_player_profile_fix.py: 25 warnings
+tests/test_review_game_persistence.py: 4 warnings
+  D:\Projects\chess_coach\backend\services\coach_memory.py:34: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+test_stage4.py::test_memory_decay_resolved
+  D:\Projects\chess_coach\backend\services\coach_memory.py:117: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    update_fields = {"last_updated": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")}
+
+test_stage5.py::test_srs_initialization
+test_stage5.py::test_srs_success_chain
+test_stage5.py::test_srs_to_ema_feedback_loop
+  D:\Projects\chess_coach\backend\srs\srs_service.py:23: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    "next_review_at": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+test_stage5.py::test_srs_initialization
+test_stage5.py::test_srs_success_chain
+test_stage5.py::test_srs_success_chain
+test_stage5.py::test_srs_success_chain
+test_stage5.py::test_srs_to_ema_feedback_loop
+  D:\Projects\chess_coach\backend\srs\srs_service.py:54: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+test_stage5.py: 5 warnings
+tests/test_skills.py: 7 warnings
+  D:\Projects\chess_coach\backend\skills\service.py:138: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+test_stage5.py: 3 warnings
+tests/test_effectiveness.py: 2 warnings
+tests/test_hypotheses.py: 1 warning
+tests/test_opportunity_learning.py: 1 warning
+tests/test_skills.py: 12 warnings
+tests/test_training_mode.py: 1 warning
+  D:\Projects\chess_coach\backend\skills\service.py:39: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_adaptation.py: 21 warnings
+tests/test_coaching_session.py: 81 warnings
+tests/test_demonstration_service.py: 50 warnings
+tests/test_effectiveness.py: 2 warnings
+tests/test_execution.py: 16 warnings
+tests/test_intervention_service.py: 2 warnings
+tests/test_opportunity_learning.py: 4 warnings
+tests/test_orchestration.py: 40 warnings
+tests/test_training_mode.py: 9 warnings
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\pydantic\main.py:263: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    validated_self = self.__pydantic_validator__.validate_python(data, self_instance=self)
+
+tests/test_adaptation.py: 36 warnings
+tests/test_effectiveness.py: 12 warnings
+tests/test_hypotheses.py: 34 warnings
+tests/test_opportunity_learning.py: 22 warnings
+tests/test_orchestration.py: 10 warnings
+tests/test_training_mode.py: 3 warnings
+  D:\Projects\chess_coach\backend\opportunities\service.py:93: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    created_at=datetime.utcnow(),
+
+tests/test_adaptation.py: 36 warnings
+tests/test_effectiveness.py: 9 warnings
+tests/test_hypotheses.py: 34 warnings
+tests/test_opportunity_learning.py: 15 warnings
+tests/test_orchestration.py: 10 warnings
+tests/test_training_mode.py: 3 warnings
+  D:\Projects\chess_coach\backend\opportunities\service.py:94: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    resolved_at=datetime.utcnow() if final_outcome != OpportunityOutcome.UNKNOWN else None,
+
+tests/test_adaptation.py: 8 warnings
+tests/test_hypotheses.py: 31 warnings
+tests/test_orchestration.py: 8 warnings
+  D:\Projects\chess_coach\backend\hypotheses\service.py:89: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    first_observed_at=datetime.utcnow(),
+
+tests/test_adaptation.py: 8 warnings
+tests/test_hypotheses.py: 31 warnings
+tests/test_orchestration.py: 8 warnings
+  D:\Projects\chess_coach\backend\hypotheses\service.py:90: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    last_updated_at=datetime.utcnow()
+
+tests/test_adaptation.py: 4 warnings
+tests/test_demonstration_service.py: 5 warnings
+tests/test_effectiveness.py: 22 warnings
+tests/test_execution.py: 11 warnings
+tests/test_hypotheses.py: 4 warnings
+tests/test_intervention_service.py: 3 warnings
+tests/test_opportunity_learning.py: 1 warning
+tests/test_orchestration.py: 1 warning
+tests/test_training_mode.py: 9 warnings
+  D:\Projects\chess_coach\backend\effectiveness\service.py:82: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    timestamp=datetime.utcnow(),
+
+tests/test_chess_interpreter_integration.py: 8 warnings
+tests/test_engine_cache.py: 3 warnings
+tests/test_game_review.py: 2 warnings
+tests/test_learning_and_personalized_training.py: 3 warnings
+tests/test_review_game_persistence.py: 16 warnings
+tests/test_training_mode.py: 1 warning
+  D:\Projects\chess_coach\backend\services\engine_cache.py:68: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_chess_interpreter_integration.py: 8 warnings
+tests/test_game_review.py: 2 warnings
+tests/test_review_game_persistence.py: 3 warnings
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\chess\engine.py:65: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    assert asyncio.iscoroutinefunction(coroutine)
+
+tests/test_chess_interpreter_integration.py: 8 warnings
+tests/test_engine_cache.py: 2 warnings
+tests/test_game_review.py: 2 warnings
+tests/test_review_game_persistence.py: 1 warning
+  D:\Projects\chess_coach\backend\database.py:455: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    future = datetime.utcnow() + timedelta(days=days)
+
+tests/test_chess_interpreter_integration.py: 8 warnings
+tests/test_engine_cache.py: 2 warnings
+tests/test_game_review.py: 2 warnings
+tests/test_review_game_persistence.py: 1 warning
+  D:\Projects\chess_coach\backend\services\engine_cache.py:109: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_coaching_session.py::test_1_to_7_session_lifecycle
+tests/test_coaching_session.py::test_8_to_11_interaction_recording_and_bounded_history
+tests/test_coaching_session.py::test_21_to_23_session_review_and_focus
+tests/test_coaching_session.py::test_32_to_40_api_endpoints
+  D:\Projects\chess_coach\backend\session\service.py:65: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_coaching_session.py::test_1_to_7_session_lifecycle
+tests/test_coaching_session.py::test_32_to_40_api_endpoints
+  D:\Projects\chess_coach\backend\session\service.py:77: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_coaching_session.py::test_1_to_7_session_lifecycle
+tests/test_coaching_session.py::test_32_to_40_api_endpoints
+  D:\Projects\chess_coach\backend\session\service.py:85: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_coaching_session.py::test_1_to_7_session_lifecycle
+tests/test_coaching_session.py::test_32_to_40_api_endpoints
+  D:\Projects\chess_coach\backend\session\service.py:141: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_coaching_session.py: 65 warnings
+  D:\Projects\chess_coach\backend\session\service.py:132: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py: 18 warnings
+tests/test_training_mode.py: 2 warnings
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:110: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_3_16_strict_isolation_invariant
+tests/test_demonstration_service.py::test_8_rewind_one_move
+tests/test_demonstration_service.py::test_9_rewind_to_beginning
+tests/test_demonstration_service.py::test_27_repeated_rewind_is_safe
+tests/test_training_mode.py::test_16_guided_training_demonstration_preserves_real_board
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:152: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_3_16_strict_isolation_invariant
+tests/test_demonstration_service.py::test_12_restore_original
+tests/test_demonstration_service.py::test_28_restore_is_idempotent
+tests/test_demonstration_service.py::test_28_restore_is_idempotent
+tests/test_training_mode.py::test_16_guided_training_demonstration_preserves_real_board
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:183: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_10_pause_demonstration
+tests/test_demonstration_service.py::test_11_resume_demonstration
+tests/test_demonstration_service.py::test_19_invalid_state_transitions
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:161: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_11_resume_demonstration
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:170: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_13_retry_state_transition
+tests/test_demonstration_service.py::test_14_retry_move_recording
+tests/test_demonstration_service.py::test_15_retry_evaluation
+tests/test_demonstration_service.py::test_26_exact_original_position_after_complete_demonstration
+tests/test_effectiveness.py::test_22_23_demonstration_state_isolation
+tests/test_opportunity_learning.py::test_19_demonstration_retry_feeds_opportunity_outcome
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:199: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_14_retry_move_recording
+tests/test_demonstration_service.py::test_15_retry_evaluation
+tests/test_effectiveness.py::test_22_23_demonstration_state_isolation
+tests/test_opportunity_learning.py::test_19_demonstration_retry_feeds_opportunity_outcome
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:220: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_execution.py::test_1_observe_execution
+tests/test_execution.py::test_14_to_17_failure_handling
+  D:\Projects\chess_coach\backend\execution\service.py:72: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    result.completed_at = datetime.utcnow()
+
+tests/test_execution.py::test_2_to_5_match_execution_safety
+  D:\Projects\chess_coach\backend\execution\service.py:65: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    result.completed_at = datetime.utcnow()
+
+tests/test_execution.py::test_8_9_hint_and_explain_execution
+tests/test_execution.py::test_8_9_hint_and_explain_execution
+tests/test_execution.py::test_18_19_idempotency
+tests/test_execution.py::test_22_to_25_isolation_and_evidence
+tests/test_execution.py::test_26_to_30_api_endpoints
+  D:\Projects\chess_coach\backend\execution\service.py:99: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    result.completed_at = datetime.utcnow()
+
+tests/test_execution.py::test_20_21_completion_and_cancellation
+tests/test_execution.py::test_26_to_30_api_endpoints
+  D:\Projects\chess_coach\backend\execution\service.py:124: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    exec_res.completed_at = datetime.utcnow()
+
+tests/test_execution.py::test_20_21_completion_and_cancellation
+tests/test_execution.py::test_26_to_30_api_endpoints
+  D:\Projects\chess_coach\backend\execution\service.py:140: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    exec_res.completed_at = datetime.utcnow()
+
+tests/test_hypotheses.py::test_26_27_28_29_30_api_endpoints
+tests/test_hypotheses.py::test_26_27_28_29_30_api_endpoints
+tests/test_hypotheses.py::test_26_27_28_29_30_api_endpoints
+tests/test_hypotheses.py::test_26_27_28_29_30_api_endpoints
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+  D:\Projects\chess_coach\backend\hypotheses\service.py:73: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    existing.last_updated_at = datetime.utcnow()
+
+tests/test_learning_and_personalized_training.py::TestLearningAndPersonalizedTraining::test_explain_all_candidate_moves
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_prompt_builder_v3_integration
+tests/test_player_profile_fix.py::test_move_analysis_does_not_increment_games_played
+tests/test_player_profile_fix.py::test_game_review_increments_games_played_by_one
+tests/test_player_profile_fix.py::test_second_game_makes_games_played_two
+tests/test_player_profile_fix.py::test_many_moves_do_not_change_games_played
+tests/test_review_game_persistence.py::test_review_game_saves_correct_user_id
+tests/test_review_game_persistence.py::test_review_game_increments_games_played
+  D:\Projects\chess_coach\backend\services\player_profile.py:33: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_opportunity_learning.py::test_18_guided_training_resolves_opportunity
+tests/test_opportunity_learning.py::test_19_demonstration_retry_feeds_opportunity_outcome
+tests/test_opportunity_learning.py::test_20_phase2_skill_state_compatibility
+  D:\Projects\chess_coach\backend\opportunities\service.py:159: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    record.resolved_at = datetime.utcnow()
+
+tests/test_orchestration.py: 14 warnings
+  D:\Projects\chess_coach\backend\orchestration\session_manager.py:18: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    self.started_at = datetime.utcnow()
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model1_segmented_priors
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model2_bayesian_confidence_engine
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_prompt_builder_v3_integration
+  D:\Projects\chess_coach\backend\services\player_dna.py:63: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model2_bayesian_confidence_engine
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model2_bayesian_confidence_engine
+  D:\Projects\chess_coach\backend\services\player_dna.py:126: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model3_and_model4_single_active_goal_and_cold_start
+  D:\Projects\chess_coach\backend\services\player_dna.py:204: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model5_causal_hypothesis_engine
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_prompt_builder_v3_integration
+  D:\Projects\chess_coach\backend\services\player_dna.py:233: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model6_opportunity_based_learning
+  D:\Projects\chess_coach\backend\services\player_dna.py:257: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model7_and_model8_pedagogical_mode_and_meta_learning
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_prompt_builder_v3_integration
+  D:\Projects\chess_coach\backend\services\player_dna.py:318: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_profile_fix.py: 21 warnings
+  D:\Projects\chess_coach\backend\services\player_profile.py:369: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_profile_fix.py::test_game_review_increments_games_played_by_one
+tests/test_player_profile_fix.py::test_second_game_makes_games_played_two
+tests/test_player_profile_fix.py::test_second_game_makes_games_played_two
+tests/test_review_game_persistence.py::test_review_game_saves_correct_user_id
+tests/test_review_game_persistence.py::test_review_game_increments_games_played
+  D:\Projects\chess_coach\backend\services\player_profile.py:240: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_review_game_persistence.py::test_review_game_saves_correct_user_id
+tests/test_review_game_persistence.py::test_review_game_saves_correct_user_id
+tests/test_review_game_persistence.py::test_review_game_saves_correct_user_id
+tests/test_review_game_persistence.py::test_review_game_increments_games_played
+tests/test_review_game_persistence.py::test_review_game_increments_games_played
+  D:\Projects\chess_coach\backend\services\general_cache.py:49: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+  D:\Projects\chess_coach\backend\tests\test_skills.py:67: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    skills1 = [s.dict() for s in get_foundation_skills()]
+
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+  D:\Projects\chess_coach\backend\tests\test_skills.py:68: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    skills2 = [s.dict() for s in get_foundation_skills()]
+
+tests/test_skills.py::test_map_hanging_piece_event
+tests/test_skills.py::test_map_all_event_types
+tests/test_skills.py::test_map_all_event_types
+tests/test_skills.py::test_map_all_event_types
+tests/test_skills.py::test_map_all_event_types
+tests/test_skills.py::test_map_all_event_types
+tests/test_skills.py::test_map_all_event_types
+tests/test_skills.py::test_map_all_event_types
+  D:\Projects\chess_coach\backend\skills\mapper.py:73: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = timestamp or datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_skills.py: 10 warnings
+  D:\Projects\chess_coach\backend\skills\service.py:388: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    "secondary_skills": [s.dict() for s in secondary_skills],
+
+tests/test_skills.py::test_api_get_skills
+tests/test_skills.py::test_api_get_skills
+tests/test_skills.py::test_api_get_skills
+tests/test_skills.py::test_api_get_skills
+tests/test_skills.py::test_api_get_skills
+  D:\Projects\chess_coach\backend\api\main.py:629: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    return [skill.dict() for skill in get_foundation_skills()]
+
+tests/test_skills.py::test_api_get_player_skills
+tests/test_skills.py::test_api_get_player_skills
+tests/test_skills.py::test_api_get_player_skills
+tests/test_skills.py::test_api_get_player_skills
+tests/test_skills.py::test_api_get_player_skills
+  D:\Projects\chess_coach\backend\api\main.py:647: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    return {"player_id": player_id, "skills": [s.dict() for s in states]}
+
+tests/test_training_mode.py::test_15_match_observation_lifecycle_completion
+  D:\Projects\chess_coach\backend\coaching\match_service.py:119: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.completed_at = datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_chess_interpreter_integration.py::test_integration_obvious_hanging_queen
+FAILED tests/test_chess_interpreter_integration.py::test_integration_king_safety_failure
+FAILED tests/test_game_review.py::TestGameReview::test_analyze_game_moves_and_metrics
+FAILED tests/test_game_review.py::TestGameReview::test_turning_points_detection
+FAILED tests/test_learning_and_personalized_training.py::TestLearningAndPersonalizedTraining::test_training_chat_personalized
+FAILED tests/test_opportunity_learning.py::test_20_phase2_skill_state_compatibility
+FAILED tests/test_review_game_persistence.py::test_review_game_increments_games_played
+FAILED tests/test_skills.py::test_confidence_update_boundaries - TypeError: c...
+FAILED tests/test_skills.py::test_mastery_different_from_confidence - TypeErr...
+FAILED tests/test_skills.py::test_status_transitions - TypeError: determine_s...
+================ 10 failed, 259 passed, 998 warnings in 48.98s ================

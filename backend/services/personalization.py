@@ -126,17 +126,16 @@ def personalize_coaching(
     1. Obtains General Cache Key from analysis parameters.
     2. Fetches Player Profile and Coach Memories.
     3. Derives Player Style and Learning Level.
-    4. Checks Level 3 Personalized Cache.
-    5. If hit: returns cached personalized response.
-    6. If miss: applies rule-based personalization + optional Gemini adaptation (never recreating general explanation),
-       stores in Level 3 cache, and returns final coaching response.
+    4. Applies rule-based personalization + optional Gemini adaptation.
+    5. Returns final coaching response WITHOUT writing to shared cache to prevent data leaks.
     """
     fen = analysis.get("fen_before", "")
     played_move = analysis.get("player_move", "")
     best_move = analysis.get("best_move", "")
     eval_diff = analysis.get("centipawn_loss", 0)
 
-    # General Cache Key
+    # General Cache Key (Only used here if we needed to derive a personal hash, 
+    # but we now fully bypass Level 3 caching for security)
     general_key = generate_general_hash_key(
         fen, played_move, best_move, eval_diff, difficulty, language
     )
@@ -148,14 +147,9 @@ def personalize_coaching(
     player_style = determine_player_style(profile)
     learning_level = profile.get("learning_level", "Intermediate")
 
-    # 1. Check Level 3 Personalized Cache
-    cached_personalized = get_cached_personalized_explanation(
-        general_key, player_style, learning_level, difficulty, language
-    )
-    if cached_personalized:
-        return cached_personalized
+    # Bypassed Level 3 Personalized Cache to prevent cross-player data leakage
 
-    # 2. Cache Miss -> Apply Rule-Based Personalization
+    # Apply Rule-Based Personalization
     personalized_response = apply_rule_based_personalization(
         general_explanation, profile, memories, difficulty=difficulty
     )
@@ -172,9 +166,6 @@ def personalize_coaching(
         except Exception as e:
             logger.warning(f"Gemini personalizer fallback to rule-based: {e}")
 
-    # 3. Store in Level 3 Personalized Cache
-    store_personalized_explanation(
-        general_key, player_style, learning_level, personalized_response, difficulty, language
-    )
+    # Explicitly DO NOT store in Level 3 Shared Cache to preserve Player Isolation.
 
     return personalized_response

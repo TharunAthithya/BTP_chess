@@ -2,6 +2,18 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 
 
+class AIMoveRequest(BaseModel):
+    fen: str = Field(..., description="The current board FEN position.")
+    difficulty: str = Field("intermediate", description="The active difficulty level.")
+    user_id: Optional[str] = Field("default_user", description="The user ID.")
+
+
+class AIMoveResponse(BaseModel):
+    coach_move: str = Field(..., description="The AI selected response move in SAN notation.")
+    search_duration_ms: int = Field(..., description="Engine search time in milliseconds.")
+    fen: str = Field(..., description="The board FEN position.")
+
+
 class AnalyzeMoveRequest(BaseModel):
     fen: str = Field(..., description="The FEN position before the player's move.")
     move: str = Field(..., description="The player's move in SAN notation (e.g., 'a3').")
@@ -46,6 +58,7 @@ class GameReviewRequest(BaseModel):
     moves: List[str] = Field(None, description="Alternatively, a list of moves in SAN format.")
     difficulty: str = Field("intermediate", description="The coaching profile/style (beginner, intermediate, advanced).")
     user_id: Optional[str] = Field("default_user", description="The user ID for personalized coaching.")
+    player_color: str = Field("white", description="The color the player was playing as ('white' or 'black').")
 
 
 class GameReviewMoveDetail(BaseModel):
@@ -95,6 +108,7 @@ class GameReviewResponse(BaseModel):
     overall_advice: str
     moves_analysis: List[GameReviewMoveDetail]
     turning_points: List[TurningPointDetail]
+    already_processed: bool = False
 
 
 class ChatMessage(BaseModel):
@@ -235,74 +249,6 @@ class AnalyzeAdaptationRequest(BaseModel):
     player_id: str = Field(..., description="The player ID to evaluate adaptation for.")
     coaching: CoachingDetail
 
-
-class GameReviewRequest(BaseModel):
-    pgn: str = Field(None, description="The raw PGN game string to analyze.")
-    moves: List[str] = Field(None, description="Alternatively, a list of moves in SAN format.")
-    difficulty: str = Field("intermediate", description="The coaching profile/style (beginner, intermediate, advanced).")
-    user_id: Optional[str] = Field("default_user", description="The user ID for personalized coaching.")
-
-
-class GameReviewMoveDetail(BaseModel):
-    move_number: int
-    player_color: str
-    player_move: str
-    best_move: str
-    evaluation_before_cp: int
-    evaluation_after_cp: int
-    centipawn_loss: int
-    classification: str
-    best_line: List[str]
-    played_move_line: List[str]
-    fen_before: str
-    fen_after: str
-
-
-class GameReviewSummaryDetail(BaseModel):
-    move_number: int
-    player_color: str
-    played_move: str
-    best_move: str
-    centipawn_loss: int
-    classification: str
-
-
-class TurningPointDetail(BaseModel):
-    move_number: int
-    played_move: str
-    best_move: str
-    evaluation_before: int
-    evaluation_after: int
-    centipawn_loss: int
-    why_it_changed_the_game: str
-    better_continuation: str
-    practical_lesson: str
-
-
-class GameReviewResponse(BaseModel):
-    opening_summary: str
-    middlegame_summary: str
-    endgame_summary: str
-    overall_accuracy: float
-    average_centipawn_loss: float
-    best_move: GameReviewSummaryDetail = None
-    worst_move: GameReviewSummaryDetail = None
-    overall_advice: str
-    moves_analysis: List[GameReviewMoveDetail]
-    turning_points: List[TurningPointDetail]
-
-
-class ChatMessage(BaseModel):
-    role: str = Field(..., description="The role of the message sender ('user' or 'assistant').")
-    content: str = Field(..., description="The message content.")
-
-
-class TrainingChatRequest(BaseModel):
-    fen: str = Field(..., description="The current board FEN position in Training Mode.")
-    message: str = Field(..., description="The user's latest follow-up question.")
-    history: List[ChatMessage] = Field(default=[], description="The list of previous messages in this session.")
-    difficulty: str = Field("intermediate", description="The active coaching profile/style.")
-    user_id: Optional[str] = Field("default_user", description="The user ID for personalized coaching.")
 
 
 class TrainingChatResponseSchema(BaseModel):
