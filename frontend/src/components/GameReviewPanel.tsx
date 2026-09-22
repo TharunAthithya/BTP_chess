@@ -61,10 +61,6 @@ function getBadgeClass(cls: string): string {
   return 'badge-neutral';
 }
 
-function formatEval(cp: number): string {
-  const pawns = (cp / 100).toFixed(2);
-  return cp >= 0 ? `+${pawns}` : pawns;
-}
 
 // Pure SVG evaluation chart - no external dependency
 function EvalChart({ moves }: { moves: GameReviewMoveDetail[] }) {
@@ -183,9 +179,9 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({ apiBaseUrl, di
           <div className="review-header-row">
             <div className="review-stat-row">
               <div className="review-stat-card"><span>Accuracy</span><strong style={{ color: 'var(--accent-emerald)' }}>{result.overall_accuracy.toFixed(1)}%</strong></div>
-              <div className="review-stat-card"><span>Avg CPL</span><strong className="loss">{result.average_centipawn_loss.toFixed(1)} cp</strong></div>
+              <div className="review-stat-card"><span>Avg Move Loss</span><strong className="loss">{result.average_centipawn_loss.toFixed(1)} pts</strong></div>
               {result.best_move && <div className="review-stat-card"><span>Best Move</span><strong>#{result.best_move.move_number} {result.best_move.played_move}</strong></div>}
-              {result.worst_move && <div className="review-stat-card"><span>Worst Move</span><strong className="loss">#{result.worst_move.move_number} {result.worst_move.played_move} ({result.worst_move.centipawn_loss}cp)</strong></div>}
+              {result.worst_move && <div className="review-stat-card"><span>Worst Move</span><strong className="loss">#{result.worst_move.move_number} {result.worst_move.played_move} (-{result.worst_move.centipawn_loss} pts)</strong></div>}
             </div>
             <button className="btn-ghost-action" onClick={() => { setResult(null); setPgn(''); }}>↺ New Review</button>
           </div>
@@ -225,7 +221,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({ apiBaseUrl, di
                     <div className="tp-header">
                       <span className="badge badge-danger">Move #{tp.move_number}</span>
                       <span><strong>{tp.played_move}</strong> → best was <strong>{tp.best_move}</strong></span>
-                      <span className="loss">{tp.centipawn_loss} cp loss</span>
+                      <span className="loss">-{tp.centipawn_loss} pts loss</span>
                       <span className="tp-toggle">{expandedTp === idx ? '▲' : '▼'}</span>
                     </div>
                     {expandedTp === idx && (

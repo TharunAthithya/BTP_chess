@@ -43,10 +43,10 @@ def get_player_profile(user_id: str) -> Dict[str, Any]:
             "opening_accuracy": 0.0,
             "middlegame_accuracy": 0.0,
             "endgame_accuracy": 0.0,
-            "aggression_score": 0.5,
-            "piece_safety": 0.5,
-            "king_safety": 0.5,
-            "queen_safety": 0.5,
+            "aggression_score": 0.0,
+            "piece_safety": 0.0,
+            "king_safety": 0.0,
+            "queen_safety": 0.0,
             "opening_rating": 1200,
             "middlegame_rating": 1200,
             "endgame_rating": 1200,
@@ -122,10 +122,10 @@ def reset_player_profile(user_id: str) -> Dict[str, Any]:
         "opening_accuracy": 0.0,
         "middlegame_accuracy": 0.0,
         "endgame_accuracy": 0.0,
-        "aggression_score": 0.5,
-        "piece_safety": 0.5,
-        "king_safety": 0.5,
-        "queen_safety": 0.5,
+        "aggression_score": 0.0,
+        "piece_safety": 0.0,
+        "king_safety": 0.0,
+        "queen_safety": 0.0,
         "opening_rating": 1200,
         "middlegame_rating": 1200,
         "endgame_rating": 1200,
@@ -143,7 +143,7 @@ def reset_player_profile(user_id: str) -> Dict[str, Any]:
     return get_player_profile(user_id)
 
 
-def update_player_profile_from_game(user_id: str, analysis_results: List[Dict[str, Any]], metrics: Dict[str, Any]) -> Dict[str, Any]:
+def update_player_profile_from_game(user_id: str, analysis_results: List[Dict[str, Any]], metrics: Dict[str, Any], player_color: str = "white") -> Dict[str, Any]:
     """
     Automatically updates player profile statistics after every completed game review.
     USES ONLY STOCKFISH STATISTICS. NEVER CALLS GEMINI.
@@ -155,10 +155,10 @@ def update_player_profile_from_game(user_id: str, analysis_results: List[Dict[st
     game_acc = float(metrics.get("overall_accuracy", 80.0))
     game_acpl = float(metrics.get("average_centipawn_loss", 30.0))
 
-    # Phase-by-phase Stockfish breakdown
-    opening_moves = [m for m in analysis_results if m.get("move_number", 1) <= 8]
-    middlegame_moves = [m for m in analysis_results if 9 <= m.get("move_number", 1) <= 30]
-    endgame_moves = [m for m in analysis_results if m.get("move_number", 1) > 30]
+    # Phase-by-phase Stockfish breakdown (only for player_color)
+    opening_moves = [m for m in analysis_results if m.get("player_color") == player_color and m.get("move_number", 1) <= 8]
+    middlegame_moves = [m for m in analysis_results if m.get("player_color") == player_color and 9 <= m.get("move_number", 1) <= 30]
+    endgame_moves = [m for m in analysis_results if m.get("player_color") == player_color and m.get("move_number", 1) > 30]
 
     def calc_phase_acc(moves_subset: list) -> float:
         if not moves_subset:
@@ -171,14 +171,15 @@ def update_player_profile_from_game(user_id: str, analysis_results: List[Dict[st
     g_middle_acc = calc_phase_acc(middlegame_moves)
     g_end_acc = calc_phase_acc(endgame_moves)
 
-    # Calculate Safety & Aggression metrics from Stockfish move classifications
-    blunders = sum(1 for m in analysis_results if m.get("classification") == "blunder")
-    mistakes = sum(1 for m in analysis_results if m.get("classification") == "mistake")
+    # Calculate Safety & Aggression metrics from Stockfish move classifications (for player only)
+    player_moves = [m for m in analysis_results if m.get("player_color") == player_color]
+    blunders = sum(1 for m in player_moves if m.get("classification") == "blunder")
+    mistakes = sum(1 for m in player_moves if m.get("classification") == "mistake")
     captures_or_checks = sum(
-        1 for m in analysis_results 
+        1 for m in player_moves 
         if "x" in m.get("player_move", "") or "+" in m.get("player_move", "")
     )
-    total_moves = max(1, len(analysis_results))
+    total_moves = max(1, len(player_moves))
 
     game_piece_safety = max(0.0, min(1.0, 1.0 - (blunders * 0.2 + mistakes * 0.1)))
     game_king_safety = max(0.0, min(1.0, 1.0 - (blunders * 0.15)))
@@ -186,8 +187,8 @@ def update_player_profile_from_game(user_id: str, analysis_results: List[Dict[st
     game_aggression = max(0.0, min(1.0, captures_or_checks / total_moves * 2.0))
 
     # Calculate Running / Exponential Moving Averages
-    # Weight w: 0.3 for new game, 0.7 for existing profile
-    w = 1.0 / n if n <= 3 else 0.3
+    # Weight w: 1.0 for first game (fresh start), then 1/n or 0.3 for subsequent games
+    w = 1.0 if current_profile["games_played"] == 0 else (1.0 / n if n <= 3 else 0.3)
 
     new_overall_acc = round((1 - w) * current_profile["overall_accuracy"] + w * game_acc, 2)
     new_avg_acpl = round((1 - w) * current_profile["average_acpl"] + w * game_acpl, 2)
@@ -293,9 +294,14 @@ def update_player_profile_from_move(user_id: str, analysis_result: Dict[str, Any
     
     # Calculate accuracy for this move
     move_acc = round(100.0 * math.exp(-0.0055 * cp_loss), 2)
-    
-    total_moves_analyzed = current_profile.get("games_played", 0) + 1
-    w = 1.0 / total_moves_analyzed if total_moves_analyzed <= 5 else 0.2
+
+    # Use a move-count approximation from existing stats for EMA weight only.
+    # games_played MUST NOT be used as a move counter here — it tracks completed games.
+    existing_games = current_profile.get("games_played", 0)
+    # Approximate how many moves have been analyzed from accuracy history.
+    # EMA weight: start at 0.5, decay to 0.2 after several moves.
+    total_moves_approx = max(1, int(round(existing_games * 20)) + 1)
+    w = 1.0 / total_moves_approx if total_moves_approx <= 5 else 0.2
     
     # Safety score for this move
     is_blunder = 1.0 if cls == "blunder" else 0.0
@@ -365,7 +371,9 @@ def update_player_profile_from_move(user_id: str, analysis_result: Dict[str, Any
     updated_record = {
         "user_id": user_id,
         "rating": new_rating,
-        "games_played": total_moves_analyzed,
+        # games_played is NEVER incremented by per-move analysis.
+        # It only changes via update_player_profile_from_game() (called after a complete game).
+        "games_played": existing_games,
         "learning_level": current_profile.get("learning_level", "Intermediate"),
         "difficulty": current_profile.get("difficulty", "intermediate"),
         "overall_accuracy": new_acc,

@@ -1,0 +1,336 @@
+﻿........................................................................ [ 27%]
+........................................................................ [ 55%]
+........................................................................ [ 83%]
+..........................................                               [100%]
+============================== warnings summary ===============================
+C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\chess\engine.py:54
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\chess\engine.py:54: DeprecationWarning: 'asyncio.DefaultEventLoopPolicy' is deprecated and slated for removal in Python 3.16
+    EventLoopPolicy = asyncio.DefaultEventLoopPolicy
+
+C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\types.py:42
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\google\genai\types.py:42: DeprecationWarning: '_UnionGenericAlias' is deprecated and slated for removal in Python 3.17
+    VersionedUnionType = Union[builtin_types.UnionType, _UnionGenericAlias]
+
+tests/test_adaptation.py: 21 warnings
+tests/test_coaching_session.py: 81 warnings
+tests/test_demonstration_service.py: 50 warnings
+tests/test_effectiveness.py: 2 warnings
+tests/test_execution.py: 16 warnings
+tests/test_intervention_service.py: 2 warnings
+tests/test_opportunity_learning.py: 4 warnings
+tests/test_orchestration.py: 40 warnings
+tests/test_training_mode.py: 9 warnings
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\pydantic\main.py:263: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    validated_self = self.__pydantic_validator__.validate_python(data, self_instance=self)
+
+tests/test_adaptation.py: 36 warnings
+tests/test_effectiveness.py: 12 warnings
+tests/test_hypotheses.py: 34 warnings
+tests/test_opportunity_learning.py: 22 warnings
+tests/test_orchestration.py: 10 warnings
+tests/test_training_mode.py: 3 warnings
+  D:\Projects\chess_coach\backend\opportunities\service.py:93: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    created_at=datetime.utcnow(),
+
+tests/test_adaptation.py: 36 warnings
+tests/test_effectiveness.py: 9 warnings
+tests/test_hypotheses.py: 34 warnings
+tests/test_opportunity_learning.py: 15 warnings
+tests/test_orchestration.py: 10 warnings
+tests/test_training_mode.py: 3 warnings
+  D:\Projects\chess_coach\backend\opportunities\service.py:94: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    resolved_at=datetime.utcnow() if final_outcome != OpportunityOutcome.UNKNOWN else None,
+
+tests/test_adaptation.py: 8 warnings
+tests/test_hypotheses.py: 31 warnings
+tests/test_orchestration.py: 8 warnings
+  D:\Projects\chess_coach\backend\hypotheses\service.py:89: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    first_observed_at=datetime.utcnow(),
+
+tests/test_adaptation.py: 8 warnings
+tests/test_hypotheses.py: 31 warnings
+tests/test_orchestration.py: 8 warnings
+  D:\Projects\chess_coach\backend\hypotheses\service.py:90: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    last_updated_at=datetime.utcnow()
+
+tests/test_adaptation.py: 4 warnings
+tests/test_demonstration_service.py: 5 warnings
+tests/test_effectiveness.py: 22 warnings
+tests/test_execution.py: 11 warnings
+tests/test_hypotheses.py: 4 warnings
+tests/test_intervention_service.py: 3 warnings
+tests/test_opportunity_learning.py: 1 warning
+tests/test_orchestration.py: 1 warning
+tests/test_training_mode.py: 9 warnings
+  D:\Projects\chess_coach\backend\effectiveness\service.py:82: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    timestamp=datetime.utcnow(),
+
+tests/test_adaptive_audit.py: 13 warnings
+tests/test_chess_interpreter_integration.py: 8 warnings
+tests/test_engine_cache.py: 3 warnings
+tests/test_game_review.py: 16 warnings
+tests/test_learning_and_personalized_training.py: 3 warnings
+tests/test_review_game_persistence.py: 16 warnings
+tests/test_training_mode.py: 1 warning
+  D:\Projects\chess_coach\backend\services\engine_cache.py:68: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_chess_interpreter_integration.py: 8 warnings
+tests/test_game_review.py: 2 warnings
+tests/test_review_game_persistence.py: 3 warnings
+  C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\chess\engine.py:65: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    assert asyncio.iscoroutinefunction(coroutine)
+
+tests/test_chess_interpreter_integration.py: 8 warnings
+tests/test_engine_cache.py: 2 warnings
+  D:\Projects\chess_coach\backend\database.py:565: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    future = datetime.utcnow() + timedelta(days=days)
+
+tests/test_chess_interpreter_integration.py: 8 warnings
+tests/test_engine_cache.py: 2 warnings
+  D:\Projects\chess_coach\backend\services\engine_cache.py:109: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_coaching_session.py::test_1_to_7_session_lifecycle
+tests/test_coaching_session.py::test_8_to_11_interaction_recording_and_bounded_history
+tests/test_coaching_session.py::test_21_to_23_session_review_and_focus
+tests/test_coaching_session.py::test_32_to_40_api_endpoints
+  D:\Projects\chess_coach\backend\session\service.py:65: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_coaching_session.py::test_1_to_7_session_lifecycle
+tests/test_coaching_session.py::test_32_to_40_api_endpoints
+  D:\Projects\chess_coach\backend\session\service.py:77: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_coaching_session.py::test_1_to_7_session_lifecycle
+tests/test_coaching_session.py::test_32_to_40_api_endpoints
+  D:\Projects\chess_coach\backend\session\service.py:85: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_coaching_session.py::test_1_to_7_session_lifecycle
+tests/test_coaching_session.py::test_32_to_40_api_endpoints
+  D:\Projects\chess_coach\backend\session\service.py:141: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_coaching_session.py: 65 warnings
+  D:\Projects\chess_coach\backend\session\service.py:132: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    state.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py: 18 warnings
+tests/test_training_mode.py: 2 warnings
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:110: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_3_16_strict_isolation_invariant
+tests/test_demonstration_service.py::test_8_rewind_one_move
+tests/test_demonstration_service.py::test_9_rewind_to_beginning
+tests/test_demonstration_service.py::test_27_repeated_rewind_is_safe
+tests/test_training_mode.py::test_16_guided_training_demonstration_preserves_real_board
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:152: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_3_16_strict_isolation_invariant
+tests/test_demonstration_service.py::test_12_restore_original
+tests/test_demonstration_service.py::test_28_restore_is_idempotent
+tests/test_demonstration_service.py::test_28_restore_is_idempotent
+tests/test_training_mode.py::test_16_guided_training_demonstration_preserves_real_board
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:183: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_10_pause_demonstration
+tests/test_demonstration_service.py::test_11_resume_demonstration
+tests/test_demonstration_service.py::test_19_invalid_state_transitions
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:161: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_11_resume_demonstration
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:170: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_13_retry_state_transition
+tests/test_demonstration_service.py::test_14_retry_move_recording
+tests/test_demonstration_service.py::test_15_retry_evaluation
+tests/test_demonstration_service.py::test_26_exact_original_position_after_complete_demonstration
+tests/test_effectiveness.py::test_22_23_demonstration_state_isolation
+tests/test_opportunity_learning.py::test_19_demonstration_retry_feeds_opportunity_outcome
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:199: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_demonstration_service.py::test_14_retry_move_recording
+tests/test_demonstration_service.py::test_15_retry_evaluation
+tests/test_effectiveness.py::test_22_23_demonstration_state_isolation
+tests/test_opportunity_learning.py::test_19_demonstration_retry_feeds_opportunity_outcome
+  D:\Projects\chess_coach\backend\coaching\demonstration_service.py:220: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.updated_at = datetime.utcnow()
+
+tests/test_execution.py::test_1_observe_execution
+tests/test_execution.py::test_14_to_17_failure_handling
+  D:\Projects\chess_coach\backend\execution\service.py:72: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    result.completed_at = datetime.utcnow()
+
+tests/test_execution.py::test_2_to_5_match_execution_safety
+  D:\Projects\chess_coach\backend\execution\service.py:65: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    result.completed_at = datetime.utcnow()
+
+tests/test_execution.py::test_8_9_hint_and_explain_execution
+tests/test_execution.py::test_8_9_hint_and_explain_execution
+tests/test_execution.py::test_18_19_idempotency
+tests/test_execution.py::test_22_to_25_isolation_and_evidence
+tests/test_execution.py::test_26_to_30_api_endpoints
+  D:\Projects\chess_coach\backend\execution\service.py:99: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    result.completed_at = datetime.utcnow()
+
+tests/test_execution.py::test_20_21_completion_and_cancellation
+tests/test_execution.py::test_26_to_30_api_endpoints
+  D:\Projects\chess_coach\backend\execution\service.py:124: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    exec_res.completed_at = datetime.utcnow()
+
+tests/test_execution.py::test_20_21_completion_and_cancellation
+tests/test_execution.py::test_26_to_30_api_endpoints
+  D:\Projects\chess_coach\backend\execution\service.py:140: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    exec_res.completed_at = datetime.utcnow()
+
+tests/test_game_review.py: 3 warnings
+tests/test_review_game_persistence.py: 7 warnings
+  D:\Projects\chess_coach\backend\services\general_cache.py:49: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_hypotheses.py::test_26_27_28_29_30_api_endpoints
+tests/test_hypotheses.py::test_26_27_28_29_30_api_endpoints
+tests/test_hypotheses.py::test_26_27_28_29_30_api_endpoints
+tests/test_hypotheses.py::test_26_27_28_29_30_api_endpoints
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+tests/test_hypotheses.py::test_31_32_33_34_35_coexistence_idempotency_boundaries
+  D:\Projects\chess_coach\backend\hypotheses\service.py:73: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    existing.last_updated_at = datetime.utcnow()
+
+tests/test_opportunity_learning.py::test_18_guided_training_resolves_opportunity
+tests/test_opportunity_learning.py::test_19_demonstration_retry_feeds_opportunity_outcome
+tests/test_opportunity_learning.py::test_20_phase2_skill_state_compatibility
+  D:\Projects\chess_coach\backend\opportunities\service.py:159: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    record.resolved_at = datetime.utcnow()
+
+tests/test_opportunity_learning.py: 3 warnings
+tests/test_skills.py: 8 warnings
+  D:\Projects\chess_coach\backend\skills\mapper.py:73: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = timestamp or datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_opportunity_learning.py: 6 warnings
+tests/test_skills.py: 7 warnings
+  D:\Projects\chess_coach\backend\skills\service.py:138: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_orchestration.py: 14 warnings
+  D:\Projects\chess_coach\backend\orchestration\session_manager.py:18: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    self.started_at = datetime.utcnow()
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model1_segmented_priors
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model2_bayesian_confidence_engine
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_prompt_builder_v3_integration
+  D:\Projects\chess_coach\backend\services\player_dna.py:63: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model2_bayesian_confidence_engine
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model2_bayesian_confidence_engine
+  D:\Projects\chess_coach\backend\services\player_dna.py:126: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model3_and_model4_single_active_goal_and_cold_start
+  D:\Projects\chess_coach\backend\services\player_dna.py:204: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model5_causal_hypothesis_engine
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_prompt_builder_v3_integration
+  D:\Projects\chess_coach\backend\services\player_dna.py:233: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model6_opportunity_based_learning
+  D:\Projects\chess_coach\backend\services\player_dna.py:257: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_model7_and_model8_pedagogical_mode_and_meta_learning
+tests/test_player_dna_v3.py::TestPlayerDNAEngineV3::test_prompt_builder_v3_integration
+  D:\Projects\chess_coach\backend\services\player_dna.py:318: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_profile_fix.py::test_move_analysis_does_not_increment_games_played
+tests/test_player_profile_fix.py::test_game_review_increments_games_played_by_one
+tests/test_player_profile_fix.py::test_second_game_makes_games_played_two
+tests/test_player_profile_fix.py::test_many_moves_do_not_change_games_played
+tests/test_review_game_persistence.py::test_review_game_saves_correct_user_id
+tests/test_review_game_persistence.py::test_review_game_increments_games_played
+  D:\Projects\chess_coach\backend\services\player_profile.py:33: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_profile_fix.py: 21 warnings
+  D:\Projects\chess_coach\backend\services\player_profile.py:369: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_profile_fix.py: 25 warnings
+tests/test_review_game_persistence.py: 5 warnings
+  D:\Projects\chess_coach\backend\services\coach_memory.py:34: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_player_profile_fix.py::test_game_review_increments_games_played_by_one
+tests/test_player_profile_fix.py::test_second_game_makes_games_played_two
+tests/test_player_profile_fix.py::test_second_game_makes_games_played_two
+tests/test_review_game_persistence.py::test_review_game_saves_correct_user_id
+tests/test_review_game_persistence.py::test_review_game_increments_games_played
+tests/test_review_game_persistence.py::test_review_game_increments_games_played
+  D:\Projects\chess_coach\backend\services\player_profile.py:240: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+  D:\Projects\chess_coach\backend\tests\test_skills.py:67: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    skills1 = [s.dict() for s in get_foundation_skills()]
+
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+tests/test_skills.py::test_taxonomy_is_deterministic
+  D:\Projects\chess_coach\backend\tests\test_skills.py:68: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    skills2 = [s.dict() for s in get_foundation_skills()]
+
+tests/test_skills.py: 12 warnings
+  D:\Projects\chess_coach\backend\skills\service.py:39: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+tests/test_skills.py: 10 warnings
+  D:\Projects\chess_coach\backend\skills\service.py:388: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    "secondary_skills": [s.dict() for s in secondary_skills],
+
+tests/test_skills.py::test_api_get_skills
+tests/test_skills.py::test_api_get_skills
+tests/test_skills.py::test_api_get_skills
+tests/test_skills.py::test_api_get_skills
+tests/test_skills.py::test_api_get_skills
+  D:\Projects\chess_coach\backend\api\main.py:678: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    return [skill.dict() for skill in get_foundation_skills()]
+
+tests/test_skills.py::test_api_get_player_skills
+tests/test_skills.py::test_api_get_player_skills
+tests/test_skills.py::test_api_get_player_skills
+tests/test_skills.py::test_api_get_player_skills
+tests/test_skills.py::test_api_get_player_skills
+  D:\Projects\chess_coach\backend\api\main.py:696: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    return {"player_id": player_id, "skills": [s.dict() for s in states]}
+
+tests/test_training_mode.py::test_15_match_observation_lifecycle_completion
+  D:\Projects\chess_coach\backend\coaching\match_service.py:119: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    session.completed_at = datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+258 passed, 1007 warnings in 21.35s

@@ -1,0 +1,450 @@
+[
+  {
+    "path": "/openapi.json",
+    "methods": [
+      "GET",
+      "HEAD"
+    ]
+  },
+  {
+    "path": "/docs",
+    "methods": [
+      "GET",
+      "HEAD"
+    ]
+  },
+  {
+    "path": "/docs/oauth2-redirect",
+    "methods": [
+      "GET",
+      "HEAD"
+    ]
+  },
+  {
+    "path": "/redoc",
+    "methods": [
+      "GET",
+      "HEAD"
+    ]
+  },
+  {
+    "path": "/api/health",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/ai/move",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/analyze-move",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/review-game",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/training/chat",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/learning/explain-all-moves",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/player/{user_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/player/{user_id}/stats",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/player/{user_id}/reset",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/player/{user_id}/memories",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/cache/stats",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/cache/clear",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/cache/cleanup",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/player/{user_id}/dna",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/player/{user_id}/games",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/player/{user_id}/srs",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/skills",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/skills",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/player/{player_id}/skills",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/skills",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/player/{player_id}/skills/primary",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/skills/primary",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/player/{player_id}/coaching-journey",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/coaching-journey",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/demonstrations",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/demonstrations/{demonstration_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/demonstrations/{demonstration_id}/move",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/demonstrations/{demonstration_id}/rewind",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/demonstrations/{demonstration_id}/pause",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/demonstrations/{demonstration_id}/resume",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/demonstrations/{demonstration_id}/restore",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/demonstrations/{demonstration_id}/retry",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/match-observations/start",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/match-observations/{match_id}/event",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/match-observations/{match_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/match-observations/{match_id}/complete",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/opportunities",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/opportunities/{opportunity_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/opportunities/{opportunity_id}/resolve",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/opportunities",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/skill-performance",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/effectiveness/interventions",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/effectiveness",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/effectiveness/{skill_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/interventions",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/opportunities/{opportunity_id}/effectiveness",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/hypotheses/analyze",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/hypotheses",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/hypotheses/{hypothesis_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/hypotheses/{hypothesis_id}/evidence",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/hypotheses/{hypothesis_id}/evaluate",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/adaptation/recommend",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/adaptation",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/adaptation/{skill_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/coaching/plan",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/players/{player_id}/coaching/session/{session_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/coaching/execute",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/executions/{execution_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/coaching/executions/{execution_id}/complete",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/executions/{execution_id}/cancel",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}/start",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}/pause",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}/resume",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}/interaction",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}/review",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}/complete",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}/cancel",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "path": "/api/coaching/sessions/{session_id}/focus",
+    "methods": [
+      "GET"
+    ]
+  }
+]

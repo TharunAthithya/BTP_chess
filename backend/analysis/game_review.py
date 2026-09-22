@@ -6,7 +6,9 @@ import chess.engine
 from pathlib import Path
 from typing import List, Dict, Any, Tuple
 
-from analysis.move_analyzer import STOCKFISH_PATH, score_to_centipawns, classify_move
+from analysis.move_analyzer import STOCKFISH_PATH, classify_move
+from services.engine_cache import get_or_analyze_position, managed_engine
+from analysis.evaluation import PositionEvaluation, calculate_cpl, calculate_accuracy
 from coaching.gemini_coach import generate_coaching_explanation
 
 
@@ -32,48 +34,32 @@ def parse_pgn_or_moves(pgn_str: str = None, moves_list: List[str] = None) -> Lis
     return moves
 
 
-def analyze_game_moves(moves: List[str], depth: int = 12) -> List[Dict[str, Any]]:
+def analyze_game_moves(moves: List[str], depth: int = 15) -> List[Dict[str, Any]]:
     """
-    Analyzes a sequence of moves using a single persistent Stockfish engine instance.
+    Analyzes a sequence of moves using a single persistent Stockfish engine instance 
+    bound inside a context manager to maximize Level 1 Engine Cache utilization.
     Returns a list of move-by-move analysis dicts.
     """
-    if not STOCKFISH_PATH.exists():
-        raise FileNotFoundError(
-            f"Stockfish engine executable not found at {STOCKFISH_PATH.absolute()}"
-        )
-
-    try:
-        engine = chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH))
-    except Exception as e:
-        raise RuntimeError(f"Failed to start Stockfish engine: {e}")
-
     board = chess.Board()
     analysis_results = []
 
-    try:
+    with managed_engine() as engine:
         for idx, move_san in enumerate(moves):
             player = board.turn
             player_color_str = "white" if player == chess.WHITE else "black"
             move_number = (idx // 2) + 1
+            
+            fen_before = board.fen()
 
             # 1. Analyze position before the move
-            info_before = engine.analyse(board, chess.engine.Limit(depth=depth))
-            score_before = info_before["score"]
-            before_centipawns = score_to_centipawns(score_before, player)
+            before_eval_data = get_or_analyze_position(fen_before, depth=depth, engine=engine)
+            b_ev = before_eval_data.get("evaluation", {"type": "cp", "value": before_eval_data.get("evaluation_cp", 0)})
+            before_pov = PositionEvaluation(b_ev["type"], b_ev["value"])
+            before_centipawns = before_pov.as_pseudo_cp()
 
-            pv_before = info_before.get("pv", [])
-            if not pv_before:
-                # Fallback if no moves are found
-                best_move_san = ""
-                best_line = []
-            else:
-                best_move = pv_before[0]
-                best_move_san = board.san(best_move)
-                best_line = []
-                temp_board_before = board.copy()
-                for m in pv_before[:5]:
-                    best_line.append(temp_board_before.san(m))
-                    temp_board_before.push(m)
+            best_move_san = before_eval_data.get("best_move", "")
+            pvs = before_eval_data.get("principal_variations", [])
+            best_line = pvs[0][:5] if (pvs and len(pvs) > 0) else [best_move_san]
 
             # 2. Parse and apply played move
             try:
@@ -85,20 +71,19 @@ def analyze_game_moves(moves: List[str], depth: int = 12) -> List[Dict[str, Any]
             fen_after = board.fen()
 
             # 3. Analyze position after the move
-            info_after = engine.analyse(board, chess.engine.Limit(depth=depth))
-            score_after = info_after["score"]
-            after_centipawns = score_to_centipawns(score_after, player)
+            after_eval_data = get_or_analyze_position(fen_after, depth=depth, engine=engine)
+            a_ev = after_eval_data.get("evaluation", {"type": "cp", "value": after_eval_data.get("evaluation_cp", 0)})
+            after_opp_pov = PositionEvaluation(a_ev["type"], a_ev["value"])
+            
+            after_centipawns = -after_opp_pov.as_pseudo_cp()
 
             # 4. Calculate metrics
-            centipawn_loss = max(0, before_centipawns - after_centipawns)
+            centipawn_loss = calculate_cpl(before_pov, after_opp_pov)
             classification = classify_move(centipawn_loss)
 
-            played_move_line = [move_san]
-            pv_after = info_after.get("pv", [])
-            temp_board_after = board.copy()
-            for m in pv_after[:4]:
-                played_move_line.append(temp_board_after.san(m))
-                temp_board_after.push(m)
+            after_pvs = after_eval_data.get("principal_variations", [])
+            continuation = after_pvs[0][:4] if (after_pvs and len(after_pvs) > 0) else []
+            played_move_line = [move_san] + continuation
 
             analysis_results.append({
                 "move_number": move_number,
@@ -111,27 +96,17 @@ def analyze_game_moves(moves: List[str], depth: int = 12) -> List[Dict[str, Any]
                 "classification": classification,
                 "best_line": best_line,
                 "played_move_line": played_move_line,
-                "fen_before": board.copy().fen() # wait, fen_before is actually the board state before the move
+                "fen_before": fen_before,
+                "fen_after": fen_after
             })
-            # Let's fix fen_before to be the actual state before the move
-            analysis_results[-1]["fen_before"] = chess.Board(fen_after).copy() # wait, we can just compute it correctly
             
-        # Let's correct fen_before to have the actual board state before the move
-        temp_board = chess.Board()
-        for res in analysis_results:
-            res["fen_before"] = temp_board.fen()
-            temp_board.push_san(res["player_move"])
-            res["fen_after"] = temp_board.fen()
-
-    finally:
-        engine.quit()
-
     return analysis_results
 
 
-def compute_game_metrics(analysis_results: List[Dict[str, Any]]) -> Dict[str, Any]:
+def compute_game_metrics(analysis_results: List[Dict[str, Any]], player_color: str = "white") -> Dict[str, Any]:
     """
     Computes overall stats: accuracy, ACPL, best move, worst move, etc.
+    Filters the moves to only include those played by 'player_color' for accuracy calculations.
     """
     if not analysis_results:
         return {
@@ -142,6 +117,7 @@ def compute_game_metrics(analysis_results: List[Dict[str, Any]]) -> Dict[str, An
         }
 
     total_cp_loss = 0
+    player_moves_count = 0
     best_move_played = None
     worst_move_played = None
 
@@ -155,11 +131,14 @@ def compute_game_metrics(analysis_results: List[Dict[str, Any]]) -> Dict[str, An
     best_eval_gain = -999999
 
     for res in analysis_results:
+        # Only compute CP loss and accuracy for the target player
         cp_loss = res["centipawn_loss"]
-        total_cp_loss += cp_loss
+        if res["player_color"] == player_color:
+            total_cp_loss += cp_loss
+            player_moves_count += 1
 
-        # Find worst move (highest centipawn loss)
-        if cp_loss > max_loss:
+        # Find worst move (highest centipawn loss) for the player
+        if res["player_color"] == player_color and cp_loss > max_loss:
             max_loss = cp_loss
             worst_move_played = {
                 "move_number": res["move_number"],
@@ -189,7 +168,7 @@ def compute_game_metrics(analysis_results: List[Dict[str, Any]]) -> Dict[str, An
     if not best_move_played:
         min_loss = 999999
         for res in analysis_results:
-            if res["centipawn_loss"] < min_loss:
+            if res["player_color"] == player_color and res["centipawn_loss"] < min_loss:
                 min_loss = res["centipawn_loss"]
                 best_move_played = {
                     "move_number": res["move_number"],
@@ -199,11 +178,13 @@ def compute_game_metrics(analysis_results: List[Dict[str, Any]]) -> Dict[str, An
                     "centipawn_loss": res["centipawn_loss"],
                     "classification": res["classification"]
                 }
-
-    avg_cp_loss = total_cp_loss / len(analysis_results)
-    
-    # Accuracy formula: Chess.com-like exponential decay
-    overall_accuracy = 100.0 * math.exp(-0.0055 * avg_cp_loss)
+                
+    if player_moves_count == 0:
+        avg_cp_loss = 0.0
+        overall_accuracy = 0.0
+    else:
+        avg_cp_loss = total_cp_loss / player_moves_count
+        overall_accuracy = calculate_accuracy(avg_cp_loss)
 
     # Identify Opening
     move_sans = [res["player_move"] for res in analysis_results]

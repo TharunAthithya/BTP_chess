@@ -9,15 +9,9 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.append(str(BACKEND_DIR))
 
 from services.engine_cache import STOCKFISH_PATH, get_or_analyze_position
+from analysis.evaluation import PositionEvaluation, calculate_cpl
 
 
-def score_to_centipawns(score, player):
-    """
-    Converts a chess.engine.Score object to centipawns from the perspective
-    of the specified player.
-    """
-    pov_score = score.pov(player)
-    return pov_score.score(mate_score=100000)
 
 
 def classify_move(centipawn_loss):
@@ -56,7 +50,11 @@ def analyze_move(fen: str, player_move_san: str) -> dict:
 
     # 2. Get engine analysis BEFORE move (checks Level 1 Engine Cache first)
     before_eval = get_or_analyze_position(fen, depth=15, multipv=5)
-    before_centipawns = before_eval["evaluation_cp"]
+    
+    b_ev = before_eval.get("evaluation", {"type": "cp", "value": before_eval.get("evaluation_cp", 0)})
+    before_pov = PositionEvaluation(b_ev["type"], b_ev["value"])
+    
+    before_centipawns = before_pov.as_pseudo_cp()
     best_move_san = before_eval["best_move"]
     
     # Extract best line PV
@@ -76,11 +74,13 @@ def analyze_move(fen: str, player_move_san: str) -> dict:
     # 5. Get engine analysis AFTER move (checks Level 1 Engine Cache first)
     after_eval = get_or_analyze_position(fen_after, depth=15, multipv=5)
     
-    # Convert after evaluation to original player's perspective
-    after_centipawns = -after_eval["evaluation_cp"]
+    a_ev = after_eval.get("evaluation", {"type": "cp", "value": after_eval.get("evaluation_cp", 0)})
+    after_opp_pov = PositionEvaluation(a_ev["type"], a_ev["value"])
+    
+    after_centipawns = -after_opp_pov.as_pseudo_cp()
 
     # 6. Compute centipawn loss & classification
-    centipawn_loss = max(0, before_centipawns - after_centipawns)
+    centipawn_loss = calculate_cpl(before_pov, after_opp_pov)
     classification = classify_move(centipawn_loss)
 
     # Build played move line

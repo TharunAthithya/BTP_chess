@@ -417,6 +417,30 @@ Decision #4: Grounding Validator Retry & Safe Degradation Loop
     *   `backend/services/coach_memory.py`
     *   `backend/services/personalization.py`
 
+## Phase 11: Real Weakness Detection, Persistence & Traceability Pipeline (Completed)
+*   **Objective**: Complete the end-to-end weakness persistence pipeline in Aura Chess so that real chess games analyzed by Stockfish automatically detect tactical weaknesses, persist them to the SQLite database with full game traceability, and dynamically present them on the Improve page without any mock/hardcoded data.
+*   **Features completed**:
+    *   **Tactical Weakness Classifier**: Built `weakness_classifier.py` analyzing move-by-move engine evaluations to detect Missed Knight Forks, Pinned Piece Exploitation, Back-Rank Mate Blindness, Discovered Attacks, and Hanging Piece Oversights.
+    *   **Database Schema Upgrade & Migration**: Upgraded SQLite `weaknesses` table with `game_id`, `category`, `move_number`, `fen`, `player_move`, `best_move`, `evaluation_before`, `evaluation_after`, `centipawn_loss`, and `confidence`. Added unique index for idempotency across reviews of the same game.
+    *   **Persistence & Aggregation Engine**: Upgraded `weakness_repository.py` to log `[WEAKNESS_DETECTED]`, `[WEAKNESS_DB_INSERT]`, and `[WEAKNESS_DB_SUCCESS]`. Preserved individual weakness occurrences across multiple games while aggregating them with occurrence counts, game links, and accurate mastery on the Improve page.
+    *   **API & User Isolation**: Integrated weakness detection hook into `POST /api/review-game`, added `GET /api/weaknesses` endpoint, and enforced strict user-id header filtering (`WHERE user_id = ?`).
+    *   **Frontend Game End & Improve Flow**: Updated `App.tsx` to track asynchronous review progress, preventing race conditions or navigation before database persistence completes. Updated `ImprovePage.tsx` to display real game sources, occurrences, mastery progress, and removed fake debug injection buttons.
+*   **Files added**:
+    *   `backend/analysis/weakness_classifier.py`
+    *   `backend/tests/test_weakness_pipeline.py`
+*   **Files modified**:
+    *   `backend/database.py`
+    *   `backend/training/weakness_repository.py`
+    *   `backend/api/main.py`
+    *   `backend/api/schemas.py`
+    *   `frontend/src/App.tsx`
+    *   `frontend/src/components/ImprovePage.tsx`
+*   **Testing performed**:
+    *   Executed automated pytest suite `tests/test_weakness_pipeline.py` (7/7 tests passing).
+    *   Executed regression test suite (`test_game_review.py`, `test_review_game_persistence.py`, `test_training_mode.py` - 20/20 passing).
+    *   Ran end-to-end browser subagent verification on `localhost:5173`: verified game review persistence, Improve page rendering of Missed Knight Fork, refresh persistence, and user isolation.
+*   **Results**: 100% test pass rate, verified database records and browser UI rendering.
+
 ---
 
 # 14. File History
@@ -484,6 +508,19 @@ Decision #4: Grounding Validator Retry & Safe Degradation Loop
 *   **Added**:
     *   Conducted exhaustive line-by-line codebase inventory verifying theme detection status, confidence scoring mechanisms, Stockfish invocation parameters, Player DNA update logic, Coach Brain decision rules, evaluation test suites, and raw pipeline outputs across standard, blunder, and defense positions.
 *   **Reason**: Maintain permanent BTP report inventory documenting exact implemented vs. stubbed/planned behavior.
+
+## 2026-09-22 (Phase 11 Real Weakness Persistence & Traceability Pipeline)
+*   **Added**:
+    *   `backend/analysis/weakness_classifier.py`: Real-game tactical mistake and blunder classifier.
+    *   `backend/tests/test_weakness_pipeline.py`: Comprehensive test suite verifying detection, persistence, idempotency, aggregation, user isolation, and API integration.
+*   **Modified**:
+    *   `backend/database.py`: Added game traceability schema migrations and unique index to `weaknesses` table.
+    *   `backend/training/weakness_repository.py`: Implemented `save_weakness`, mandatory logging, multi-game occurrence aggregation, and traceability retrieval.
+    *   `backend/api/main.py`: Connected weakness persistence hook in `review_game` and exposed `/api/weaknesses`.
+    *   `backend/api/schemas.py`: Added `detected_weaknesses` field to `GameReviewResponse`.
+    *   `frontend/src/App.tsx`: Added asynchronous game review status tracking and direct navigation to Improve page.
+    *   `frontend/src/components/ImprovePage.tsx`: Removed debug button; added occurrences counter, game traceability info, and refresh button.
+*   **Reason**: Fulfill mandatory requirement that all finished games persist real Stockfish-detected weaknesses to the database and display them dynamically without mock data.
 
 
 
