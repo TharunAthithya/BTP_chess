@@ -5,11 +5,17 @@ interface Weakness {
   id: number;
   skill: string;
   sub_skill: string;
-  status: 'DETECTED' | 'TRAINING' | 'MASTERED' | 'RESURFACED';
+  status: 'DETECTED' | 'TRAINING' | 'MASTERED' | 'RESURFACED' | 'MONITORING';
   severity: string;
   current_mastery: number;
   monitoring_state: string;
   description?: string;
+  occurrences?: number;
+  game_id?: string;
+  move_number?: number;
+  fen?: string;
+  player_move?: string;
+  best_move?: string;
 }
 
 interface ImprovePageProps {
@@ -71,6 +77,25 @@ export const ImprovePage: React.FC<ImprovePageProps> = ({ userId, onStartPractic
             <span className="w-label">Sub-Skill Issue:</span>
             <span className="w-value">{w.sub_skill || 'General'}</span>
           </div>
+
+          {w.occurrences && w.occurrences > 1 && (
+            <div className="w-evidence">
+              <span className="w-label">Occurrences:</span>
+              <span className="w-value" style={{ color: '#f59e0b', fontWeight: 'bold' }}>
+                {w.occurrences} {w.occurrences === 1 ? 'game' : 'games'}
+              </span>
+            </div>
+          )}
+
+          {w.game_id && (
+            <div className="w-evidence">
+              <span className="w-label">Game Source:</span>
+              <span className="w-value" style={{ fontSize: '0.85em', color: '#9ca3af' }}>
+                {w.game_id} (Move {w.move_number})
+                {w.player_move && w.best_move ? ` • Played ${w.player_move} (Best: ${w.best_move})` : ''}
+              </span>
+            </div>
+          )}
           
           <div className="w-evidence">
             <span className="w-label">Current Mastery:</span>
@@ -131,18 +156,19 @@ export const ImprovePage: React.FC<ImprovePageProps> = ({ userId, onStartPractic
   return (
     <div className="improve-page-container">
       <header className="improve-header">
-        <h1>Improve Your Weaknesses</h1>
-        <p>Your personalized training plan based on mistakes from your real games.</p>
-        {weaknesses.length === 0 && (
-           <button className="test-inject-btn" onClick={async () => {
-             await fetch(`${API_BASE_URL}/api/training/test-inject-weakness`, {
-               method: 'POST', headers: { 'X-User-Id': userId }
-             });
-             fetchWeaknesses();
-           }}>
-             [DEBUG] Generate Test Weakness
-           </button>
-        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h1>Improve Your Weaknesses</h1>
+            <p>Your personalized training plan based on mistakes detected in your real games.</p>
+          </div>
+          <button 
+            className="w-practice-btn" 
+            style={{ width: 'auto', padding: '8px 16px', fontSize: '0.9em' }}
+            onClick={fetchWeaknesses}
+          >
+            🔄 Refresh
+          </button>
+        </div>
       </header>
 
       {weaknesses.length === 0 ? (

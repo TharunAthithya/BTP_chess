@@ -92,6 +92,8 @@ function App() {
 
   // Improve / Active Training Session
   const [activePracticeSession, setActivePracticeSession] = useState<any>(null);
+  const [gameReviewStatus, setGameReviewStatus] = useState<'idle' | 'analyzing' | 'persisted' | 'error'>('idle');
+  const [detectedWeaknessesCount, setDetectedWeaknessesCount] = useState<number>(0);
 
   const startPracticeSession = async (weaknessId: number) => {
     try {
@@ -201,6 +203,7 @@ function App() {
 
     const pgn = gameRef.current.pgn();
     console.log(`[GAME] Persisting completed game for user "${userId}" (${moveHistory.length} moves)`);
+    setGameReviewStatus('analyzing');
 
     fetch(`${API_BASE_URL}/api/review-game`, {
       method: 'POST',
@@ -212,18 +215,24 @@ function App() {
         player_color: playerColor,
       }),
     })
-      .then((res) => {
+      .then(async (res) => {
         if (!res.ok) {
           // Allow a retry on the next render cycle by resetting the guard.
           gameSavedRef.current = false;
+          setGameReviewStatus('error');
           console.error(`[GAME] Persistence FAILED (HTTP ${res.status}) — game NOT saved to history.`);
         } else {
-          console.log(`[GAME] Game persisted successfully → games_played incremented.`);
+          const data = await res.json().catch(() => ({}));
+          const count = data.detected_weaknesses?.length || 0;
+          setDetectedWeaknessesCount(count);
+          setGameReviewStatus('persisted');
+          console.log(`[GAME] Game persisted successfully → games_played incremented. Detected weaknesses: ${count}`);
         }
       })
       .catch((err) => {
         // Network failure: reset guard so user can retry (e.g. navigate away and back).
         gameSavedRef.current = false;
+        setGameReviewStatus('error');
         console.error('[GAME] Network error persisting game:', err);
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -675,6 +684,8 @@ function App() {
   function handleReset() {
     // Reset persistence guard so the next game is saved independently.
     gameSavedRef.current = false;
+    setGameReviewStatus('idle');
+    setDetectedWeaknessesCount(0);
 
     gameRef.current = new Chess();
     const startFen = gameRef.current.fen();
@@ -897,9 +908,47 @@ function App() {
                         ? 'Stalemate reached.'
                         : 'Draw condition met.'}
                     </p>
-                    <button className="btn-aura-action" onClick={() => setShowSetupModal(true)}>
-                      ↺ Rematch / New Setup
-                    </button>
+
+                    {/* Stockfish & Weakness Persistence Status */}
+                    <div style={{ margin: '14px 0', padding: '10px 14px', borderRadius: '8px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                      {gameReviewStatus === 'analyzing' && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', color: '#60a5fa' }}>
+                          <span>Analyzing game with Stockfish & saving weaknesses...</span>
+                        </div>
+                      )}
+                      {gameReviewStatus === 'persisted' && (
+                        <div style={{ color: '#34d399' }}>
+                          ✓ Analysis complete & weaknesses saved to database!
+                          {detectedWeaknessesCount > 0 && ` (${detectedWeaknessesCount} tactical issue${detectedWeaknessesCount === 1 ? '' : 's'} identified)`}
+                        </div>
+                      )}
+                      {gameReviewStatus === 'error' && (
+                        <div style={{ color: '#f87171' }}>
+                          ⚠️ Could not complete game analysis.
+                        </div>
+                      )}
+                      {gameReviewStatus === 'idle' && (
+                        <div style={{ color: '#9ca3af', fontSize: '0.9em' }}>
+                          Game completed.
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                      <button
+                        className="btn-aura-action"
+                        style={{ background: '#3b82f6', color: '#fff' }}
+                        disabled={gameReviewStatus === 'analyzing'}
+                        onClick={() => {
+                          setMode('improve');
+                        }}
+                      >
+                        🎯 Improve Weaknesses
+                      </button>
+                      <button className="btn-aura-action" onClick={() => setShowSetupModal(true)}>
+                        ↺ Rematch / New Setup
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

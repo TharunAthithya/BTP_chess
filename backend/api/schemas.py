@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 
 
 class AIMoveRequest(BaseModel):
@@ -109,6 +109,7 @@ class GameReviewResponse(BaseModel):
     moves_analysis: List[GameReviewMoveDetail]
     turning_points: List[TurningPointDetail]
     already_processed: bool = False
+    detected_weaknesses: Optional[List[Dict[str, Any]]] = None
 
 
 class ChatMessage(BaseModel):

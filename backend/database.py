@@ -387,21 +387,57 @@ def create_database() -> None:
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_player ON coaching_history_events (player_id)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_session ON coaching_history_events (session_id)")
 
-        # 16. Weaknesses Table (Adaptive Training)
+        # 16. Weaknesses Table (Adaptive Training & Game Traceability)
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS weaknesses (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL,
+                game_id TEXT DEFAULT '',
+                category TEXT DEFAULT '',
                 skill TEXT NOT NULL,
                 sub_skill TEXT DEFAULT '',
                 status TEXT DEFAULT 'DETECTED',
                 severity TEXT DEFAULT 'MEDIUM',
+                move_number INTEGER DEFAULT 0,
+                fen TEXT DEFAULT '',
+                player_move TEXT DEFAULT '',
+                best_move TEXT DEFAULT '',
+                evaluation_before REAL DEFAULT 0.0,
+                evaluation_after REAL DEFAULT 0.0,
+                centipawn_loss REAL DEFAULT 0.0,
+                confidence REAL DEFAULT 1.0,
                 current_mastery REAL DEFAULT 0.0,
                 monitoring_state TEXT DEFAULT 'NONE',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+
+        # Add missing columns safely if upgrading existing weaknesses table
+        weakness_cols = [info[1] for info in cursor.execute("PRAGMA table_info(weaknesses)").fetchall()]
+        weakness_cols_to_add = [
+            ("game_id", "TEXT DEFAULT ''"),
+            ("category", "TEXT DEFAULT ''"),
+            ("move_number", "INTEGER DEFAULT 0"),
+            ("fen", "TEXT DEFAULT ''"),
+            ("player_move", "TEXT DEFAULT ''"),
+            ("best_move", "TEXT DEFAULT ''"),
+            ("evaluation_before", "REAL DEFAULT 0.0"),
+            ("evaluation_after", "REAL DEFAULT 0.0"),
+            ("centipawn_loss", "REAL DEFAULT 0.0"),
+            ("confidence", "REAL DEFAULT 1.0")
+        ]
+        for col_name, col_def in weakness_cols_to_add:
+            if col_name not in weakness_cols:
+                try:
+                    cursor.execute(f"ALTER TABLE weaknesses ADD COLUMN {col_name} {col_def}")
+                except Exception:
+                    pass
+
+        try:
+            cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_weakness_idempotent ON weaknesses (user_id, game_id, move_number, sub_skill)")
+        except Exception:
+            pass
         
         # 17. Weakness History Table
         cursor.execute("""

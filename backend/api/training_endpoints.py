@@ -92,6 +92,7 @@ async def api_get_current_position(session_id: str, user_id: str = Depends(get_c
 
 
 @router.post("/sessions/{session_id}/attempts")
+@router.post("/sessions/{session_id}/attempt")
 async def api_submit_attempt(
     session_id: str, 
     payload: Dict[str, Any], 
@@ -99,19 +100,39 @@ async def api_submit_attempt(
 ):
     """
     Player makes a move during a scenario.
-    Expected payload: {"position_id": str, "player_move_san": str, "thinking_time": float, "hints_used": int}
+    Supports player_move_san or move_uci, and thinking_time or time_spent_ms.
     """
     session = get_active_session(session_id)
     if session["user_id"] != user_id:
         raise HTTPException(status_code=403, detail="Unauthorized")
         
     pos_id = payload.get("position_id")
-    move_san = payload.get("player_move_san")
-    time_spent = payload.get("thinking_time", 5.0)
+    raw_move = payload.get("player_move_san") or payload.get("move_uci") or payload.get("move")
+    time_spent = payload.get("thinking_time")
+    if time_spent is None and "time_spent_ms" in payload:
+        time_spent = float(payload["time_spent_ms"]) / 1000.0
+    if time_spent is None:
+        time_spent = 5.0
+
     hints = payload.get("hints_used", 0)
     
-    if not pos_id or not move_san:
+    if not pos_id or not raw_move:
         raise HTTPException(status_code=400, detail="Missing position_id or player_move_san")
+
+    # Normalize move to SAN if UCI was passed
+    move_san = raw_move
+    pos = database.query_one("SELECT fen FROM training_positions WHERE id = ?", (pos_id,))
+    if pos:
+        try:
+            import chess
+            b = chess.Board(pos["fen"])
+            try:
+                m = b.parse_san(raw_move)
+            except Exception:
+                m = b.parse_uci(raw_move)
+            move_san = b.san(m)
+        except Exception:
+            move_san = raw_move
         
     try:
         res = evaluate_attempt(user_id, session_id, pos_id, move_san, time_spent, hints)

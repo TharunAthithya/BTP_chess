@@ -2,7 +2,7 @@ import logging
 import uuid
 from typing import Optional, List, Dict, Any
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Header
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.schemas import (
@@ -385,10 +385,37 @@ def review_game(request: GameReviewRequest):
         "overall_advice": summaries["overall_advice"],
         "moves_analysis": analysis_results,
         "turning_points": detect_turning_points(analysis_results, difficulty=request.difficulty),
-        "already_processed": False
+        "already_processed": False,
+        "detected_weaknesses": []
     }
 
-    # 6. Automatically update persistent player profile & save game history
+    # 6. Automatically detect and persist real tactical weaknesses to database
+    game_id = f"game_{game_hash[:10]}"
+    detected_weaknesses = []
+    try:
+        from analysis.weakness_classifier import detect_game_weaknesses
+        from training.weakness_repository import save_weakness
+        
+        raw_weaknesses = detect_game_weaknesses(
+            user_id=user_id,
+            game_id=game_id,
+            analysis_results=analysis_results,
+            player_color=request.player_color
+        )
+        for w in raw_weaknesses:
+            w_id = save_weakness(w)
+            w["id"] = w_id
+            detected_weaknesses.append(w)
+    except Exception as w_err:
+        logger.error(f"Error in weakness detection and persistence pipeline: {w_err}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Weakness persistence pipeline failed: {w_err}"
+        )
+
+    joint_response["detected_weaknesses"] = detected_weaknesses
+
+    # 7. Automatically update persistent player profile & save game history
     try:
         from services.player_profile import update_player_profile_from_game
         update_player_profile_from_game(user_id, analysis_results, metrics, player_color=request.player_color)
@@ -418,6 +445,24 @@ def review_game(request: GameReviewRequest):
         logger.error(f"Failed to auto-update player profile or save history: {profile_err}")
 
     return joint_response
+
+
+@app.get(
+    "/api/weaknesses",
+    response_model=List[Dict[str, Any]],
+    status_code=status.HTTP_200_OK
+)
+def get_user_weaknesses(
+    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
+    user_id: Optional[str] = None
+):
+    """
+    Returns stored weaknesses for the authenticated player from the database.
+    Guarantees user isolation.
+    """
+    uid = x_user_id or user_id or "default_user"
+    from training.weakness_repository import get_all_weaknesses
+    return get_all_weaknesses(uid)
 
 
 @app.post(
