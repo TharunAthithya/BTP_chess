@@ -20,7 +20,14 @@ import { ChessClock } from './components/ChessClock';
 import { Tooltip } from './components/ui/Tooltip';
 
 // Services & Hooks
-import { playMoveSound, playCaptureSound, playCheckSound, playCastleSound } from './services/soundEffects';
+import {
+  playMoveSound,
+  playCaptureSound,
+  playCheckSound,
+  playCastleSound,
+  playGameEndSound,
+  playIllegalMoveSound,
+} from './services/soundEffects';
 import { useDragAndDrop } from './hooks/useDragAndDrop';
 import { useClickToMove } from './hooks/useClickToMove';
 import { usePremove } from './hooks/usePremove';
@@ -86,6 +93,8 @@ function App() {
   // Move highlight & Promotion
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
+  const [illegalMoveFeedback, setIllegalMoveFeedback] = useState(false);
+  const illegalFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Game end states
   const [manualGameEnd, setManualGameEnd] = useState<{ isEnded: boolean; title: string; subtitle: string } | null>(null);
@@ -131,8 +140,31 @@ function App() {
   const activeTurn = gameRef.current.turn(); // 'w' or 'b'
   const winnerColor = isCheckmate ? (activeTurn === 'w' ? 'Black' : 'White') : null;
 
+  const signalIllegalMove = useCallback(() => {
+    playIllegalMoveSound();
+    setIllegalMoveFeedback(false);
+    if (illegalFeedbackTimerRef.current) clearTimeout(illegalFeedbackTimerRef.current);
+    requestAnimationFrame(() => setIllegalMoveFeedback(true));
+    illegalFeedbackTimerRef.current = setTimeout(() => setIllegalMoveFeedback(false), 650);
+  }, []);
+
+  const gameEndSoundPlayedRef = useRef(false);
+  useEffect(() => {
+    if (isGameOver && !gameEndSoundPlayedRef.current) {
+      gameEndSoundPlayedRef.current = true;
+      playGameEndSound();
+    } else if (!isGameOver) {
+      gameEndSoundPlayedRef.current = false;
+    }
+  }, [isGameOver]);
+
+  useEffect(() => () => {
+    if (illegalFeedbackTimerRef.current) clearTimeout(illegalFeedbackTimerRef.current);
+  }, []);
+
   // Move History Hook
   const { history, previewIndex, addMove, resetHistory, rewindToMove, popLastMove } = useMoveHistory(gameRef);
+  const isViewingHistory = previewIndex !== null || currentStep < historyFens.length - 1;
 
   // Annotations Hook
   const {
@@ -288,6 +320,8 @@ function App() {
         triggerMoveAudio(move.san);
         const postFen = game.fen();
         setGameFen(postFen);
+        setLastMove({ from: move.from, to: move.to });
+        addMove(move.san, move.from, move.to, postFen);
         setHistoryFens((prev) => [...prev, postFen]);
         setCurrentStep((prev) => prev + 1);
         if (mode === 'play' || mode === 'train') {
@@ -378,6 +412,7 @@ function App() {
         try {
           const moveObj = gameRef.current.move(moveStr);
           if (moveObj) {
+            triggerMoveAudio(moveObj.san);
             const fenAfter = gameRef.current.fen();
             setGameFen(fenAfter);
             setLastMove({ from: moveObj.from, to: moveObj.to });
@@ -597,7 +632,10 @@ function App() {
 
       try {
         const move = game.move({ from: sourceSquare, to: targetSquare, promotion: promotionPiece || 'q' });
-        if (!move) return false;
+        if (!move) {
+          signalIllegalMove();
+          return false;
+        }
 
         console.log(`[CLOCK] Player move committed (${move.san}). Turn switched to ${game.turn() === 'w' ? 'White' : 'Black'}.`);
         triggerMoveAudio(move.san);
@@ -619,15 +657,23 @@ function App() {
         }
         return true;
       } catch {
+        signalIllegalMove();
         return false;
       }
     },
-    [loading, aiMoveThinking, learningLoading, isGameOver, mode, addMove, currentStep]
+    [loading, aiMoveThinking, learningLoading, isGameOver, mode, addMove, currentStep, signalIllegalMove]
   );
 
   // Hooks Integration
   const { canDragPiece, handlePieceDrop } = useDragAndDrop({
-    gameRef, playerColor, isGameOver, loading, chatLoading: aiMoveThinking, learningLoading, onExecuteMove: executeMove,
+    gameRef,
+    playerColor,
+    isGameOver,
+    loading,
+    chatLoading: aiMoveThinking,
+    learningLoading,
+    onExecuteMove: executeMove,
+    onInvalidDrop: signalIllegalMove,
   });
 
   const { selectedSquare, handleSquareClick } = useClickToMove({
@@ -662,6 +708,9 @@ function App() {
       if (undone) {
         const newFen = game.fen();
         setGameFen(newFen);
+        setLastMove(null);
+        setHistoryFens((prev) => prev.length > 1 ? prev.slice(0, -1) : prev);
+        setCurrentStep((prev) => Math.max(0, prev - 1));
         popLastMove();
         setResponse(null);
         setError(null);
@@ -695,6 +744,7 @@ function App() {
     resetClock();
     setEvalHistory([]);
     setPendingPromotion(null);
+    setIllegalMoveFeedback(false);
 
     if (mode === 'learn') {
       triggerLearningExplanation(startFen);
@@ -905,20 +955,24 @@ function App() {
               )}
 
               {/* Chessboard Frame */}
-              <div className="board-halo-wrapper">
-                <div className="board-frame">
+              <div className={`board-halo-wrapper ${illegalMoveFeedback ? 'illegal-move' : ''}`}>
+                <div className="board-frame" aria-live="polite">
                   <Chessboard
                     options={{
                       position: previewIndex !== null && history[previewIndex] ? history[previewIndex].fen : gameFen,
+                      id: 'aura-main-board',
                       boardOrientation,
-                      allowDragging: !loading && !chatLoading && !learningLoading && !isGameOver && previewIndex === null,
+                      allowDragging: !loading && !chatLoading && !learningLoading && !isGameOver && !isViewingHistory,
                       showNotation,
+                      showAnimations: true,
+                      animationDurationInMs: 160,
                       squareStyles,
                       arrows,
                       canDragPiece,
                       onPieceDrop: ({ piece, sourceSquare, targetSquare }) =>
                         handlePieceDrop({ sourceSquare, targetSquare, piece }),
                       onSquareClick: ({ square }) => {
+                        if (isViewingHistory) return;
                         const currentTurn = gameRef.current.turn();
                         const isPlayerTurn =
                           playerColor === 'both' ||
@@ -941,6 +995,9 @@ function App() {
                       lightSquareStyle: { backgroundColor: '#f0d9b5' },
                     }}
                   />
+                  {illegalMoveFeedback && (
+                    <div className="illegal-move-feedback" role="status">Illegal move</div>
+                  )}
                   {(loading || aiMoveThinking || learningLoading) && (
                     <div className="board-loading-overlay">
                       <div className="gold-spinner"></div>

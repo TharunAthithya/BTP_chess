@@ -395,6 +395,71 @@ body {
   z-index: 1;
 }
 
+.board-halo-wrapper.illegal-move .board-frame {
+  animation: illegalMoveShake 0.32s ease-out;
+  border-color: rgba(239, 68, 68, 0.8);
+}
+
+.illegal-move-feedback {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 45;
+  transform: translateX(-50%);
+  padding: 7px 12px;
+  border: 1px solid rgba(254, 202, 202, 0.45);
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(127, 29, 29, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  animation: illegalFeedbackIn 0.18s ease-out;
+}
+
+@keyframes illegalMoveShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-2px); }
+}
+
+@keyframes illegalFeedbackIn {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (max-width: 1100px) {
+  .stage-container {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .board-stage,
+  .aura-panel {
+    width: min(100%, 650px);
+    max-width: 650px;
+  }
+}
+
+@media (max-width: 700px) {
+  .aura-main { padding: 14px 10px; }
+  .stage-container { gap: 16px; }
+  .board-stage { width: 100%; }
+  .board-frame { padding: clamp(4px, 1.4vw, 8px); }
+  .board-halo-wrapper::before { inset: -6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-halo-wrapper::before,
+  .board-halo-wrapper.illegal-move .board-frame,
+  .illegal-move-feedback {
+    animation: none;
+  }
+}
+
 .board-loading-overlay {
   position: absolute;
   inset: 0;

@@ -1,0 +1,8 @@
+{
+  "name": "Aura Mentor Lab Builder",
+  "id": "aura-mentor-lab-builder-local",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page"
+}

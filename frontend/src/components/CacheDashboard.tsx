@@ -124,7 +124,7 @@ export const CacheDashboard: React.FC<CacheDashboardProps> = ({ apiBaseUrl }) =>
         <div className="hit-ratios-grid">
           <div className="hit-ratio-card">
             <span className="layer-title">Engine Cache Hit Ratio</span>
-            <span className="hit-ratio-value">{engine_cache.hit_ratio}%</span>
+            <span className="hit-ratio-value">{engine_cache.hit_ratio == null ? 'Not measured' : `${engine_cache.hit_ratio}%`}</span>
             <div className="layer-details">
               <span>Records: {engine_cache.count}</span>
               <span>Hits: {engine_cache.hits}</span>
@@ -134,7 +134,7 @@ export const CacheDashboard: React.FC<CacheDashboardProps> = ({ apiBaseUrl }) =>
 
           <div className="hit-ratio-card">
             <span className="layer-title">General Cache Hit Ratio</span>
-            <span className="hit-ratio-value">{general_cache.hit_ratio}%</span>
+            <span className="hit-ratio-value">{general_cache.hit_ratio == null ? 'Not measured' : `${general_cache.hit_ratio}%`}</span>
             <div className="layer-details">
               <span>Records: {general_cache.count}</span>
               <span>Hits: {general_cache.hits}</span>
@@ -144,7 +144,7 @@ export const CacheDashboard: React.FC<CacheDashboardProps> = ({ apiBaseUrl }) =>
 
           <div className="hit-ratio-card">
             <span className="layer-title">Personal Cache Hit Ratio</span>
-            <span className="hit-ratio-value">{personalized_cache.hit_ratio}%</span>
+            <span className="hit-ratio-value">{personalized_cache.hit_ratio == null ? 'Not measured' : `${personalized_cache.hit_ratio}%`}</span>
             <div className="layer-details">
               <span>Records: {personalized_cache.count}</span>
               <span>Hits: {personalized_cache.hits}</span>
@@ -158,15 +158,15 @@ export const CacheDashboard: React.FC<CacheDashboardProps> = ({ apiBaseUrl }) =>
       <div className="stats-grid dashboard-summary-grid">
         <div className="stat-card">
           <span className="stat-label">Saved Gemini Calls</span>
-          <span className="stat-value" style={{ color: '#38bdf8' }}>{overall_metrics.saved_gemini_calls}</span>
+          <span className="stat-value" style={{ color: '#38bdf8' }}>{overall_metrics.saved_gemini_calls ?? 'Not measured'}</span>
         </div>
         <div className="stat-card">
           <span className="stat-label">Estimated Tokens Saved</span>
-          <span className="stat-value" style={{ color: '#a5b4fc' }}>{overall_metrics.estimated_tokens_saved.toLocaleString()}</span>
+          <span className="stat-value" style={{ color: '#a5b4fc' }}>{overall_metrics.estimated_tokens_saved?.toLocaleString() ?? 'Not measured'}</span>
         </div>
         <div className="stat-card">
           <span className="stat-label">Estimated API Cost Saved</span>
-          <span className="stat-value" style={{ color: '#34d399' }}>${overall_metrics.estimated_cost_saved_usd.toFixed(4)} USD</span>
+          <span className="stat-value" style={{ color: '#34d399' }}>${overall_metrics.estimated_cost_saved_usd?.toFixed(4) ?? 'Not measured'} USD</span>
         </div>
       </div>
 

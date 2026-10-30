@@ -4,7 +4,6 @@ from typing import List, Optional
 
 class AIMoveRequest(BaseModel):
     fen: str = Field(..., description="The current board FEN position.")
-    difficulty: str = Field("intermediate", description="The active difficulty level.")
     user_id: Optional[str] = Field("default_user", description="The user ID.")
 
 
@@ -12,6 +11,7 @@ class AIMoveResponse(BaseModel):
     coach_move: str = Field(..., description="The AI selected response move in SAN notation.")
     search_duration_ms: int = Field(..., description="Engine search time in milliseconds.")
     fen: str = Field(..., description="The board FEN position.")
+    bot_rating: int = Field(..., description="The adaptive opponent rating used by Stockfish.")
 
 
 class AnalyzeMoveRequest(BaseModel):
@@ -51,6 +51,7 @@ class CoachingDetail(BaseModel):
 class AnalyzeMoveResponse(BaseModel):
     analysis: AnalysisDetail
     coaching: CoachingDetail
+    coach_move: Optional[str] = Field(None, description="The AI selected response move in SAN if auto-playing.")
 
 
 class GameReviewRequest(BaseModel):
@@ -59,6 +60,10 @@ class GameReviewRequest(BaseModel):
     difficulty: str = Field("intermediate", description="The coaching profile/style (beginner, intermediate, advanced).")
     user_id: Optional[str] = Field("default_user", description="The user ID for personalized coaching.")
     player_color: str = Field("white", description="The color the player was playing as ('white' or 'black').")
+    white_time_left: Optional[int] = Field(None, description="White time remaining in seconds.")
+    black_time_left: Optional[int] = Field(None, description="Black time remaining in seconds.")
+    outcome: Optional[str] = Field(None, description="Player result: win, draw, or loss.")
+    bot_rating: Optional[int] = Field(None, description="Adaptive opponent rating used for this game.")
 
 
 class GameReviewMoveDetail(BaseModel):

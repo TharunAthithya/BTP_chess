@@ -261,8 +261,25 @@ def create_database() -> None:
                 accuracy REAL DEFAULT 0.0,
                 average_acpl REAL DEFAULT 0.0,
                 move_count INTEGER DEFAULT 0,
+                white_time_left INTEGER DEFAULT NULL,
+                black_time_left INTEGER DEFAULT NULL,
                 played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 review_response TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS player_strength_profiles (
+                user_id TEXT PRIMARY KEY,
+                estimated_rating INTEGER NOT NULL,
+                confidence REAL NOT NULL DEFAULT 0.0,
+                games_analyzed INTEGER NOT NULL DEFAULT 0,
+                trend TEXT NOT NULL DEFAULT 'stable',
+                bot_target_rating INTEGER NOT NULL,
+                recent_performance TEXT NOT NULL DEFAULT '[]',
+                last_explanation TEXT NOT NULL DEFAULT '',
+                last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES player_profiles (user_id) ON DELETE CASCADE
             )
         """)
 
@@ -274,6 +291,10 @@ def create_database() -> None:
             gh_cols_to_add.append(("game_hash", "TEXT UNIQUE"))
         if "review_response" not in gh_cols:
             gh_cols_to_add.append(("review_response", "TEXT"))
+        if "white_time_left" not in gh_cols:
+            gh_cols_to_add.append(("white_time_left", "INTEGER DEFAULT NULL"))
+        if "black_time_left" not in gh_cols:
+            gh_cols_to_add.append(("black_time_left", "INTEGER DEFAULT NULL"))
             
         for col_name, col_def in gh_cols_to_add:
             try:

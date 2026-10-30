@@ -9,6 +9,7 @@ import chess
 import chess.engine
 
 import database
+from services.mentor_telemetry import measured
 from analysis.evaluation import PositionEvaluation, compute_win_probability
 
 # Setup logging
@@ -53,6 +54,7 @@ def managed_engine():
         engine.quit()
 
 
+@measured("engine_cache", cache=True)
 def get_cached_engine_analysis(
     fen: str, 
     depth: int = DEFAULT_DEPTH, 
@@ -142,6 +144,7 @@ def run_stockfish_multipv_analysis(
     else:
         return __run_stockfish_internal(engine, board, depth, multipv)
 
+@measured("stockfish")
 def __run_stockfish_internal(
     engine: chess.engine.SimpleEngine,
     board: chess.Board,
@@ -212,6 +215,32 @@ def __run_stockfish_internal(
     return eval_data
 
 
+def is_usable_engine_analysis(board: chess.Board, data: Any) -> bool:
+    """Reject incomplete/illegal cached move data before it can stall gameplay."""
+    if not isinstance(data, dict):
+        return False
+    if board.is_game_over():
+        return "evaluation" in data or "evaluation_cp" in data
+    candidates = data.get("candidate_moves")
+    if not isinstance(candidates, list) or not candidates:
+        return False
+    try:
+        best = board.parse_san(data.get("best_move", ""))
+        if best not in board.legal_moves:
+            return False
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                return False
+            move = board.parse_san(candidate.get("move_san", ""))
+            if move not in board.legal_moves:
+                return False
+            if not isinstance(candidate.get("evaluation_cp"), (int, float)):
+                return False
+    except (ValueError, TypeError, AttributeError):
+        return False
+    return True
+
+
 def get_or_analyze_position(
     fen: str, 
     depth: int = DEFAULT_DEPTH, 
@@ -225,11 +254,16 @@ def get_or_analyze_position(
     2. If hit, returns cached evaluation instantly.
     3. If miss, runs Stockfish (using provided engine or new one), stores result, and returns it.
     """
-    cached = get_cached_engine_analysis(fen, depth, multipv, engine_version)
-    if cached:
-        return cached
-
     board = chess.Board(fen)
+    if not board.is_valid():
+        raise ValueError("Invalid chess position")
+    cached = get_cached_engine_analysis(fen, depth, multipv, engine_version)
+    if is_usable_engine_analysis(board, cached):
+        return cached
+    if cached is not None:
+        logger.warning("Ignoring incomplete or illegal cached engine analysis")
     eval_data = run_stockfish_multipv_analysis(board, depth=depth, multipv=multipv, engine=engine)
+    if not is_usable_engine_analysis(board, eval_data):
+        raise RuntimeError("Engine returned incomplete or illegal analysis")
     store_engine_analysis(fen, eval_data, depth=depth, multipv=multipv, engine_version=engine_version)
     return eval_data

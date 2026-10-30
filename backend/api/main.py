@@ -49,6 +49,12 @@ app.include_router(history_router)
 
 from api.training_endpoints import router as training_router
 app.include_router(training_router)
+from api.improve_endpoints import router as improve_router
+app.include_router(improve_router)
+from api.learn_endpoints import router as learn_router
+app.include_router(learn_router)
+from api.mentor_endpoints import router as mentor_router
+app.include_router(mentor_router)
 
 import re
 from fastapi import Request
@@ -109,7 +115,6 @@ def get_ai_move_endpoint(request: AIMoveRequest):
     try:
         result = calculate_ai_move(
             fen=request.fen,
-            difficulty=request.difficulty,
             user_id=request.user_id or "default_user"
         )
         return result
@@ -119,6 +124,13 @@ def get_ai_move_endpoint(request: AIMoveRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to generate AI move."
         )
+
+
+@app.get("/api/player/{user_id}/adaptive-strength", status_code=status.HTTP_200_OK)
+def get_adaptive_strength(user_id: str):
+    """Returns the persisted estimate used for the player's next AI game."""
+    from services.adaptive_strength import get_strength_profile
+    return get_strength_profile(user_id)
 
 
 @app.post(
@@ -294,9 +306,20 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
         logger.error(f"Failed to auto-update player profile from move: {prof_err}")
 
     # 4. Assemble and Return Joint Response
+    try:
+        from analysis.ai_move import calculate_ai_move
+        fen_after = analysis_result.get("fen_after", "")
+        # Get AI move only if game isn't over yet
+        ai_resp = calculate_ai_move(fen=fen_after, difficulty=request.difficulty, user_id=user_id) if fen_after else {}
+        coach_move_val = ai_resp.get("coach_move")
+    except Exception as ai_err:
+        logger.error(f"Failed to calculate AI move within analyze_move: {ai_err}")
+        coach_move_val = None
+
     return {
         "analysis": analysis_result,
-        "coaching": coaching_result
+        "coaching": coaching_result,
+        "coach_move": coach_move_val
     }
 
 
@@ -375,6 +398,7 @@ def review_game(request: GameReviewRequest):
 
     # 5. Build joint response
     joint_response = {
+        "player_color": request.player_color,
         "opening_summary": summaries["opening_summary"],
         "middlegame_summary": summaries["middlegame_summary"],
         "endgame_summary": summaries["endgame_summary"],
@@ -392,6 +416,13 @@ def review_game(request: GameReviewRequest):
     try:
         from services.player_profile import update_player_profile_from_game
         update_player_profile_from_game(user_id, analysis_results, metrics, player_color=request.player_color)
+        from services.adaptive_strength import update_strength_from_game
+        strength_profile = update_strength_from_game(
+            user_id, analysis_results=analysis_results, metrics=metrics,
+            player_color=request.player_color, outcome=request.outcome,
+            bot_rating=request.bot_rating,
+        )
+        joint_response["adaptive_strength"] = strength_profile
         
         # Monitor for resurfaced weaknesses
         from training.transfer_engine import monitor_mastered_weaknesses
@@ -403,11 +434,17 @@ def review_game(request: GameReviewRequest):
             cursor = conn.cursor()
             cursor.execute(
                 """
-                INSERT INTO game_history (user_id, game_hash, pgn, accuracy, average_acpl, move_count, review_response)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO game_history (user_id, game_hash, pgn, accuracy, average_acpl, move_count, white_time_left, black_time_left, review_response)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(game_hash) DO NOTHING
                 """,
-                (user_id, game_hash, request.pgn or "Custom Move Sequence", metrics.get("overall_accuracy", 0.0), float(metrics.get("average_centipawn_loss", 0.0)), len(analysis_results), json.dumps(joint_response))
+                (
+                    user_id, game_hash, request.pgn or "Custom Move Sequence", 
+                    metrics.get("overall_accuracy", 0.0), float(metrics.get("average_centipawn_loss", 0.0)), 
+                    len(analysis_results), 
+                    request.white_time_left, request.black_time_left,
+                    json.dumps(joint_response)
+                )
             )
             conn.commit()
             conn.close()
@@ -573,34 +610,14 @@ def get_cache_stats_endpoint():
 
 @app.post("/api/cache/clear", status_code=status.HTTP_200_OK)
 def clear_cache_endpoint():
-    """
-    Clears all cached data across all 3 cache levels.
-    """
-    try:
-        from services.cache_metrics import clear_all_caches
-        return clear_all_caches()
-    except Exception as exc:
-        logger.exception("Error clearing caches")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to clear caches."
-        )
+    raise HTTPException(status_code=403, detail="Use the protected Mentor Lab maintenance endpoint.")
 
 
 @app.post("/api/cache/cleanup", status_code=status.HTTP_200_OK)
 def cleanup_cache_endpoint():
-    """
-    Triggers automated cleanup of expired entries across all 3 cache levels.
-    """
-    try:
-        from services.cache_metrics import perform_cache_cleanup
-        return perform_cache_cleanup()
-    except Exception as exc:
-        logger.exception("Error running cache cleanup")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to perform cache cleanup."
-        )
+    raise HTTPException(status_code=403, detail="Use the protected Mentor Lab maintenance endpoint.")
+
+
 @app.get("/api/player/{user_id}/dna", status_code=status.HTTP_200_OK)
 def get_player_dna_endpoint(user_id: str):
     """

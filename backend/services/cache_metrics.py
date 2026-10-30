@@ -14,64 +14,21 @@ def get_cache_statistics() -> Dict[str, Any]:
     """
     Computes comprehensive cache statistics across Level 1, Level 2, and Level 3 caches.
     """
-    global _LAST_CLEANUP_TIME, _TOTAL_EXPIRED_REMOVED
-
-    # Level 1: Engine Cache
-    engine_row = database.query_one("SELECT COUNT(*) as count, SUM(hit_count) as total_hits FROM engine_cache") or {}
-    engine_count = engine_row.get("count", 0)
-    engine_hits = engine_row.get("total_hits") or 0
-
-    # Level 2: General Cache
-    general_row = database.query_one("SELECT COUNT(*) as count, SUM(hit_count) as total_hits FROM general_cache") or {}
-    general_count = general_row.get("count", 0)
-    general_hits = general_row.get("total_hits") or 0
-
-    # Level 3: Personalized Cache
-    personal_row = database.query_one("SELECT COUNT(*) as count, SUM(hit_count) as total_hits FROM personalized_cache") or {}
-    personal_count = personal_row.get("count", 0)
-    personal_hits = personal_row.get("total_hits") or 0
-
-    # Hit Ratios Calculation
-    engine_total_ops = engine_count + engine_hits
-    engine_hit_ratio = round((engine_hits / engine_total_ops * 100.0), 1) if engine_total_ops > 0 else 0.0
-
-    general_total_ops = general_count + general_hits
-    general_hit_ratio = round((general_hits / general_total_ops * 100.0), 1) if general_total_ops > 0 else 0.0
-
-    personal_total_ops = personal_count + personal_hits
-    personal_hit_ratio = round((personal_hits / personal_total_ops * 100.0), 1) if personal_total_ops > 0 else 0.0
-
-    # Saved Gemini Calls & Financial Metric Estimation
-    saved_gemini_calls = general_hits + personal_hits
-    estimated_tokens_saved = saved_gemini_calls * 550  # ~550 tokens per coaching request
-    estimated_cost_saved = round(saved_gemini_calls * 0.00045, 4)  # ~$0.00045 per Flash call
-
-    return {
-        "engine_cache": {
-            "count": engine_count,
-            "hits": engine_hits,
-            "hit_ratio": engine_hit_ratio
-        },
-        "general_cache": {
-            "count": general_count,
-            "hits": general_hits,
-            "hit_ratio": general_hit_ratio
-        },
-        "personalized_cache": {
-            "count": personal_count,
-            "hits": personal_hits,
-            "hit_ratio": personal_hit_ratio
-        },
-        "overall_metrics": {
-            "saved_gemini_calls": saved_gemini_calls,
-            "estimated_tokens_saved": estimated_tokens_saved,
-            "estimated_cost_saved_usd": estimated_cost_saved,
-            "total_cache_records": engine_count + general_count + personal_count,
-            "average_lookup_time": "< 0.8 ms",
-            "expired_entries_removed": _TOTAL_EXPIRED_REMOVED,
-            "last_cleanup_time": _LAST_CLEANUP_TIME
-        }
+    from services.mentor_lab import snapshot
+    data = snapshot('default_user', 'all')
+    metrics = {m['key']: m for m in data['metrics']}
+    result = {}
+    for key, row in zip(('engine_cache', 'general_cache', 'personalized_cache'), data['caches']):
+        result[key] = {'count': row['records'], 'hits': row['hits'], 'hit_ratio': metrics[key]['value']}
+    result['overall_metrics'] = {
+        'saved_gemini_calls': None, 'estimated_tokens_saved': None,
+        'estimated_cost_saved_usd': None,
+        'total_cache_records': sum(r['records'] for r in data['caches']),
+        'average_lookup_time': 'See measured per-cache timings in Mentor Lab',
+        'expired_entries_removed': None, 'last_cleanup_time': None,
     }
+    result['measurement_note'] = 'Retained instrumented requests only; null means unavailable, never zero.'
+    return result
 
 
 def clear_all_caches() -> Dict[str, int]:

@@ -1,0 +1,68 @@
+// Integration check against the running real backend. Does not submit scored moves.
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const THREE = require('three');
+const { Chess } = require('chess.js');
+(async () => {
+  const player = process.env.IMPROVE_TEST_PLAYER;
+  if (!player) throw new Error('Set IMPROVE_TEST_PLAYER to an existing player with recorded weaknesses.');
+  const browser = await chromium.launch({headless:true, executablePath:process.env.CHROME_PATH, args:['--enable-unsafe-swiftshader']});
+  const page = await browser.newPage({viewport:{width:1440,height:1000}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(player=>localStorage.setItem('aura_user_id',player),player);
+  await page.goto((process.env.IMPROVE_TEST_URL || 'http://127.0.0.1:5173/')+'#improve');
+  await page.getByRole('heading',{name:'YOUR TRAINING PLAN'}).waitFor();
+  fs.mkdirSync(path.join(__dirname,'../artifacts'),{recursive:true});
+  await page.screenshot({path:path.join(__dirname,'../artifacts/improve-dashboard.png'),fullPage:true});
+  const started=page.waitForResponse(r=>r.url().endsWith('/api/improve/sessions')&&r.request().method()==='POST');
+  await page.getByRole('button',{name:/Start practice|Continue training/}).first().click();
+  const initial=await (await started).json();
+  if(initial.exercise?.complete) await page.getByRole('button',{name:'Try another new position →'}).click();
+  await page.getByText('NEW TRAINING POSITION',{exact:true}).waitFor({timeout:90000});
+  await page.locator('canvas').waitFor();
+  await page.waitForTimeout(1800);
+  await page.screenshot({path:path.join(__dirname,'../artifacts/improve-training.png'),fullPage:true});
+  const text=await page.locator('main').innerText();
+  if(!text.includes('AURA AI COACH'))throw new Error('Missing contextual coach');
+  const session=await page.evaluate(player=>sessionStorage.getItem(`improve:${player}`),player);
+  const response=await page.request.get(`${process.env.IMPROVE_API_URL || 'http://127.0.0.1:8000'}/api/improve/sessions/${session}`,{headers:{'X-User-Id':player}});
+  const training=await response.json();
+  const position=new Chess(training.exercise.fen);
+  const candidate=position.moves({verbose:true}).find(m=>{
+    const front=Number(m.to[1])+(training.exercise.player_color==='w'?-1:1);
+    return !m.captured&&!m.promotion&&(front<1||front>8||!position.get(m.to[0]+front));
+  });
+  if(!candidate)throw new Error('This live position has no quiet move available for the input smoke test.');
+  await page.locator('canvas').scrollIntoViewIfNeeded();
+  const bounds=await page.locator('canvas').boundingBox();
+  const camera=new THREE.PerspectiveCamera(48,bounds.width/bounds.height,.1,1000);
+  camera.position.set(0,10,10);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  const screen=(square,height)=>{
+    const flip=training.exercise.player_color==='b'?-1:1;
+    const p=new THREE.Vector3(('abcdefgh'.indexOf(square[0])-3.5)*flip,height,(3.5-(Number(square[1])-1))*flip).project(camera);
+    return {x:bounds.x+(p.x+1)*bounds.width/2,y:bounds.y+(1-p.y)*bounds.height/2};
+  };
+  let submitted;
+  // Abort before reaching the backend: verify real board input without scoring a test move.
+  await page.route('**/api/improve/sessions/*/move',async route=>{submitted=route.request().postDataJSON();await route.abort('failed');});
+  const from=screen(candidate.from,.35),to=screen(candidate.to,.05);
+  await page.mouse.click(from.x,from.y);
+  await page.waitForTimeout(500);
+  await page.mouse.click(to.x,to.y);
+  await page.getByRole('alert').waitFor({timeout:10000});
+  if(submitted?.move!==candidate.from+candidate.to)throw new Error('3D clicks did not submit the selected legal move.');
+  await page.unroute('**/api/improve/sessions/*/move');
+  await page.reload();
+  await page.getByText('NEW TRAINING POSITION',{exact:true}).waitFor({timeout:30000});
+  if(await page.evaluate(player=>sessionStorage.getItem(`improve:${player}`),player)!==session)throw new Error('Refresh lost session');
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:path.join(__dirname,'../artifacts/improve-mobile.png'),fullPage:true});
+  await page.locator('.improve-board').scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(__dirname,'../artifacts/improve-mobile-board.png')});
+  const overflow=await page.evaluate(()=>document.querySelector('main').scrollWidth>window.innerWidth);
+  if(overflow)throw new Error('Mobile horizontal overflow');
+  await browser.close();
+  if(errors.length)throw new Error(errors.join('\n'));
+  console.log('PASS: real-data dashboard, Stockfish-generated 3D board, legal click input, failed-request recovery, contextual chat, refresh recovery and mobile layout.');
+})().catch(e=>{console.error(e);process.exit(1)});

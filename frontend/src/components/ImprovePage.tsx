@@ -5,7 +5,7 @@ interface Weakness {
   id: number;
   skill: string;
   sub_skill: string;
-  status: 'DETECTED' | 'TRAINING' | 'MASTERED' | 'RESURFACED';
+  status: 'DETECTED' | 'TRAINING' | 'MONITORING' | 'MASTERED' | 'RESURFACED';
   severity: string;
   current_mastery: number;
   monitoring_state: string;

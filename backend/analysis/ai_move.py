@@ -1,14 +1,17 @@
 import time
 import logging
-from typing import Dict, Any
-from analysis.training_coach import get_position_context, select_stochastic_coach_move
+import chess
+import chess.engine
+from typing import Dict, Any, Optional
+from services.adaptive_strength import get_strength_profile
+from services.engine_cache import managed_engine
 
 logger = logging.getLogger("chess_coach_ai_move")
 
 def calculate_ai_move(
     fen: str, 
-    difficulty: str = "intermediate", 
-    user_id: str = "default_user"
+    user_id: str = "default_user",
+    difficulty: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Fast AI move decision engine.
@@ -16,17 +19,39 @@ def calculate_ai_move(
     Does NOT call LLM or run post-move human coaching analysis.
     """
     t0 = time.time()
-    logger.info(f"[ENGINE] AI_SEARCH_START for FEN: {fen[:30]}... (Difficulty: {difficulty})")
-    
-    pos_context = get_position_context(fen)
-    top_moves = pos_context.get("top_moves", [])
-    coach_move = select_stochastic_coach_move(top_moves, difficulty=difficulty) or pos_context.get("best_move", "")
-    
+    board = chess.Board(fen)
+    if board.is_game_over():
+        raise ValueError("Cannot request a move from a finished game")
+
+    bot_rating = int(get_strength_profile(user_id)["bot_target_rating"])
+    logger.info(f"[ENGINE] AI_SEARCH_START for FEN: {fen[:30]}... (Adaptive Elo: {bot_rating})")
+    with managed_engine() as engine:
+        options = engine.options
+        if "UCI_LimitStrength" in options and "UCI_Elo" in options:
+            elo_option = options["UCI_Elo"]
+            minimum = int(elo_option.min or bot_rating)
+            maximum = int(elo_option.max or bot_rating)
+            if bot_rating >= minimum:
+                engine.configure({"UCI_LimitStrength": True, "UCI_Elo": min(maximum, bot_rating)})
+            elif "Skill Level" in options:
+                skill = round((max(600, min(minimum, bot_rating)) - 600) / max(1, (minimum - 600) / 6))
+                engine.configure({"UCI_LimitStrength": False, "Skill Level": max(0, min(6, skill))})
+            else:
+                engine.configure({"UCI_LimitStrength": True, "UCI_Elo": minimum})
+        elif "Skill Level" in options:
+            skill = round((max(600, min(2800, bot_rating)) - 600) / 110)
+            engine.configure({"Skill Level": max(0, min(20, skill))})
+        result = engine.play(board, chess.engine.Limit(time=0.2))
+        if result.move is None:
+            raise RuntimeError("Engine did not return a legal move")
+        coach_move = board.san(result.move)
+
     elapsed_ms = max(1, int((time.time() - t0) * 1000))
     logger.info(f"[ENGINE] AI_SEARCH_END - Selected Move: '{coach_move}' in {elapsed_ms}ms")
     
     return {
         "coach_move": coach_move,
         "search_duration_ms": elapsed_ms,
-        "fen": fen
+        "fen": fen,
+        "bot_rating": bot_rating,
     }
