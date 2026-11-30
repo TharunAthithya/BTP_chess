@@ -1,269 +1,216 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chess, type Square } from 'chess.js';
-import { improveRequest, type TrainingSession, type Weakness } from '../../services/improve-api';
-import { PracticeBoard } from './PracticeBoard';
-import { GuidedCoach } from './GuidedCoach';
-import { LearnPage } from '../learn/LearnPage';
-import './ImprovePage.css';
+import { useEffect, useRef, useState } from 'react';
+import { improveRequest, type ImproveSummary, type TrainingSession, type Weakness } from '../../services/improve-api';
 
-const stages = ['LEARN', 'DEMONSTRATE', 'GUIDED', 'RECOGNIZE', 'CALCULATE', 'APPLY', 'PROVE'];
-const stageCopy: Record<string, { title: string; subtitle: string }> = {
-  LEARN: { title: 'Understand', subtitle: 'Learn what the weakness is' },
-  DEMONSTRATE: { title: 'Watch an example', subtitle: 'See the idea on the board' },
-  GUIDED: { title: 'Try with help', subtitle: 'Replay, reflect and use clues' },
-  RECOGNIZE: { title: 'Try independently', subtitle: 'Find the idea on a fresh board' },
-  CALCULATE: { title: 'Level 2 · Calculate', subtitle: 'Find the idea through a short sequence' },
-  APPLY: { title: 'Level 3 · Apply', subtitle: 'Solve it in a realistic position' },
-  PROVE: { title: 'Prove in a game', subtitle: 'Show the habit in real play' },
-};
-const displayStage = (stage: string) => stageCopy[stage]?.title ?? stage;
-const practiceLevel = (stage: string) => stage === 'CALCULATE' ? 2 : ['APPLY', 'PROVE'].includes(stage) ? 3 : 1;
+type Active = { id: string; key: string; name: string };
+import { LearnPage } from '../learn/LearnPage';
+import { LearnNav } from '../learn/LearnNav';
+import { MiniBoard } from '../learn/MiniBoard';
+import { Arrow } from '../learn/LearnHome';
+import { PHASES, PRIORITY_TONE, STATUS_LABEL, actionLabel, moveSquares, nextStepText, phaseFill, phaseIndex, shortDate } from './improveModel';
+import '../learn/LearnHome.css';
+import './ImproveHome.css';
+
 const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please retry.';
 
-function ProgressTimeline({ stage }: { stage: string }) {
-  const current = Math.max(0, stages.indexOf(stage));
-  return <section className="improve-roadmap improve-panel" aria-label="Improvement timeline">
-    <div className="improve-roadmap-heading">
-      <div><p className="improve-eyebrow">YOUR PATH</p><h2>Understand. Practice. Prove it.</h2></div>
-      <p>You are currently at <strong>{stageCopy[stage]?.title}</strong>. Each practice board uses a fresh position, never a position copied from your match.</p>
-    </div>
-    <ol className="improve-timeline">
-      {stages.map((item, index) => <li key={item} className={index < current ? 'complete' : index === current ? 'current' : ''}>
-        <span className="timeline-marker">{index < current ? '✓' : String(index + 1).padStart(2, '0')}</span>
-        <div><b>{stageCopy[item].title}</b><small>{stageCopy[item].subtitle}</small>{index === current && <em>YOU ARE HERE</em>}</div>
-      </li>)}
-    </ol>
-  </section>;
+function Phases({ weakness }: { weakness: Weakness }) {
+  const j = weakness.journey!;
+  const fills = phaseFill(j);
+  const current = phaseIndex(j);
+  return <ol className="lx-stagebars ix-phases" aria-label="Fix journey">{PHASES.map((p, i) => {
+    const done = fills[i] === 100;
+    const label = i === 0 && j.understand.skipped ? 'Learned in Learn'
+      : i === 1 && !done ? `Practise · ${j.practise.solved} of ${j.practise.required}`
+      : i === 2 && j.status === 'watching' ? `In your games · ${j.prove.taken} of ${j.prove.required}` : p.title;
+    return <li key={p.key} className={done ? 'is-done' : i === current && j.status !== 'fixed' ? 'is-current' : ''}>
+      <span className="lx-bar"><span style={{ width: `${fills[i]}%` }} /></span>
+      <small>{done ? '✓ ' : ''}{label}</small>
+    </li>;
+  })}</ol>;
 }
 
-function WeaknessLesson({ weakness }: { weakness: Weakness }) {
-  return <div className="improve-lesson">
-    <div className="improve-lesson-copy">
-      <p className="improve-eyebrow">WHAT THIS WEAKNESS MEANS</p>
-      <p className="improve-definition">{weakness.meaning || weakness.description}</p>
-      {weakness.impact && <p className="improve-impact"><span>Why it matters</span>{weakness.impact}</p>}
-    </div>
-    <div className="improve-checklist">
-      <p className="improve-eyebrow">HOW TO OVERCOME IT</p>
-      <ol>{(weakness.steps || []).map((step, index) => <li key={step}><span>{index + 1}</span><p>{step}</p></li>)}</ol>
-      {weakness.habit && <div className="improve-habit"><span>YOUR BOARD HABIT</span><p>{weakness.habit}</p></div>}
-    </div>
+function Evidence({ weakness }: { weakness: Weakness }) {
+  const [view, setView] = useState<'best' | 'played'>('best');
+  const e = weakness.evidence;
+  if (!e) return <figure className="lx-board-frame ix-evidence-empty">
+    <div className="ix-noboard"><span className="lx-glyph" aria-hidden="true">{'♞︎'}</span><p>No single game position is linked to this pattern yet. It was detected from your overall game analysis.</p></div>
+  </figure>;
+  const best = moveSquares(e.fen, e.best_move);
+  const played = moveSquares(e.fen, e.player_move);
+  const flipped = e.fen.split(' ')[1] === 'b';
+  return <figure className="lx-board-frame ix-evidence">
+    {played && <div role="group" aria-label="Show move" className="lx-segment ix-toggle">
+      <button aria-pressed={view === 'best'} className={view === 'best' ? 'is-on' : ''} onClick={() => setView('best')}>The move you missed</button>
+      <button aria-pressed={view === 'played'} className={view === 'played' ? 'is-on' : ''} onClick={() => setView('played')}>What you played</button>
+    </div>}
+    <MiniBoard fen={e.fen} flipped={flipped} lastMove={view === 'best' ? best : played}
+      label={view === 'best' ? `Position from your game. Stronger was ${e.best_move}.` : `Position from your game. You played ${e.player_move}.`} />
+    <figcaption>
+      <span>FROM YOUR GAME{e.played_at ? ` · ${shortDate(e.played_at).toUpperCase()}` : ''}{e.move_number ? ` · MOVE ${e.move_number}` : ''}</span>
+      {view === 'best' ? `${e.best_move} was the stronger move here.` : `You played ${e.player_move}${e.best_move ? `; ${e.best_move} was stronger` : ''}.`}
+    </figcaption>
+  </figure>;
+}
+
+function GameTrail({ weakness }: { weakness: Weakness }) {
+  const games = weakness.journey?.recent_games ?? [];
+  if (!games.length) return null;
+  return <div className="ix-trail">
+    <span className="lx-eyebrow">IN YOUR GAMES</span>
+    <ul>{games.slice(0, 4).map(g => <li key={`${g.game_id}-${g.move_number}`} className={`is-${g.result}`}>
+      <i aria-hidden="true">{g.result === 'taken' ? '✓' : '×'}</i>
+      <span><strong>{g.result === 'taken' ? `Found ${g.played}` : `Missed ${g.best}`}</strong>
+        <small>{shortDate(g.played_at)} · move {g.move_number}{g.result === 'missed' ? ` · you played ${g.played}` : ''}</small></span>
+    </li>)}</ul>
   </div>;
+}
+
+function Focus({ weakness, busy, onStart }: { weakness: Weakness; busy: boolean; onStart: () => void }) {
+  const j = weakness.journey;
+  const tone = PRIORITY_TONE(weakness.priority);
+  return <article className="lx-continue ix-focus">
+    <div className="lx-continue-body">
+      <div className="ix-focus-tags">
+        <span className="lx-kicker lx-kicker-amber">{j?.status === 'watching' ? 'BEING WATCHED' : j?.status === 'fixed' ? 'FIXED' : 'TODAY’S FOCUS'}</span>
+        <span className={`ix-priority is-${tone}`}>{weakness.priority.toUpperCase()}</span>
+        {j && j.games_with_pattern > 0 && <span className="lx-meta">Missed in {j.games_missed} of {j.games_with_pattern} games where it came up</span>}
+      </div>
+      <div className="lx-continue-copy">
+        <h2 className="lx-display lx-display-lg">{weakness.name}</h2>
+        <p>{weakness.meaning || weakness.description}</p>
+      </div>
+      {j ? <>
+        <div className="lx-continue-progress"><span className="lx-progress-label">{String(phaseIndex(j) + 1).padStart(2, '0')} / 03 · {PHASES[phaseIndex(j)].title.toUpperCase()}</span><Phases weakness={weakness} /></div>
+        {(j.status === 'watching' || j.status === 'fixed') && <div className="ix-watch" role="status">
+          <span className="ix-watch-dot" aria-hidden="true" />
+          <div><strong>{j.status === 'fixed' ? 'Fixed in real games' : 'Watching your games'}</strong>
+            <small>{j.prove.games_checked} game{j.prove.games_checked === 1 ? '' : 's'} checked since practice · chance appeared {j.prove.opportunities_seen} time{j.prove.opportunities_seen === 1 ? '' : 's'} · taken {j.prove.taken} of {j.prove.required}</small></div>
+          {j.status === 'watching' && <a className="lx-btn lx-btn-light" href="#play">Play a game</a>}
+        </div>}
+        {j.relapses > 0 && j.status !== 'fixed' && <p className="ix-relapse">It came back in a game after practice{j.relapses > 1 ? ` (${j.relapses} times)` : ''}. That game is now the evidence.</p>}
+      </> : <p className="lx-muted">Practice for this pattern is not available yet. It stays on your plan.</p>}
+      <div className="lx-row">
+        <button className="lx-btn lx-btn-white lx-btn-lg" disabled={busy || !weakness.supported} onClick={onStart}>{actionLabel(j)} <Arrow /></button>
+        {j && <span className="lx-continue-meta">{nextStepText(j)}</span>}
+      </div>
+    </div>
+    <div className="lx-continue-board"><Evidence key={weakness.key} weakness={weakness} /></div>
+  </article>;
 }
 
 export function ImprovePage() {
   const [user, setUser] = useState(() => localStorage.getItem('aura_user_id') || 'default_user');
-  const [profileName, setProfileName] = useState(user);
   const [weaknesses, setWeaknesses] = useState<Weakness[]>([]);
+  const [summary, setSummary] = useState<ImproveSummary | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
-  const [session, setSession] = useState<TrainingSession | null>(null);
+  const [session, setSession] = useState<Active | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
-  const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
-  const [input, setInput] = useState('');
-  const [chatOpen, setChatOpen] = useState(true);
-  const [moveInput, setMoveInput] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const requestEpoch = useRef(0);
-  const operationLock = useRef(false);
-  const chatEnd = useRef<HTMLDivElement>(null);
-  const board = useMemo(() => session ? new Chess(session.exercise.fen) : null, [session?.exercise.fen]);
-  const targets = useMemo(() => board && selected ? board.moves({ square: selected as Square, verbose: true }).map(move => move.to) : [], [board, selected]);
-  const chosen = weaknesses.find(weakness => weakness.key === focus) || weaknesses[0];
+  const epoch = useRef(0);
+  const lock = useRef(false);
 
   useEffect(() => {
-    const epoch = ++requestEpoch.current;
-    operationLock.current = true;
-    setBusy('Loading your game insights'); setError(''); setSession(null); setWeaknesses([]);
+    const id = ++epoch.current;
+    lock.current = true; setBusy('Reading your game insights'); setError(''); setSession(null); setLoaded(false);
     (async () => {
       try {
-        const data = await improveRequest<Weakness[]>(user, '/weaknesses');
-        if (epoch !== requestEpoch.current) return;
-        setWeaknesses(data);
-        const saved = sessionStorage.getItem(`improve:${user}`);
-        if (saved) {
-          try {
-            const active = await improveRequest<TrainingSession>(user, `/sessions/${saved}`);
-            if (epoch === requestEpoch.current) setSession(active);
-          } catch { sessionStorage.removeItem(`improve:${user}`); }
-        }
-      } catch (requestError) { if (epoch === requestEpoch.current) setError(message(requestError)); }
-      finally { if (epoch === requestEpoch.current) { setBusy(''); operationLock.current = false; } }
+        const [list, totals] = await Promise.all([improveRequest<Weakness[]>(user, '/weaknesses'), improveRequest<ImproveSummary>(user, '/summary')]);
+        if (id !== epoch.current) return;
+        setWeaknesses(list); setSummary(totals);
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(`improve:${user}`) || 'null') as Active | null;
+          if (saved?.id && list.some(w => w.key === saved.key)) setSession(saved);
+          else sessionStorage.removeItem(`improve:${user}`);
+        } catch { sessionStorage.removeItem(`improve:${user}`); }
+      } catch (err) { if (id === epoch.current) setError(message(err)); }
+      finally { if (id === epoch.current) { setBusy(''); setLoaded(true); lock.current = false; } }
     })();
-    return () => { requestEpoch.current++; };
+    return () => { epoch.current++; };
   }, [user, refresh]);
 
-  useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'nearest' }); }, [session?.exercise.messages.length]);
-  useEffect(() => { setSelected(null); setPromotion(null); }, [session?.exercise.fen, session?.exercise.id]);
+  const chosen = weaknesses.find(w => w.key === focus) || weaknesses[0];
 
-  async function action(label: string, path: string, payload: unknown) {
-    if (operationLock.current) return;
-    operationLock.current = true;
-    const epoch = requestEpoch.current;
-    setBusy(label); setError('');
+  async function start(weakness: Weakness) {
+    if (lock.current) return;
+    lock.current = true; const id = epoch.current;
+    setBusy(weakness.journey?.understand.done ? 'Building a fresh board for this pattern' : 'Preparing your lesson'); setError('');
     try {
-      const updated = await improveRequest<TrainingSession>(user, path, payload);
-      if (epoch !== requestEpoch.current) return;
-      setSession(updated);
-      sessionStorage.setItem(`improve:${user}`, updated.id);
-    } catch (requestError) {
-      if (epoch === requestEpoch.current) {
-        setError(message(requestError));
-        if (session) {
-          try {
-            const current = await improveRequest<TrainingSession>(user, `/sessions/${session.id}`);
-            if (epoch === requestEpoch.current) setSession(current);
-          } catch { /* Keep the current board when offline. */ }
-        }
-      }
-    } finally { if (epoch === requestEpoch.current) { operationLock.current = false; setBusy(''); } }
-  }
-
-  function start(weakness: Weakness) { return action('Building a fresh engine-checked position', '/sessions', { weakness_key: weakness.key }); }
-  function guide(step: string, answer = '') {
-    if (session) void action('Preparing your next step', `/sessions/${session.id}/guide`, {action: step, answer, exercise_id: session.exercise.id});
-  }
-  function reflect(intent: string, explanation = '') {
-    if (session) void action('Examining your idea', `/sessions/${session.id}/reflect`, {intent, explanation, exercise_id: session.exercise.id});
-  }
-  function submit(from: string, to: string, promote?: string) {
-    if (!session || !board || busy || session.exercise.complete || session.exercise.reflection || session.exercise.coaching?.phase !== 'practice' || board.turn() !== session.exercise.player_color) return;
-    const copy = new Chess(board.fen());
-    try { copy.move({ from, to, promotion: promote }); }
-    catch { guide('illegal'); return; }
-    setPromotion(null); setSelected(null);
-    void action('Checking the idea and the opponent’s best reply', `/sessions/${session.id}/move`, { move: from + to + (promote || ''), fen: board.fen(), request_id: crypto.randomUUID() });
-  }
-  function square(squareName: string) {
-    if (!board || !session || busy || session.exercise.complete || promotion) return;
-    if (session.exercise.reflection) return;
-    if (session.exercise.coaching?.phase === 'basics') {
-      if (['movement', 'targets'].includes(session.exercise.coaching.lesson?.topic || '')) guide('answer', squareName);
-      return;
-    }
-    if (session.exercise.coaching?.phase !== 'practice') return;
-    if (selected && targets.includes(squareName as Square)) {
-      const piece = board.get(selected as Square);
-      if (piece?.type === 'p' && ['1', '8'].includes(squareName[1])) setPromotion({ from: selected, to: squareName });
-      else submit(selected, squareName);
-    } else if (board.get(squareName as Square)?.color === session.exercise.player_color) {
-      setSelected(squareName); setError('');
-    } else if (selected) {
-      setError('That square is not a legal destination for this piece. Choose a highlighted square, or use “How this piece moves” for a short lesson.');
-    }
-  }
-  function send(text: string, reveal = false) {
-    if (!session || !text.trim() || busy) return;
-    setInput('');
-    void action('Coach is thinking', `/sessions/${session.id}/chat`, { message: text, reveal, exercise_id: session.exercise.id });
+      const opened = await improveRequest<TrainingSession>(user, '/sessions', { weakness_key: weakness.key });
+      if (id !== epoch.current) return;
+      const next = { id: opened.id, key: weakness.key, name: weakness.name };
+      sessionStorage.setItem(`improve:${user}`, JSON.stringify(next));
+      setSession(next);
+    } catch (err) { if (id === epoch.current) setError(message(err)); }
+    finally { if (id === epoch.current) { lock.current = false; setBusy(''); } }
   }
   function back() {
-    if (busy) return;
     sessionStorage.removeItem(`improve:${user}`);
-    setSession(null); setRefresh(value => value + 1);
+    setSession(null); setRefresh(n => n + 1);
   }
 
-  const exercise = session?.exercise;
-  const coach = exercise?.coaching;
-  const reflection = exercise?.reflection;
-  const canPlay = !busy && !reflection && coach?.phase === 'practice';
-  const origins: Record<string,string> = {};
-  if (coach?.phase === 'demo') {
-    for (const frame of coach.demo_frames?.slice(0, (coach.demo_index || 0) + 1) || []) {
-      origins[frame.move.to] = origins[frame.move.from] || frame.move.from;
-      delete origins[frame.move.from];
-    }
-  }
-  const result = session?.results.at(-1);
-  const currentStep = coach?.phase === 'intro' || coach?.phase === 'demo' ? 'DEMONSTRATE' : coach?.phase === 'basics' ? 'LEARN' : exercise && !exercise.complete && exercise.hints > 0 ? 'GUIDED' : session?.stage || 'LEARN';
-  if (session?.source === 'improve_adaptive') return <LearnPage initialSessionId={session.id} origin="improve" onExit={back} />;
-  return <main className={`improve-page ${session ? 'is-training' : ''}`}>
-    <nav className="improve-nav">
-      <a href="#" className="improve-brand">♜ AURA CHESS</a>
-      <div><a href="#play">PLAY</a><a href="#learn">LEARN</a><span aria-current="page">IMPROVE</span></div>
-      <form onSubmit={event => { event.preventDefault(); if (!busy && profileName.trim()) { localStorage.setItem('aura_user_id', profileName.trim()); setUser(profileName.trim()); } }}>
-        <label htmlFor="improve-profile">Player</label><input id="improve-profile" value={profileName} onChange={event => setProfileName(event.target.value)} disabled={!!busy} /><button disabled={!!busy}>Load</button>
-      </form>
-    </nav>
+  if (session) return <LearnPage initialSessionId={session.id} origin="improve" onExit={back} improve={{ key: session.key, name: session.name }} />;
 
-    {session && <button className="improve-secondary" disabled={!!busy} onClick={back}>← Back to your plan</button>}
-    <header className="improve-heading">
-      <p className="improve-eyebrow">{session ? `${session.weakness.name} / ${displayStage(session.stage)}` : 'IMPROVE / TRAIN THE PATTERNS FROM YOUR GAMES'}</p>
-      <h1>{exercise?.complete ? 'SKILL DEMONSTRATED.' : session ? 'TRAIN THE IDEA.' : 'KNOW WHAT TO FIX.'}</h1>
-      {!session && <p>Your games reveal the weakness. Fresh positions teach you how to overcome it.</p>}
-    </header>
-
-    {error && <div role="alert" className="improve-error">{error} <button onClick={() => { setError(''); if (!session) setRefresh(value => value + 1); }}>Dismiss / refresh</button></div>}
-    {busy && <div role="status" className="improve-loading"><span />{busy}…</div>}
-    {!session && !busy && weaknesses.length === 0 && !error && <section className="improve-panel improve-empty"><h2>Your training plan starts with your games.</h2><p>No recorded weaknesses were found for {user}. Play a game with this player profile, then return after the coach reviews it.</p><a className="improve-primary" href="#play">Play a game →</a></section>}
-
-    {!session && chosen && <>
-      <section className="improve-focus improve-panel">
-        <div className="improve-focus-header"><div><p className="improve-eyebrow">TODAY’S FOCUS</p><h2>{chosen.name}</h2></div><span className={`improve-priority priority-${chosen.priority.split(' ')[0].toLowerCase()}`}>{chosen.priority}</span></div>
-        <WeaknessLesson weakness={chosen} />
-        <div className="improve-focus-footer">
-          <div><small>CURRENT STEP</small><b>{displayStage(chosen.stage)}</b></div>
-          <div><small>PRACTICE LEVEL</small><b>{practiceLevel(chosen.stage)} / 3</b></div>
-          <div><small>POSITIONS COMPLETED</small><b>{chosen.practice_count}</b></div>
-          <button className="improve-primary" disabled={!!busy || !chosen.supported} onClick={() => start(chosen)}>{chosen.practice_count ? 'Continue training' : 'Start practice'} →</button>
+  const active = weaknesses.filter(w => !['watching', 'fixed'].includes(w.journey?.status ?? ''));
+  return <div className="lx-page ix-page">
+    <LearnNav user={user} busy={!!busy} active="improve" onSwitchUser={next => { localStorage.setItem('aura_user_id', next); setFocus(null); setUser(next); }} />
+    <main className="lx-main">
+      <section className="lx-hero">
+        <div className="lx-hero-copy">
+          <span className="lx-eyebrow">IMPROVE · BUILT FROM YOUR GAMES</span>
+          <h1 className="lx-display">Know what<br />to fix.</h1>
+          <p>Chess Brain reviews every game you finish and ranks the patterns that cost you most. Fix one at a time on fresh boards, then prove it in your games.</p>
         </div>
-        {!chosen.supported && <p>Validated exercises for this skill are not available yet.</p>}
+        {summary && summary.games_reviewed > 0 && <div className="lx-stats">
+          <div><strong>{summary.games_reviewed}</strong><span>GAMES REVIEWED</span></div>
+          <div><strong>{summary.patterns}</strong><span>PATTERNS FOUND</span></div>
+          <div className={summary.fixed ? 'ix-stat-fixed' : ''}><strong>{summary.fixed}</strong><span>FIXED</span></div>
+        </div>}
       </section>
 
-      <ProgressTimeline stage={chosen.stage} />
+      {error && <div className="lx-alert" role="alert">{error}<button className="lx-btn lx-btn-ghost" onClick={() => setRefresh(n => n + 1)}>Retry</button></div>}
+      {busy && <div className="lx-status" role="status"><span className="lx-spinner" aria-hidden="true" />{busy}…</div>}
 
-      {weaknesses.length > 1 && <section className="improve-other">
-        <div className="improve-section-heading"><div><p className="improve-eyebrow">YOUR WEAKNESSES</p><h2>Choose another focus</h2></div><p>One skill at a time keeps practice useful.</p></div>
-        <div className="improve-weakness-list">{weaknesses.map(weakness => <button key={weakness.key} className={chosen.key === weakness.key ? 'active' : ''} onClick={() => setFocus(weakness.key)}>
-          <span><small>{weakness.priority}</small><b>{weakness.name}</b></span><span>{weakness.practice_count} practiced <i>→</i></span>
-        </button>)}</div>
+      {loaded && !error && weaknesses.length === 0 && <section className="ix-empty">
+        <span className="lx-glyph" aria-hidden="true">{'♟︎'}</span>
+        <h2 className="lx-display lx-display-md">Your plan starts with a game</h2>
+        <p>No patterns have been found for {user} yet. Play a game with this profile; once Chess Brain reviews it, your plan appears here.</p>
+        <a className="lx-btn lx-btn-white lx-btn-lg" href="#play">Play a game <Arrow /></a>
       </section>}
-    </>}
 
-    {session && exercise && <>
-      <ProgressTimeline stage={currentStep} />
-      {exercise.complete ? <section className="improve-panel improve-result">
-        <p className="improve-eyebrow">{result?.outcome === 'no_opportunity' ? 'NO VERIFIED OPPORTUNITY' : result?.outcome === 'independent' ? 'SOLVED INDEPENDENTLY' : result?.outcome === 'reviewed' ? 'SOLUTION REVIEWED' : result?.outcome === 'needs_review' ? 'NEEDS REVIEW' : 'SOLVED WITH GUIDANCE'}</p>
-        <h2>{session.weakness.name}</h2><p>{exercise.feedback}</p>
-        <p>{session.learning.status} · {session.learning.message}</p>
-        <p>{exercise.attempts} attempts · {exercise.hints} hints · Solution {exercise.revealed ? 'revealed' : 'hidden'}</p>
-        <div className="improve-habit"><span>TAKE THIS INTO YOUR NEXT GAME</span><p>{session.weakness.habit}</p></div>
-        {session.stage === 'PROVE' ? <button className="improve-primary" disabled={!!busy} onClick={() => action('Starting your skill-focused full game', `/sessions/${session.id}/next`, {})}>{exercise.mode === 'full_game' ? 'Play another skill-focused game' : 'Start skill-focused full game'} →</button> : <button className="improve-primary" disabled={!!busy} onClick={() => action('Building another fresh position', `/sessions/${session.id}/next`, {})}>Practice another position →</button>}
-        <button className="improve-secondary" disabled={!!busy} onClick={back}>Back to Improve</button>
-      </section> : <>
-        <section className="improve-training-intro improve-panel">
-          <div><p className="improve-eyebrow">TODAY’S SKILL</p><h2>{session.weakness.name}</h2><p>{session.weakness.meaning}</p></div>
-          <div><small>{exercise.mode === 'full_game' ? 'FULL GAME · STANDARD START' : `${displayStage(session.stage)} · Level ${session.difficulty} of 3`}</small><p>{session.weakness.habit}</p></div>
-        </section>
-        <div className={`improve-workspace ${chatOpen ? '' : 'chat-collapsed'}`}>
-          <section className="improve-panel improve-board-panel">
-            <div className="improve-board-meta"><span>{exercise.mode === 'full_game' ? 'SKILL-FOCUSED FULL GAME' : coach?.phase === 'demo' ? 'WORKED EXAMPLE' : 'FRESH PRACTICE POSITION'}</span><span>You play {exercise.player_color === 'w' ? 'White' : 'Black'} · {busy ? 'Checking…' : reflection ? 'Reflect on your move' : coach?.phase === 'practice' ? 'Your move' : 'Follow the coach'}</span></div>
-            <div className="improve-position-goal"><span>YOUR MISSION</span><p>{session.mission}</p></div>
-            <PracticeBoard fen={reflection?.preview_fen || coach?.preview_fen || exercise.fen} color={exercise.player_color} selected={selected} targets={targets}
-              rings={coach?.rings} arrows={coach?.arrows} marker={reflection?.to}
-              origins={origins}
-              previewMove={reflection ? {from: reflection.from, to: reflection.to} : coach?.preview_fen ? coach.demo_move : undefined}
-              disabled={!!busy || !!promotion || !!reflection || ['intro', 'demo'].includes(coach?.phase || '')} onSquare={square} lastMove={exercise.last_move} />
-            {promotion && <div role="dialog" aria-label="Choose promotion piece" className="improve-promotion">{['q', 'r', 'b', 'n'].map((piece, index) => <button key={piece} onClick={() => submit(promotion.from, promotion.to, piece)}>{['Queen', 'Rook', 'Bishop', 'Knight'][index]}</button>)}</div>}
-            <p className="improve-feedback" aria-live="polite">{exercise.feedback || 'Click or drag a piece. Legal destinations are highlighted.'}</p>
-            <form className="improve-move-form" onSubmit={event => { event.preventDefault(); if (!board) return; try { const copy = new Chess(board.fen()); const move = copy.move(moveInput); submit(move.from, move.to, move.promotion); setMoveInput(''); } catch { setError('Enter a legal move, such as Nf3 or e2e4.'); } }}>
-              <label htmlFor="practice-move">Or type a move</label><input id="practice-move" value={moveInput} onChange={event => setMoveInput(event.target.value)} placeholder="Nf3" disabled={!canPlay} /><button disabled={!canPlay || !moveInput.trim()}>Play</button>
-            </form>
-            {exercise.mode === 'full_game' && <button className="improve-secondary" disabled={!!busy} onClick={() => action('Ending the full game', `/sessions/${session.id}/end`, {})}>End full game</button>}
-            <small>Attempts {exercise.attempts} · Hints {exercise.hints} · Solution {exercise.revealed ? 'revealed' : 'hidden'}</small>
-          </section>
-          <aside className="improve-panel improve-chat">
-            <GuidedCoach session={session} busy={!!busy} guide={guide} reflect={reflect} />
-            <button className="improve-chat-toggle" onClick={() => setChatOpen(!chatOpen)}>{chatOpen ? '−' : '+'} AURA AI COACH</button>
-            {chatOpen && canPlay && <><small className="improve-eyebrow">ASK ABOUT THIS POSITION</small>
-              <div className="improve-chat-log" role="log" aria-label="Coach conversation">{exercise.messages.length === 0 ? <><p>{session.weakness.meaning}</p><div className="improve-mini-checklist">{session.weakness.steps.map(step => <span key={step}>✓ {step}</span>)}</div></> : exercise.messages.map((entry, index) => <div key={index} className={`improve-message ${entry.role}`}><small>{entry.role === 'user' ? 'YOU' : 'COACH'}</small><p>{entry.content}</p></div>)}<div ref={chatEnd} /></div>
-              <form onSubmit={event => { event.preventDefault(); send(input); }}><textarea aria-label="Message your coach" value={input} onChange={event => setInput(event.target.value)} placeholder="Ask about this position…" disabled={!!busy} /><button className="improve-primary" disabled={!!busy || !input.trim()}>Send message ↑</button></form>
-              <small>Use the clue ladder above for visual help on the board.</small>
-            </>}
-          </aside>
+      {chosen && <Focus weakness={chosen} busy={!!busy} onStart={() => void start(chosen)} />}
+
+      {chosen && <section className="ix-fix" aria-labelledby="ix-fix-h">
+        <div className="ix-steps">
+          <span className="lx-eyebrow" id="ix-fix-h">HOW TO FIX IT</span>
+          <ol>{chosen.steps.map((step, i) => <li key={step}><span>{String(i + 1).padStart(2, '0')}</span><p>{step}</p></li>)}</ol>
+          <GameTrail weakness={chosen} />
         </div>
-      </>}
-    </>}
-  </main>;
+        {chosen.habit && <div className="ix-habit"><span className="lx-kicker lx-kicker-amber">YOUR BOARD HABIT</span><p>{chosen.habit}</p>
+          <small>Ask it before every move in your next games. Chess Brain checks whether the chance was taken.</small></div>}
+      </section>}
+
+      {weaknesses.length > 0 && <section className="ix-rank" aria-labelledby="ix-rank-h">
+        <div className="lx-cat-head">
+          <div><span className="lx-eyebrow">YOUR PATTERNS, RANKED</span><h2 className="lx-display lx-display-md" id="ix-rank-h">One at a time works best</h2></div>
+          <span className="lx-meta">{active.length} to work on · ranked by frequency, cost and recency</span>
+        </div>
+        <ol>{weaknesses.map((w, i) => {
+          const j = w.journey;
+          const fills = j ? phaseFill(j) : [0, 0, 0];
+          return <li key={w.key}>
+            <button className={`ix-row${chosen?.key === w.key ? ' is-on' : ''}`} aria-pressed={chosen?.key === w.key}
+              onClick={() => { setFocus(w.key); document.querySelector('.ix-page')?.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+              <span className="ix-rank-no">{String(i + 1).padStart(2, '0')}</span>
+              <span className="ix-row-name"><strong>{w.name}</strong><small>{j && j.games_with_pattern ? `Missed in ${j.games_missed} of ${j.games_with_pattern} games where it came up` : w.skill}</small></span>
+              <span className={`ix-priority is-${PRIORITY_TONE(w.priority)}`}>{w.priority.replace(' priority', '').toUpperCase()}</span>
+              <span className="ix-row-bars" aria-hidden="true">{fills.map((f, k) => <span key={k}><span style={{ width: `${f}%` }} className={j?.status === 'fixed' ? 'is-fixed' : ''} /></span>)}</span>
+              <span className={`ix-status is-${j?.status ?? 'unsupported'}`}>{j ? STATUS_LABEL[j.status] : 'Coming soon'}</span>
+            </button>
+          </li>;
+        })}</ol>
+        <p className="lx-meta">New patterns appear automatically after Chess Brain reviews your next game.</p>
+      </section>}
+    </main>
+  </div>;
 }

@@ -40,9 +40,10 @@ def engine(monkeypatch):
 
 def test_catalog_is_real_empty_progress_and_private(isolated):
     items=service.catalog('alice')
-    assert len(items)==5 and all(s['mastery']['estimate'] is None for s in items)
+    assert {s["key"] for s in items} == set(service.SKILLS) and all(s['mastery']['estimate'] is None for s in items)
     s=state();base.save(s)
-    assert service.catalog('alice')[0]['session_id']=='learn'
+    assert service.catalog('alice')[0]['session_id'] is None
+    assert service.load('learn','alice')['id'] == 'learn'
     assert service.catalog('bob')[0]['session_id'] is None
     with pytest.raises(ValueError):service.load('learn','bob')
     assert 'demo_frames' not in service.public(s)['exercise']
@@ -68,6 +69,31 @@ def test_reflection_is_reversible_and_counts_retry(isolated,engine):
     service.action(s,'retry','exercise')
     assert not s['exercise'].get('reflection') and s['exercise']['mistakes']==1
 
+
+@pytest.mark.parametrize('explain',[False, True])
+def test_self_corrected_solve_earns_tier_evidence_without_move_help(isolated,engine,explain):
+    s=state();s['version']=2;base.save(s)
+    service.move(s,'g1f1',FEN,'wrong')
+    if explain:
+        service.action(s,'reflect','exercise','I wanted my king to be safer.')
+        assert s['exercise']['messages'][-2]['role']=='user'
+        assert s['exercise']['hints']==0
+    service.action(s,'retry','exercise')
+    service.move(s,'e5f7',FEN,'corrected')
+    assert s['exercise']['achieved']
+    service.finish(s,True)
+    assert s['exercise']['complete']
+    assert s['results'][-1]['outcome']=='self_corrected'
+    evidence=database.query_one('SELECT independent FROM learning_tier_evidence WHERE attempt_id=?',('exercise',))
+    assert evidence['independent']==1
+
+
+def test_concept_question_does_not_spend_hint_or_reveal_move(isolated):
+    s=state()
+    response=service.action(s,'chat','exercise','What is a fork?')
+    assert s['exercise']['hints']==0 and not s['exercise']['revealed']
+    assert 'move your' not in response['exercise']['messages'][-1]['content']
+
 def test_hints_reveal_no_solution_and_do_not_advance(isolated,engine):
     s=state();base.save(s)
     service.action(s,'hint','exercise')
@@ -76,17 +102,49 @@ def test_hints_reveal_no_solution_and_do_not_advance(isolated,engine):
     with pytest.raises(ValueError):service.action(s,'hint','stale')
 
 
-def test_chat_names_a_legal_piece_on_the_current_board(isolated, engine):
+def test_applied_intro_uses_separate_practice_board(isolated, monkeypatch):
+    from training.learn_lessons import lesson
+    s = state(); s.update(version=2, level=3)
+    board = chess.Board(FEN)
+    move = board.parse_uci('e5f7')
+    shown = board.copy(); shown.push(move)
+    s['exercise'].update(phase='demo', applied_intro=True, lesson_passed=True,
+        demo_frames=[{'fen':shown.fen(),'move':{'from':'e5','to':'f7','uci':move.uci()},'rings':[]}])
+    teaching = lesson(s)
+    assert teaching and len(teaching['steps']) == 4
+    assert 'any of your pieces' in teaching['steps'][0]['text']
+    def fresh(state):
+        state['exercise'] = {'id':'fresh', 'phase':'practice'}
+    monkeypatch.setattr(service, 'generate', fresh)
+    service.action(s,'practice','exercise')
+    assert s['level'] == 3 and s['applied_intro_done']
+    assert s['exercise']['id'] == 'fresh'
+
+
+def test_move_request_without_a_verified_skill_move_declines(isolated, engine):
     s = state()
     s['skill'] = 'mate'
     board = chess.Board('6k1/8/5K2/8/8/8/8/Q7 w - - 0 1')
     s['exercise'].update(fen=board.fen(), initial_fen=board.fen())
     response = service.action(s, 'chat', 'exercise', 'Which move should I play?')
     answer = response['exercise']['messages'][-1]['content']
-    assert 'Knight' not in answer
-    assert 'current board' in answer
-    assert 'from' in answer and 'to' in answer
-    assert s['exercise']['revealed'] and s['exercise']['hints'] == 1
+    assert 'cannot verify a sound move' in answer
+    assert not s['exercise']['revealed'] and s['exercise']['hints'] == 1
+
+
+def test_move_request_reveals_only_the_verified_skill_move(isolated, engine):
+    s = state()
+    answer = service.action(s, 'chat', 'exercise', 'What move should I play?')['exercise']['messages'][-1]['content']
+    assert 'Nf7+' in answer
+    assert s['exercise']['revealed'] and s['exercise']['hints'] == 1 and s['exercise']['rings'] == ['e5']
+
+
+def test_chat_declines_when_no_sound_skill_move_exists(isolated, engine, monkeypatch):
+    s = state()
+    monkeypatch.setattr(base, 'theme_matches', lambda *args: False)
+    answer = service.action(s, 'chat', 'exercise', 'What move should I play?')['exercise']['messages'][-1]['content']
+    assert 'cannot verify a sound move' in answer
+    assert not s['exercise']['revealed']
 
 def test_no_opportunity_not_scored_and_deduplicated(isolated):
     s=state();service.finish(s,False)
@@ -151,14 +209,14 @@ def test_real_move_and_reply_both_colors(isolated,black):
     assert chess.Board(out['exercise']['fen']).is_valid()
     assert chess.Board(out['exercise']['fen']).turn== (not black)
 
-@pytest.mark.parametrize('kind',['fork','pin','mate','safety','development'])
+@pytest.mark.parametrize('kind',['fork','pin','mate','safety','development','endgame','tactics','conversion'])
 def test_live_engine_demo_is_legal_and_skill_valid(isolated,kind):
     out=service.start('alice',kind);ex=out['exercise']
     board=chess.Board(ex['fen']);assert board.is_valid()
     for frame in ex['demo_frames']:
         assert chess.Board(frame['fen']).is_valid()
     first=ex['demo_frames'][0]
-    move=chess.Move.from_uci(first['move']['from']+first['move']['to'])
+    move=chess.Move.from_uci(first['move']['uci'])
     assert base.theme_matches(board,move,kind)
     assert service.start('alice',kind)['id']==out['id']
 

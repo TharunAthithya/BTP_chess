@@ -54,12 +54,29 @@ def run(fn,*args):
 def weaknesses(user=Depends(get_current_user)):
     return run(service.profile,user)
 
+@router.get('/summary')
+def summary(user=Depends(get_current_user)):
+    return run(service.summary,user)
+
+@router.get('/journey')
+def journey(key:str,user=Depends(get_current_user)):
+    item=next((w for w in run(service.profile,user) if w['key']==key),None)
+    if not item: raise HTTPException(404,'This weakness was not found for this player.')
+    return {'key':item['key'],'name':item['name'],'journey':item.get('journey'),'evidence':item.get('evidence'),'habit':item.get('habit')}
+
 @router.post('/sessions')
 def start(body:Start,user=Depends(get_current_user)):
     with service.LOCK: return run(service.start,user,body.weakness_key)
 
 @router.get('/sessions/{sid}')
 def current(sid:str,user=Depends(get_current_user)):
+    from training import learn_service
+    try:
+        shared = learn_service.load(sid, user)
+    except ValueError:
+        shared = None
+    if shared and shared.get('version') == 2:
+        return {**learn_service.public(shared), 'source':'improve_adaptive'}
     return service.public(run(service.load,sid,user))
 
 @router.post('/sessions/{sid}/move')

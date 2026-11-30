@@ -4,8 +4,22 @@ export interface Weakness {
   priority: string; priority_reason: string; priority_score: number; occurrences: number | null;
   practice_count: number; independent_solves: number; assisted_solves: number; supported: boolean; stage: string;
   meaning: string; impact: string; steps: string[]; habit: string; practice_family: string;
-  evidence?: { game_id: number; played_at: string; fen: string; move_number: number; best_move: string } | null;
+  evidence?: { game_id: number; played_at: string; fen: string; move_number: number; best_move: string; player_move?: string } | null;
+  journey?: Journey | null;
 }
+export type JourneyStatus = 'detected' | 'training' | 'watching' | 'fixed' | 'relapsed';
+export interface GameEvent { type: 'game'; result: 'missed' | 'taken'; game_id: number; played_at: string; move_number: number; fen: string; played: string; best: string; classification: string }
+export interface Journey {
+  skill: string; family: string; status: JourneyStatus; phase: 'understand' | 'practise' | 'prove' | 'fixed';
+  understand: { done: boolean; skipped: boolean; source: 'learned' | 'lesson' | null };
+  practise: { solved: number; required: number; assisted: number; since: number | null };
+  prove: { taken: number; required: number; watching_since: number | null; games_checked: number; opportunities_seen: number; fixed_at: number | null };
+  relapses: number; games_with_pattern: number; games_missed: number;
+  learn_tiers: { tier: number; name: string; completed: boolean }[];
+  recent_games: GameEvent[];
+}
+export interface ImproveSummary { games_reviewed: number; patterns: number; watching: number; fixed: number }
+export interface JourneyResponse { key: string; name: string; journey: Journey | null; evidence: Weakness['evidence']; habit?: string }
 export interface TrainingSession {
   source?: string;
   id: string; weakness: Weakness; stage: string; difficulty: number;

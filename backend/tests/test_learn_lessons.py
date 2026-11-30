@@ -96,17 +96,22 @@ def test_replay_and_improve_are_separate(isolated):
 
 @pytest.mark.parametrize('unavailable', [False, True])
 def test_lesson_chat_uses_displayed_board_without_scoring(isolated, monkeypatch, unavailable):
+    from training import skill_tutor
     state = sample('pin'); eid = state['exercise']['id']
     service.action(state, 'lesson_next', eid)
     displayed = lesson(state)['steps'][1]['fen']
-    def chat(fen, *args, **kwargs):
-        assert fen == displayed
-        if unavailable: raise RuntimeError('Service unavailable')
-        return {'answer': 'The knight protects its king from the rook.'}
-    monkeypatch.setitem(sys.modules, 'analysis.training_coach', SimpleNamespace(handle_training_chat=chat))
+    seen = []
+    original = skill_tutor.board_facts
+    def facts(board, player):
+        seen.append(board.fen())
+        return original(board, player)
+    monkeypatch.setattr(skill_tutor, 'board_facts', facts)
+    monkeypatch.setattr(skill_tutor, '_generate', lambda prompt, schema=None, **kw: None if unavailable or schema else 'The pinned piece cannot move without exposing its king.')
     service.action(state, 'lesson_chat', eid, 'Why can it not move?')
-    assert state['exercise']['messages'][-1]['role'] == 'assistant'
-    assert ('unavailable' in state['exercise']['messages'][-1]['content']) == unavailable
+    reply = state['exercise']['messages'][-1]
+    assert seen == [displayed]
+    assert reply['role'] == 'assistant' and reply['content']
+    assert (reply['content'] == 'The pinned piece cannot move without exposing its king.') != unavailable
     assert state['exercise']['hints'] == 0 and state['results'] == []
     assert lesson(state)['index'] == 1
 

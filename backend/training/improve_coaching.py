@@ -238,11 +238,15 @@ def reflect(state, intent, explanation, exercise_id):
                 intended += f'The piece you moved {"does" if sq in after.attacks(move.to_square) else "does not"} attack {name}. '
             if not intended:
                 intended = 'I can verify the immediate board changes below. If you had a longer plan, name the target piece or square so we can check it. '
-        pending['response'] = lead + intended + detail + ('The engine’s reply is ' + pending['reply'] + '. ' if pending.get('reply') else '') + concept_guide(state['weakness']['name'])['habit']
+        from training.reflection_tutor import respond
+        fallback = lead + intended + detail + ("The engine's reply is " + pending['reply'] + '. ' if pending.get('reply') else '') + concept_guide(state['weakness']['name'])['habit']
+        pending['response'] = respond(board, move, explanation, state['weakness']['name'],
+                                      pending.get('kind', 'Reconsider the skill objective.'),
+                                      concept_guide(state['weakness']['name'])['habit'], pending.get('reply') or '', fallback)
         diagnosis = 'needs_starting_help' if intent == 'unsure' else 'destination_safety' if attackers else 'single_target' if len(targets) == 1 else 'objective_mismatch'
         state.setdefault('learning_events', []).append({'type': 'reflection', 'intent': intent, 'diagnosis': diagnosis})
         state['learning_events'] = state['learning_events'][-100:]
-        ex['hints'] += 1
+        # Explaining a rejected move is diagnostic, not requested move help.
         # Keep free text session-local; diagnosis drives later assistance.
         ex['messages'] += [{'role': 'user', 'content': explanation or intent}, {'role': 'assistant', 'content': pending['response']}]
         pending['help'] = 'basics' if intent == 'unsure' else 'safety' if attackers else 'hint'

@@ -164,17 +164,39 @@ def test_concept_guide_explains_weakness_and_actions():
     assert 'knight' in guide['habit'].lower()
 
 
-def test_continue_completed_session_opens_fresh_board(isolated_db, monkeypatch):
+def test_supported_weakness_trains_through_learn_until_foundation_is_earned(isolated_db, monkeypatch):
+    """Not yet learned: every Learn step in the shared session; older 7-step sessions are ignored."""
+    from training import learn_service, tier_progress
     weakness = {'key': 'x', 'name': 'Missed Knight Fork'}
-    completed = state()
-    completed['weakness'] = weakness
-    completed['exercise']['complete'] = True
-    service.save(completed)
+    legacy = state(); legacy['weakness'] = weakness; legacy['exercise']['complete'] = True
+    service.save(legacy)
     monkeypatch.setattr(service, 'profile', lambda _user: [weakness])
-    monkeypatch.setattr(service, 'new_exercise', lambda current: current.update(exercise={**current['exercise'], 'id': 'fresh', 'complete': False}))
+    monkeypatch.setattr(learn_service, 'start', lambda user, skill: {'id': 'shared', 'skill': skill, 'level': 1})
+    monkeypatch.setattr(tier_progress, 'summary', lambda user, skill: [{'completed': False}, {'completed': False}, {'completed': False}])
     result = service.start('alice', 'x')
-    assert result['exercise']['id'] == 'fresh'
-    assert not result['exercise']['complete']
+    assert result['id'] == 'shared' and result['skill'] == 'fork'
+    assert result['source'] == 'improve_adaptive' and result['weakness']['key'] == 'x'
+
+
+def test_learned_skill_skips_understand_with_a_remediation_session(isolated_db, monkeypatch):
+    from training import learn_service, tier_progress
+    weakness = {'key': 'x', 'name': 'Missed Knight Fork', 'evidence': {'move_number': 23, 'best_move': 'Nf6+', 'player_move': 'Qd2'}}
+    monkeypatch.setattr(service, 'profile', lambda _user: [weakness])
+    monkeypatch.setattr(learn_service, 'start', lambda user, skill: {'id': 'shared'})
+    monkeypatch.setattr(learn_service, 'load', lambda sid, user: {'id': 'shared', 'user_id': user, 'source': 'learn', 'version': 2,
+                                                                  'skill': 'fork', 'level': 4, 'results': [{'outcome': 'independent'}],
+                                                                  'weakness': {'key': 'curriculum:2:fork'}, 'seen': []})
+    monkeypatch.setattr(tier_progress, 'summary', lambda user, skill: [{'completed': True}, {'completed': False}, {'completed': False}])
+    generated = []
+    monkeypatch.setattr(learn_service, 'generate', lambda st: generated.append(st) or st.update(exercise={'id': 'board', 'phase': 'practice'}))
+    monkeypatch.setattr(learn_service, 'public', lambda st: {'id': st['id'], 'level': st['level'], 'review_mode': st.get('review_mode')})
+    first = service.start('alice', 'x')
+    assert first['level'] == 2 and first['review_mode'] == 'remediation' and first['id'] != 'shared'
+    saved = generated[0]
+    assert saved['results'] == [] and saved['weakness']['key'] == 'remediation:x'
+    assert saved['weakness']['evidence']['best_move'] == 'Nf6+'
+    again = service.start('alice', 'x')
+    assert again['id'] == first['id'] and len(generated) == 1
 
 
 def test_prove_starts_as_standard_full_game(isolated_db, monkeypatch):

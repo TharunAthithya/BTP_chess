@@ -4,6 +4,8 @@ import chess
 
 def lesson(state):
     ex = state['exercise']
+    if ex.get('applied_intro'):
+        return applied_lesson(state)
     first = (ex.get('demo_frames') or [{}])[0]
     if 'move' not in first:
         return None
@@ -57,6 +59,20 @@ def lesson(state):
         king = after.king(after.turn)
         rings = [chess.square_name(king), destination]
         arrows = [[destination, chess.square_name(king)]]
+    elif kind in ('conversion', 'tactics'):
+        intro = 'Look for checks and captures, then consider the strongest reply.'
+        effect = move_text
+        why = 'A forcing move is useful when the resulting position remains sound after the opponent responds.'
+        question = 'What should you calculate before playing this move?'
+        choices = [('reply', 'The strongest opposing reply.'), ('hope', 'Only the reply I hope to see.')]
+        correct = 'reply'
+    elif kind == 'endgame':
+        intro = 'Find your passed pawn and check whether the opposing king can stop it.'
+        effect = f'{move_text} The pawn promotes.'
+        why = 'A safe promotion turns a pawn into a stronger piece. Check for an immediate capture or stalemate.'
+        question = 'What should you verify before promoting?'
+        choices = [('safe', 'The new piece survives and the opponent is not stalemated.'), ('speed', 'Always push immediately.')]
+        correct = 'safe'
     elif kind == 'safety':
         threatened = [s for s, p in before.piece_map().items() if p.color == piece.color and p.piece_type != chess.KING and before.is_attacked_by(not piece.color, s)]
         intro = 'Before moving, look for your pieces that an opponent could capture. A piece may need to move, be defended, or have its attacker removed.'
@@ -84,3 +100,48 @@ def lesson(state):
     return {'steps': steps, 'choices': [{'id': k, 'text': v} for k, v in choices], 'correct': correct,
             'index': min(3, max(0, ex.get('lesson_index', 0))), 'passed': ex.get('lesson_passed', False),
             'feedback': ex.get('lesson_feedback', '')}
+
+
+def applied_lesson(state):
+    """A verified engine example from a board distinct from the next practice board."""
+    ex = state['exercise']
+    frames = ex.get('demo_frames') or []
+    if not frames:
+        return None
+    from training import improve_service as base
+    board = chess.Board(ex['initial_fen'])
+    player = board.turn
+    skill = state['skill']
+    name = state['weakness']['name'].lower()
+    examples = []
+    for frame in frames:
+        move = chess.Move.from_uci(frame['move']['uci'])
+        if move not in board.legal_moves:
+            break
+        own = board.turn == player
+        motif = own and base.theme_matches(board, move, skill)
+        san = board.san(move)
+        board.push(move)
+        title = 'Execute the skill' if motif else 'Prepare the opportunity' if own else 'Notice the reply'
+        text = (f'{san}: the {name} opportunity is now available.' if motif else
+                f'{san}: a sound preparatory move can involve any piece. Keep the {name} goal in mind.' if own else
+                f'{san}: the opponent responds. Reassess what is possible before choosing your next move.')
+        examples.append({'title': title, 'text': text, 'fen': board.fen(), 'rings': frame.get('rings', []),
+                         'arrows': [[frame['move']['from'], frame['move']['to']]], 'move': frame['move']})
+        if motif:
+            break
+    if not examples:
+        return None
+    steps = [{'title': 'Build the plan', 'text': f'In Applied practice, the {name} opportunity is not immediate. Use any of your pieces to prepare it over several sound moves, then execute it when it appears. There is no required move sequence.',
+              'fen': ex['initial_fen'], 'rings': [], 'arrows': []}]
+    preparation = next((item for item in examples if item['title'] == 'Prepare the opportunity'), examples[0])
+    response = next((item for item in examples if item['title'] == 'Notice the reply'), preparation)
+    finish = next((item for item in examples if item['title'] == 'Execute the skill'), examples[-1])
+    steps.extend((preparation, response, finish))
+    steps[3] = {**steps[3], 'title': 'Check the plan', 'text': 'What should you do when the skill is not immediately available?'}
+    return {'steps': steps, 'choices': [
+        {'id': 'prepare', 'text': 'Use sound moves to create the right conditions, then execute the skill.'},
+        {'id': 'force', 'text': 'Move the same piece immediately, even if the opportunity is not ready.'},
+        {'id': 'copy', 'text': 'Memorise this exact sequence for the next board.'}],
+        'correct': 'prepare', 'index': min(3, max(0, ex.get('lesson_index', 0))),
+        'passed': ex.get('lesson_passed', False), 'feedback': ex.get('lesson_feedback', '')}

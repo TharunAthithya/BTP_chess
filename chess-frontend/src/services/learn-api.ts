@@ -4,15 +4,29 @@ export interface Mastery {
   opportunities: number; ready: boolean; retention_checked: boolean; review_due: boolean;
   performance: number | null;
 }
-export interface Skill { key: string; name: string; category: string; tagline: string; level: number; session_id: string | null; mastery: Mastery }
+export interface TierState {
+  tier: number; name: string; completed: boolean; unlocked: boolean; retention: string;
+  solved: number; required: number; last_practised: number | null;
+}
+export type SkillGroup = 'Fundamentals' | 'Opening' | 'Middlegame' | 'Tactics' | 'Endgame';
+export interface Skill {
+  tags?: string[]; key: string; name: string; category: string; tagline: string; level: number; session_id: string | null; mastery: Mastery;
+  group: SkillGroup; difficulty: 1 | 2 | 3; piece: string; motif: string; starter: 'new' | 'rules' | 'regular' | null;
+  idea: string; habit: string; tiers: TierState[]; updated_at: string | null; lesson_passed: boolean;
+}
 export interface LearnSession {
+  source?: string;
+  review_mode?: string;
+  version?: number;
+  tier?: number;
+  tiers?: TierState[];
   stage_progress?: { completed: number; required: number; percent: number; ready: boolean; summary: string; detail: string;
     items: { key: string; label: string; completed: number; required: number }[] } | null;
   id: string; skill: string; level: number; definition: Skill; mastery: Mastery; habit: string;
   results: { outcome: string; level: number }[];
   exercise: {
     id: string; fen: string; initial_fen: string; player_color: 'w' | 'b'; phase: 'demo' | 'practice';
-    complete: boolean; feedback: string; attempts: number; hints: number; plies: number; achieved: boolean; pattern?: string;
+    complete: boolean; feedback: string; guided_start?: boolean; attempts: number; hints: number; plies: number; achieved: boolean; pattern?: string;
     mode?: 'full_game'; game_result?: 'win' | 'loss' | 'draw' | 'ended' | null;
     skill_successes?: number; missed_opportunities?: number; opportunities?: number; move_history?: string[];
     rings?: string[]; last_move?: { from: string; to: string }; demo_index: number;
@@ -25,6 +39,7 @@ export interface LearnSession {
     demo_frames?: { fen: string; text: string; rings: string[]; move: { from: string; to: string } }[];
     reflection?: { preview_fen: string; from: string; to: string; san: string; reason: string; response?: string };
     messages: { role: string; content: string }[];
+    explain?: { start_fen: string; summary: string; frames: { san: string; from: string; to: string; fen: string; by: 'you' | 'opponent'; note: string }[] };
   };
 }
 export async function learnRequest<T>(user: string, path: string, body?: unknown): Promise<T> {

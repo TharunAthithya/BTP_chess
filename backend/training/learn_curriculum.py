@@ -33,7 +33,7 @@ def successes(state, include_assisted=False):
 
 
 def progress(state):
-    if state.get('source') != 'learn' or state['level'] not in (2, 3): return None
+    if state.get('version') == 2 or state.get('source') != 'learn' or state['level'] not in (2, 3): return None
     if state['skill'] == 'mate' and state['level'] == 2:
         results = list(successes(state, include_assisted=True))
         # The old level-two generator only supplied back-rank mates.

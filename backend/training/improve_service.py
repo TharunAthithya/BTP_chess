@@ -67,6 +67,14 @@ CONCEPT_GUIDES = {
 }
 
 
+CONCEPT_GUIDES['conversion'] = {
+    'meaning': 'Capture exposed material without allowing a stronger reply.',
+    'impact': 'A sound capture turns a temporary opportunity into a lasting advantage.',
+    'steps': ['Find loose targets.', 'Check possible recaptures.', 'Check forcing replies before capturing.'],
+    'habit': 'Look one reply beyond the capture.',
+}
+
+
 def concept_guide(name):
     kind = family(name) or 'tactics'
     guide = CONCEPT_GUIDES.get(kind, CONCEPT_GUIDES['tactics'])
@@ -101,6 +109,8 @@ def save(state):
 
 def family(name):
     n = name.lower()
+    if 'centipawn' in n: return 'tactics'
+    if 'winning material' in n: return 'conversion'
     if 'fork' in n: return 'fork_defense' if any(w in n for w in ['prevent', 'allow', 'defend']) else 'fork'
     if 'pin' in n: return 'pin'
     if 'mate' in n: return 'mate'
@@ -155,7 +165,26 @@ def profile(user_id):
         if own and own[-1].get('source') == 'improve_adaptive':
             item['stage']={1:'DEMONSTRATE',2:'RECOGNIZE',3:'CALCULATE',4:'PROVE'}[own[-1]['level']]
         item['evidence'] = linked_position(games, family(item['name']))
-    return sorted(items, key=lambda w: -w['priority_score'])
+        from training.improve_journey import journey
+        item['journey'] = journey(user_id, item)
+        item['supported'] = item['journey'] is not None
+        if item['journey']:
+            miss = next((e for e in item['journey']['recent_games'] if e['result'] == 'missed'), None)
+            if miss:
+                item['evidence'] = {'game_id': miss['game_id'], 'played_at': miss['played_at'], 'fen': miss['fen'],
+                                    'move_number': miss['move_number'], 'best_move': miss['best'], 'player_move': miss['played']}
+    # Active work first (by priority), then patterns being watched in real games, then fixed ones.
+    order = {'relapsed': 0, 'training': 0, 'detected': 0, 'watching': 1, 'fixed': 2}
+    return sorted(items, key=lambda w: (order.get((w.get('journey') or {}).get('status'), 0), -w['priority_score']))
+
+
+def summary(user_id):
+    """Headline numbers for the Improve page, all counted from stored records."""
+    items = profile(user_id)
+    games = database.query_one('SELECT COUNT(*) AS n FROM game_history WHERE user_id=? AND review_response IS NOT NULL', (user_id,))
+    status = [(w.get('journey') or {}).get('status') for w in items]
+    return {'games_reviewed': games['n'] if games else 0, 'patterns': len(items),
+            'watching': status.count('watching'), 'fixed': status.count('fixed')}
 
 
 def linked_position(games, kind):
@@ -202,8 +231,25 @@ def candidates(kind, difficulty):
                 b.push(rng.choice(pool))
             if b.is_valid() and not b.is_game_over():
                 yield b
+    if kind == 'pin' and difficulty == 1:
+        anchor = chess.Board('8/2K5/8/2P5/8/8/2Q3r1/1k6 b - - 0 1')
+        for variant in (anchor, anchor.mirror(), anchor.transform(chess.flip_horizontal), anchor.mirror().transform(chess.flip_horizontal)):
+            yield variant
     for _ in range(500):
         b = chess.Board(None)
+        if kind == 'endgame':
+            file = rng.randrange(8)
+            pawn = chess.square(file, rng.choice([4, 5, 6]) if difficulty > 1 else 6)
+            kings = rng.sample([sq for sq in chess.SQUARES if sq != pawn], 2)
+            b.set_piece_at(kings[0], chess.Piece(chess.KING, True))
+            b.set_piece_at(kings[1], chess.Piece(chess.KING, False))
+            b.set_piece_at(pawn, chess.Piece(chess.PAWN, True))
+            if difficulty > 1:
+                free = [sq for sq in chess.SQUARES if not b.piece_at(sq) and 0 < chess.square_rank(sq) < 7]
+                for sq, color in zip(rng.sample(free, 2), (True, False)):
+                    b.set_piece_at(sq, chess.Piece(chess.PAWN, color))
+            if b.is_valid() and not b.is_game_over(): yield b
+            continue
         if kind == 'development':
             b = chess.Board()
             for _ in range(rng.randint(4, 10)):
@@ -234,23 +280,9 @@ def candidates(kind, difficulty):
 
 
 def theme_matches(board, move, kind):
-    piece = board.piece_at(move.from_square)
-    after = board.copy(); after.push(move)
-    if kind == 'fork':
-        return piece.piece_type == chess.KNIGHT and sum(after.piece_at(s) is not None and after.piece_at(s).color != piece.color and after.piece_at(s).piece_type in [chess.KING,chess.QUEEN,chess.ROOK] for s in after.attacks(move.to_square)) >= 2
-    if kind == 'mate': return after.is_checkmate()
-    if kind == 'pin':
-        return any(after.is_pinned(after.turn,s) and
-                   (not board.is_pinned(after.turn,s) or len(after.attackers(piece.color,s))>len(board.attackers(piece.color,s)))
-                   for s in after.piece_map() if after.color_at(s)==after.turn and after.piece_type_at(s)!=chess.KING)
-    if kind in ['safety','fork_defense']:
-        threatened = [s for s,p in board.piece_map().items() if p.color==board.turn and p.piece_type!=chess.KING and board.is_attacked_by(not board.turn,s)]
-        if kind=='fork_defense':
-            threatened = [s for s in threatened if any(board.piece_type_at(a)==chess.KNIGHT for a in board.attackers(not board.turn,s))]
-        return bool(threatened) and (move.from_square in threatened or board.is_capture(move)) and not after.is_attacked_by(after.turn,move.to_square)
-    if kind=='development': return piece.piece_type in [chess.KNIGHT,chess.BISHOP] and chess.square_rank(move.from_square) in [0,7] and chess.square_rank(move.to_square) not in [0,7]
-    if kind=='endgame': return len(board.piece_map()) <= 8
-    return board.is_capture(move) or after.is_check()
+    from training.skill_registry import EVALUATORS
+    evaluator = EVALUATORS.get(kind)
+    return bool(evaluator and evaluator(board, move, kind))
 
 
 def new_exercise(state):
@@ -327,6 +359,10 @@ def start(user_id, key):
     if not weakness: raise ValueError('This weakness was not found in your recorded game evidence.')
     setup()
     rows=database.query_all('SELECT state FROM improve_sessions WHERE user_id=? AND weakness_key=? ORDER BY updated_at DESC',(user_id,key))
+    from training.improve_journey import LEARN_SKILL
+    if LEARN_SKILL.get(family(weakness['name'])):
+        # Every supported family now trains through Learn; older 7-step sessions are left untouched in storage.
+        rows = []
     if rows:
         state = json.loads(rows[0]['state'])
         if state.get('source') == 'improve_adaptive':
@@ -346,16 +382,42 @@ def start(user_id, key):
             changed = True
         if changed: save(state)
         return public(state)
-    from training.learn_service import SKILLS, generate
-    kind = family(weakness['name'])
-    if kind in SKILLS:
-        state={'id':str(uuid.uuid4()),'user_id':user_id,'source':'improve_adaptive','skill':kind,
-               'level':1,'weakness':weakness,'results':[],'seen':[]}
-        generate(state); save(state)
-        return public(state)
-    state={'id':str(uuid.uuid4()),'user_id':user_id,'weakness':weakness,'stage':'RECOGNIZE','difficulty':1,'results':[],'seen':[]}
-    new_exercise(state); save(state)
-    return public(state)
+    return start_remediation(user_id, weakness)
+
+
+def start_remediation(user_id, weakness):
+    """Train a weakness through its Learn skill.
+
+    Understand is skipped only when the player has already earned Learn's Foundation tier for the skill:
+    they then practise fresh boards straight away in a separate remediation session. Otherwise they go
+    through every Learn step (lesson, guided example, fresh boards) in the shared Learn session, so
+    progress counts on both pages.
+    """
+    import copy
+    from training import learn_service, tier_progress
+    from training.improve_journey import LEARN_SKILL
+    skill = LEARN_SKILL.get(family(weakness['name']))
+    if skill not in learn_service.SKILLS:
+        raise ValueError('Validated practice for this skill is not available yet. Your detected weakness is preserved.')
+    shared = learn_service.start(user_id, skill)
+    tiers = tier_progress.summary(user_id, skill)
+    if not tiers[0]['completed']:
+        return {**shared, 'source': 'improve_adaptive', 'weakness': weakness}
+    key = 'remediation:' + weakness['key']
+    row = database.query_one('SELECT state FROM improve_sessions WHERE user_id=? AND weakness_key=? ORDER BY updated_at DESC LIMIT 1', (user_id, key))
+    if row:
+        state = json.loads(row['state'])
+        if state.get('review_mode') == 'remediation':
+            return {**learn_service.public(state), 'source': 'improve_adaptive', 'weakness': weakness}
+    base_state = learn_service.load(shared['id'], user_id)
+    state = copy.deepcopy(base_state)
+    # Recognition boards for players who only hold Foundation; game-like planning boards once Applied is earned.
+    state.update(id=str(uuid.uuid4()), level=3 if tiers[1]['completed'] else 2, results=[], review_mode='remediation',
+                 entry_context='game_remediation', applied_intro_done=True)
+    state['weakness'] = {'key': key, 'name': weakness['name'], 'source_key': weakness['key'], 'evidence': weakness.get('evidence')}
+    learn_service.generate(state)
+    save(state)
+    return {**learn_service.public(state), 'source': 'improve_adaptive', 'weakness': weakness}
 
 
 def suggestions(state):

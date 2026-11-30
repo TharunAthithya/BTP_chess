@@ -50,3 +50,10 @@ def isolated_db(tmp_path):
             conn.commit()
 
         yield temp_db
+
+
+@pytest.fixture(autouse=True)
+def _offline_tutor(monkeypatch):
+    """Tests never call the live language model; individual tests stub `_generate` when they need replies."""
+    from training import skill_tutor
+    monkeypatch.setattr(skill_tutor, '_generate', lambda *args, **kwargs: None)
