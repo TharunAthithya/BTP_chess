@@ -13,6 +13,7 @@ import { STARTING_PIECES } from '../../chess/pieces';
 import type { PieceInfo } from '../../types/chess.types';
 import { boardTheme } from '../../theme';
 import { useGameStore } from '../../store/gameStore';
+import { usePlaySettings } from '../../store/playSettings';
 
 interface ChessEnvironmentProps {
   matRef: React.RefObject<THREE.Mesh | null>;
@@ -22,7 +23,11 @@ interface ChessEnvironmentProps {
 export const ChessEnvironment = forwardRef<THREE.Group, ChessEnvironmentProps>(
   ({ matRef, pieceRefsMap }, ref) => {
     const state = useCinematicStore((s) => s.state);
-    const { isInteractive, selectedSquare, legalTargets, lastMove, handleSquareClick, pieces } = useChessGame();
+    const { isInteractive, selectedSquare, legalTargets: rawTargets, lastMove: rawLastMove, handleSquareClick, pieces } = useChessGame();
+    const { legalMoves: showLegal, lastMove: showLastMove, coordinates } = usePlaySettings();
+    // Settings only change what is drawn; the rules still use the full legal-move list.
+    const legalTargets = showLegal ? rawTargets : [];
+    const lastMove = showLastMove ? rawLastMove : null;
     
     const matchConfig = useGameStore(s => s.matchConfig);
     const isBlackPerspective = matchConfig?.actualPlayerColor === 'b';
@@ -81,6 +86,7 @@ export const ChessEnvironment = forwardRef<THREE.Group, ChessEnvironmentProps>(
               legalTargets={legalTargets}
               lastMove={lastMove}
               onSquareClick={isInteractive ? handleSquareClick : undefined}
+              showCoordinates={coordinates}
             />
           </group>
 

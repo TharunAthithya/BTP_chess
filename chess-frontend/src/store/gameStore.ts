@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { ChessMove, GameStatus, PieceInfo, PlayerColor } from '../types/chess.types';
+import { FINISHED, type ChessMove, type GameStatus, type PieceInfo, type PlayerColor } from '../types/chess.types';
+import { usePlaySettings } from './playSettings';
 import { GameState } from '../chess/gameState';
 import { STARTING_PIECES } from '../chess/pieces';
 import { CoachAPI } from '../services/coach-api';
@@ -41,6 +42,13 @@ interface GameStore {
   // Engine request tracking (stale-response protection)
   botRequestId: number;
 
+  // Take-backs: plies removed by Undo, newest last, replayed by Redo
+  redoStack: string[];
+  // How the finished game ended, for the result banner and panel
+  result: { winner: PlayerColor | null; reason: string } | null;
+  // Aura's engine-checked review of the finished game (POST /api/review-game)
+  review: { status: 'idle' | 'pending' | 'ready' | 'error'; data: GameReview | null; error: string };
+
   // Actions
   startMatch: (config: Omit<MatchConfig, 'actualPlayerColor'>) => void;
   selectSquare: (square: string) => void;
@@ -54,6 +62,27 @@ interface GameStore {
   requestBotMove: () => Promise<void>;
   checkGameOver: () => void;
   handleTimeout: () => void;
+  undo: () => void;
+  redo: () => void;
+  resign: () => void;
+  rematch: () => void;
+  requestReview: () => void;
+}
+
+export interface GameReview {
+  opening_summary: string; middlegame_summary: string; endgame_summary: string; overall_advice: string;
+  moves_analysis: { move_number: number; player_color: string; player_move: string; best_move: string; classification: string; centipawn_loss: number }[];
+  turning_points: { move_number: number; played_move: string; best_move: string; centipawn_loss: number; why_it_changed_the_game: string; better_continuation: string; practical_lesson: string }[];
+  already_processed?: boolean;
+}
+const NO_REVIEW = { status: 'idle' as const, data: null, error: '' };
+
+function describeResult(status: GameStatus, sideToMove: PlayerColor): { winner: PlayerColor | null; reason: string } {
+  const other: PlayerColor = sideToMove === 'w' ? 'b' : 'w';
+  if (status === 'checkmate') return { winner: other, reason: 'checkmate' };
+  if (status === 'timeout') return { winner: other, reason: 'time' };
+  if (status === 'stalemate') return { winner: null, reason: 'stalemate' };
+  return { winner: null, reason: 'draw' };
 }
 
 export const useGameStore = create<GameStore>((set, get) => {
@@ -84,6 +113,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     promotionMove: null,
     viewIndex: null,
     botRequestId: 0,
+    redoStack: [],
+    result: null,
+    review: NO_REVIEW,
 
     startMatch: (config) => {
       botController?.abort();
@@ -125,6 +157,9 @@ export const useGameStore = create<GameStore>((set, get) => {
         promotionMove: null,
         viewIndex: null,
         botRequestId: get().botRequestId + 1, // Invalidate any pending bot requests
+        redoStack: [],
+        result: null,
+        review: NO_REVIEW,
       });
 
       // 5. If playing as Black, bot (White) goes first
@@ -144,7 +179,22 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     setViewIndex: (index) => {
-      set({ viewIndex: index });
+      const { engine: live, moveHistory } = get();
+      if (index === null || index >= moveHistory.length) {
+        // Back to the live position.
+        const last = live.moveHistory.at(-1);
+        set({ viewIndex: null, pieces: live.getBoardPieces(), lastMove: last ? { from: last.from, to: last.to } : null });
+        return;
+      }
+      // Rebuild the real position after `index` plies; replaying keeps each piece's identity for animation.
+      const replay = new GameState();
+      let move: { from: string; to: string } | null = null;
+      for (const san of moveHistory.slice(0, Math.max(0, index))) {
+        const made = replay.makeMove(san);
+        if (!made) break;
+        move = { from: made.from, to: made.to };
+      }
+      set({ viewIndex: index, pieces: replay.getBoardPieces(), lastMove: move, selectedSquare: null, legalTargets: [] });
     },
 
     setPromotionMove: (move) => {
@@ -167,6 +217,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const madeMoveObj = engine.makeMove(move);
       
       if (madeMoveObj) {
+        set({ redoStack: [] });  // a new move replaces anything that was taken back
         const now = Date.now();
         const elapsed = turnStartedAt ? (now - turnStartedAt) / 1000 : 0;
         
@@ -207,7 +258,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const { engine, selectedSquare, status, matchActive, aiThinking, matchConfig, viewIndex, promotionMove } = get();
       
       // Interaction guards
-      if (!matchActive || status === 'checkmate' || status === 'stalemate' || status === 'draw') return;
+      if (!matchActive || FINISHED.includes(status)) return;
       if (aiThinking) return;
       if (viewIndex !== null) return;
       if (promotionMove !== null) return;
@@ -239,6 +290,11 @@ export const useGameStore = create<GameStore>((set, get) => {
         if (movingPiece?.type === 'p') {
           const rank = square[1];
           if ((movingPiece.color === 'w' && rank === '8') || (movingPiece.color === 'b' && rank === '1')) {
+            if (usePlaySettings.getState().autoQueen) {
+              set({ selectedSquare: null, legalTargets: [] });
+              get().submitMove({ ...move, promotion: 'q' });
+              return;
+            }
             set({ promotionMove: move, selectedSquare: null, legalTargets: [] });
             return;
           }
@@ -284,36 +340,109 @@ export const useGameStore = create<GameStore>((set, get) => {
         viewIndex: null,
         promotionMove: null,
         botRequestId: get().botRequestId + 1,
+        redoStack: [],
+        result: null,
+        review: NO_REVIEW,
       });
+    },
+
+    undo: () => {
+      const { matchActive, matchConfig, engine: eng, aiThinking, viewIndex } = get();
+      if (!matchActive || !matchConfig || viewIndex !== null) return;
+      const history = eng.moveHistory.map(m => m.san);
+      const mine = matchConfig.actualPlayerColor;
+      // Take back to the player's previous turn: their last move plus Aura's reply, if it came.
+      let remove = eng.turn === mine ? 2 : 1;
+      if (aiThinking) { botController?.abort(); remove = 1; }
+      // A player who is Black can never take back Aura's opening move.
+      const firstOwnPly = mine === 'w' ? 0 : 1;
+      if (history.length - remove < firstOwnPly) return;
+      const removed = history.slice(history.length - remove);
+      eng.reset();
+      for (const san of history.slice(0, history.length - remove)) eng.makeMove(san);
+      const last = eng.moveHistory.at(-1);
+      set({ redoStack: [...get().redoStack, ...removed.reverse()], lastMove: last ? { from: last.from, to: last.to } : null,
+            selectedSquare: null, legalTargets: [], promotionMove: null, aiThinking: false, engineError: false,
+            botRequestId: get().botRequestId + 1, turnStartedAt: Date.now() });
+      get().syncFromEngine();
+    },
+
+    redo: () => {
+      const { matchActive, matchConfig, engine: eng, redoStack, aiThinking, viewIndex } = get();
+      if (!matchActive || !matchConfig || aiThinking || viewIndex !== null || !redoStack.length || eng.turn !== matchConfig.actualPlayerColor) return;
+      // Replay the player's move and, if it was taken back too, Aura's original reply.
+      const stack = [...redoStack];
+      const own = stack.pop()!;
+      if (!eng.makeMove(own)) { set({ redoStack: [] }); return; }
+      if (stack.length && eng.turn !== matchConfig.actualPlayerColor) {
+        if (!eng.makeMove(stack.pop()!)) stack.length = 0;
+      }
+      const last = eng.moveHistory.at(-1);
+      set({ redoStack: stack, lastMove: last ? { from: last.from, to: last.to } : null, selectedSquare: null, legalTargets: [], turnStartedAt: Date.now() });
+      get().syncFromEngine();
+      if (eng.isGameOver) get().checkGameOver();
+      else if (eng.turn !== matchConfig.actualPlayerColor) void get().requestBotMove();
+    },
+
+    resign: () => {
+      const { matchActive, matchConfig } = get();
+      if (!matchActive || !matchConfig) return;
+      botController?.abort();
+      const winner: PlayerColor = matchConfig.actualPlayerColor === 'w' ? 'b' : 'w';
+      set({ status: 'resigned', aiThinking: false, promotionMove: null, selectedSquare: null, legalTargets: [],
+            result: { winner, reason: 'resignation' }, botRequestId: get().botRequestId + 1 });
+      playGameEndSound();
+      get().checkGameOver();
+    },
+
+    requestReview: () => {
+      const { engine: eng, matchConfig, result, whiteTime, blackTime, review, botRequestId } = get();
+      if (!eng.moveHistory.length || !result || review.status === 'pending') return;
+      const gameId = botRequestId;   // a new game or reset changes this; late answers are then ignored
+      set({ review: { status: 'pending', data: null, error: '' } });
+      CoachAPI.reviewGame({
+        pgn: eng.pgn,
+        user_id: localStorage.getItem('aura_user_id') || 'default_user',
+        player_color: matchConfig?.actualPlayerColor === 'w' ? 'white' : 'black',
+        white_time_left: Math.floor(whiteTime),
+        black_time_left: Math.floor(blackTime),
+        outcome: result.winner === null ? 'draw' : result.winner === matchConfig?.actualPlayerColor ? 'win' : 'loss',
+        bot_rating: matchConfig?.botRating ?? null,
+      }).then((data: GameReview) => {
+        if (get().botRequestId === gameId) set({ review: { status: 'ready', data, error: '' } });
+      }).catch((e: unknown) => {
+        console.error('Game review failed', e);
+        if (get().botRequestId === gameId) set({ review: { status: 'error', data: null, error: e instanceof Error ? e.message : 'The review could not be completed.' } });
+      });
+    },
+
+    rematch: () => {
+      const config = get().matchConfig;
+      if (!config) { get().resetGame(); return; }
+      get().startMatch({ timeControl: config.timeControl, playAs: config.playAs, botRating: config.botRating });
     },
 
     checkGameOver: () => {
       // Compute final times before stopping the clock
-      const { whiteTime, blackTime, turnStartedAt, currentTurn, engine: eng, matchConfig, status } = get();
+      const { whiteTime, blackTime, turnStartedAt, currentTurn, engine: eng, status } = get();
       const now = Date.now();
       const elapsed = turnStartedAt ? (now - turnStartedAt) / 1000 : 0;
       const finalWhite = currentTurn === 'w' ? Math.max(0, whiteTime - elapsed) : whiteTime;
       const finalBlack = currentTurn === 'b' ? Math.max(0, blackTime - elapsed) : blackTime;
 
-      set({ 
-        matchActive: false, 
+      const result = get().result ?? describeResult(status, currentTurn);
+      set({
+        matchActive: false,
         turnStartedAt: null,
         whiteTime: finalWhite,
         blackTime: finalBlack,
+        result,
+        redoStack: [],
       });
-      
-      const pgn = eng.pgn;
-      CoachAPI.reviewGame({
-        pgn,
-        user_id: localStorage.getItem('aura_user_id') || 'default_user',
-        player_color: matchConfig?.actualPlayerColor === 'w' ? 'white' : 'black',
-        white_time_left: Math.floor(finalWhite),
-        black_time_left: Math.floor(finalBlack),
-        outcome: status === 'draw' || status === 'stalemate'
-          ? 'draw'
-          : (currentTurn === matchConfig?.actualPlayerColor ? 'loss' : 'win'),
-        bot_rating: matchConfig?.botRating ?? null,
-      }).catch(e => console.error('Game persistence failed', e));
+
+      // A game with no moves (resigned or left straight away) is not saved for review.
+      if (!eng.moveHistory.length) return;
+      get().requestReview();
     },
 
     handleTimeout: () => {

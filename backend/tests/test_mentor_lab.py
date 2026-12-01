@@ -15,9 +15,10 @@ def client(tmp_path, monkeypatch):
     telemetry.initialize()
     monkeypatch.delenv('MENTOR_ALLOW_MAINTENANCE', raising=False)
     monkeypatch.delenv('MENTOR_ADMIN_TOKEN', raising=False)
+    monkeypatch.setenv('AURA_ADMIN_TOKEN', 'a' * 40)
     app = FastAPI()
     app.include_router(router)
-    return TestClient(app)
+    return TestClient(app, headers={'X-Admin-Token': 'a' * 40})
 
 
 def test_empty_is_not_fake_zero_latency(client):
@@ -83,7 +84,7 @@ def test_maintenance_disabled_token_confirmation_and_audit(client, monkeypatch):
     body = {'action':'clear','confirmation':'CLEAR ALL CACHES'}
     assert client.post('/api/mentor/maintenance',json=body).status_code == 403
     monkeypatch.setenv('MENTOR_ALLOW_MAINTENANCE','1')
-    monkeypatch.setenv('MENTOR_ADMIN_TOKEN','x'*40)
+    monkeypatch.setenv('MENTOR_ADMIN_TOKEN','x'*40)  # maintenance keeps its own token on top of lab access
     assert client.post('/api/mentor/maintenance',json=body,headers={'X-Mentor-Token':'wrong'}).status_code == 403
     assert client.post('/api/mentor/maintenance',json={**body,'confirmation':'clear'},headers={'X-Mentor-Token':'x'*40}).status_code == 422
     with database.get_connection() as c:

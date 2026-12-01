@@ -13,6 +13,7 @@ from training import learn_curriculum as curriculum
 from training import tier_progress
 
 from training.skill_registry import PACKS as SKILLS
+from services.lab_trace import record_decision
 
 def catalog(user):
     base.setup()
@@ -166,6 +167,7 @@ def generate(state):
     for row in database.query_all('SELECT state FROM improve_sessions WHERE user_id=?',(state['user_id'],)):
         used.update(json.loads(row['state']).get('seen',[]))
     deadline=time.monotonic()+45
+    search_started=time.monotonic(); checked=0
     with base.managed_engine() as engine:
         # Basic examples use the existing legal constructor. Rich positions come
         # from legal history, then must pass a concrete engine-line motif test.
@@ -176,6 +178,7 @@ def generate(state):
         minimum_pieces = 3 if varied_mates or kind == "endgame" else 12 + int(challenge*3)
         for board, curriculum_key in source:
             if time.monotonic()>deadline: break
+            checked+=1
             if base.canonical(board) in used: continue
             if level>=3 and len(board.piece_map()) < minimum_pieces: continue
             if level<=2 and not any(base.theme_matches(board,m,kind) for m in board.legal_moves): continue
@@ -224,6 +227,18 @@ def generate(state):
             answers=[chess.square_name(s) for s in shown.attacks(first.to_square) if shown.color_at(s)==shown.turn and shown.piece_type_at(s) in [chess.KING,chess.QUEEN,chess.ROOK]] if kind=='fork' else [chess.square_name(first.to_square)]
             state['exercise']['checkpoint']={'answers':answers,'found':[], 'passed':False,
                 'question':'Select two valuable pieces the knight attacks.' if kind=='fork' else 'Select the square where the first teaching move lands.'}
+            line=[]; replay=board.copy()
+            for m in pv[:6]:
+                if m not in replay.legal_moves: break
+                line.append(replay.san(m)); replay.push(m)
+            record_decision(state['user_id'], 'exercise_selected', {
+                'skill': kind, 'level': level, 'fen': board.fen(), 'family': family, 'review_mode': state.get('review_mode'),
+                'engine_line': line, 'skill_move_at_ply': distance, 'guided_example': bool(state['exercise'].get('guided_start')),
+                'lesson_first': state['exercise']['phase'] == 'demo', 'positions_checked': checked,
+                'search_seconds': round(time.monotonic()-search_started, 2),
+                'why': (f'Engine line plays the {SKILLS[kind]["name"].lower()} idea at your move {distance}; position not seen before by this player; '
+                        f'structure family {family}' + (' (a new structure was required for stage variety)' if level in (2, 3) else '') + '.')},
+                session_id=state['id'], exercise_id=state['exercise']['id'])
             return
     raise ValueError('No fresh position meeting this level’s skill and complexity checks was found. Retry to search again; your progress is saved.')
 
@@ -259,7 +274,7 @@ def public(state):
         count = min(required, count)
         result['stage_progress'] = dict(ready=tiers[tier-1]['completed'], percent=round(100*count/required),
             summary=f'{count} of {required} different positions solved independently.',
-            detail=('Guided examples and requested move help are practice. Finish a fresh board without move help to earn credit.' if ex.get('guided_start') or ex.get('hints') else 'Self-correction after a wrong move can still earn credit. Solve distinct positions without move help.'), items=[dict(key='structures',label='Position structures',completed=count,required=required)])
+            detail=('Guided examples and boards where Aura showed the move are practice. Questions and clues are free.' if ex.get('guided_start') or ex.get('hints') else 'Self-correction after a wrong move can still earn credit. Solve distinct positions without move help.'), items=[dict(key='structures',label='Position structures',completed=count,required=required)])
     result['tiers'] = tiers
     result['tier'] = max(1, state['level'] - 1)
     return result
@@ -310,8 +325,15 @@ def finish(state,success):
     if state.get('version') == 2 and (ex['opportunities'] or independent):
         tier_progress.record(state, independent)
     before_progress = curriculum.progress(state) if state.get('version') != 2 else None
+    support = 'move_shown' if (ex['hints'] or ex['revealed']) else 'guided_example' if ex.get('guided_start') else 'none'
     record = {'outcome':result,'level':state['level'],'game_result':ex.get('game_result'),
-              'exercise_id':ex['id'], 'position_key':base.canonical(chess.Board(ex['initial_fen'])), 'family':ex['family']}
+              'exercise_id':ex['id'], 'position_key':base.canonical(chess.Board(ex['initial_fen'])), 'family':ex['family'],
+              'support':support, 'mistakes':ex.get('mistakes',0), 'completed_at':time.time()}
+    record_decision(state['user_id'], 'exercise_finished', {
+        'outcome': result, 'support': support, 'success': bool(success), 'independent': bool(independent), 'attempts': ex.get('attempts', 0),
+        'mistakes': ex.get('mistakes', 0), 'move_shown': bool(ex['hints'] or ex['revealed']), 'clues': ex.get('nudges', 0),
+        'tier': max(1, state['level']-1), 'tier_evidence_recorded': bool(state.get('version') == 2 and (ex['opportunities'] or independent)),
+        'mastery_observation_recorded': bool(ex['opportunities'])}, session_id=state['id'], exercise_id=ex['id'])
     if state['skill'] == 'mate' and state['level'] == 2:
         record['curriculum_key'] = curriculum.mate_key(ex)
     state['results'].append(record)
@@ -326,7 +348,7 @@ def finish(state,success):
             elif success and ex.get('guided_start'):
                 ex['feedback'] = 'Guided example complete. This board was marked as guided from the start; the next fresh board can earn independent credit.'
             elif success:
-                ex['feedback'] = 'Board completed with a clue, move suggestion, or revealed answer. Try a fresh board without move help to earn independent credit.'
+                ex['feedback'] = 'Board completed after Aura showed the move. Try a fresh board and find the move yourself to earn credit; questions and clues stay free.'
             elif ex['opportunities']:
                 ex['feedback'] = 'This board did not meet the skill goal. No independent credit was earned; try a fresh position.'
             if state['level'] in (2, 3):
@@ -464,6 +486,11 @@ def move(state,uci,fen,rid,active_seconds=None):
                 ex['feedback']=f'{notation}. Aura replies {response}. '+('Now secure the result.' if target else f'That sound move keeps a {SKILLS[kind]["name"].lower()} opportunity in reach. Reassess the board and continue your plan.')
                 if after.is_game_over(): finish(state,False)
                 elif ex['plies']>=20: finish(state,False)
+        record_decision(state['user_id'], 'player_move', {
+            'move': notation, 'fen_before': fen, 'evaluation_loss_cp': loss, 'used_skill': bool(target), 'opportunity_available': bool(available),
+            'skill_still_reachable_in_plies': future, 'accepted': not ex.get('reflection'), 'reflection_reason': (ex.get('reflection') or {}).get('reason'),
+            'reply': ex.get('last_move') if not ex.get('reflection') else None, 'board_finished': ex['complete']},
+            session_id=state['id'], exercise_id=ex['id'])
         if ex['complete'] and ex['achieved']:
             # Show the player why the idea works: their move, then the engine's best line.
             from training.learn_explain import explain
@@ -479,13 +506,19 @@ def tutor(state, question):
     standing = tier_progress.summary(state['user_id'], state['skill'])[tier - 1]
     state['_progress'] = {'stage': ['Learn the idea', 'Practise with guidance', 'Apply independently'][tier - 1],
                           'summary': f"{standing['solved']} of {standing['required']} {'games' if tier == 3 else 'positions'} credited in this stage.",
-                          'clues_used_on_this_board': state['exercise'].get('hints', 0),
-                          'rule': 'A board solved without asking for a clue or the move earns credit; concept questions are free.'}
+                          'clues_given_on_this_board': state['exercise'].get('nudges', 0),
+                          'move_shown_on_this_board': bool(state['exercise'].get('hints')),
+                          'rule': 'Questions, clues and checking your own ideas are free. A board only stops earning credit if Aura shows you the move.'}
     try:
         with base.managed_engine() as engine:
-            answer, effects, _ = respond(state, question, engine, analyze)
+            answer, effects, understood = respond(state, question, engine, analyze)
     finally:
         state.pop('_progress', None)
+    record_decision(state['user_id'], 'tutor_answer', {
+        'question': question, 'intent': understood['intent'], 'restated': understood['restated'], 'understood_by': understood.get('source'),
+        'moves_named': understood['moves'], 'answer_by': understood.get('answer_by'), 'rejected_drafts': understood.get('rejections', []),
+        'facts_used': understood.get('facts_keys', []), 'effects': effects, 'answer': answer},
+        session_id=state['id'], exercise_id=state['exercise']['id'])
     return answer, effects
 
 
@@ -587,14 +620,16 @@ def action(state,action,exercise_id,answer=''):
         if not answer.strip(): raise ValueError('Ask a question about this position.')
         text, effects = tutor(state, answer)
         if effects['hint']: ex['hints'] += 1
+        if effects.get('nudge'): ex['nudges'] = ex.get('nudges', 0) + 1
         if effects['revealed']: ex['revealed'] = True
         if effects['rings']: ex['rings'] = effects['rings']
         ex['messages'] += [{'role':'user','content':answer},{'role':'assistant','content':text}]
     elif action == 'hint':
         if ex['complete'] or ex['phase']!='practice' or ex.get('reflection'): raise ValueError('Finish the current coaching step first.')
-        ex['hints']+=1
-        text = base.CONCEPT_GUIDES[state['skill']]['steps'][min(ex['hints']-1,2)]
-        if ex['hints'] >= 3:
+        # Clues are free: they nudge toward the idea but never show the move, so credit is unaffected.
+        ex['nudges'] = ex.get('nudges', 0) + 1
+        text = base.CONCEPT_GUIDES[state['skill']]['steps'][min(ex['nudges']-1,2)]
+        if ex['nudges'] >= 3:
             with base.managed_engine() as engine:
                 board = chess.Board(ex['fen'])
                 move = analyze(engine,board)[0]['pv'][0]

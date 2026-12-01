@@ -26,7 +26,7 @@ export interface LearnSession {
   results: { outcome: string; level: number }[];
   exercise: {
     id: string; fen: string; initial_fen: string; player_color: 'w' | 'b'; phase: 'demo' | 'practice';
-    complete: boolean; feedback: string; guided_start?: boolean; attempts: number; hints: number; plies: number; achieved: boolean; pattern?: string;
+    complete: boolean; feedback: string; guided_start?: boolean; attempts: number; hints: number; nudges?: number; plies: number; achieved: boolean; pattern?: string;
     mode?: 'full_game'; game_result?: 'win' | 'loss' | 'draw' | 'ended' | null;
     skill_successes?: number; missed_opportunities?: number; opportunities?: number; move_history?: string[];
     rings?: string[]; last_move?: { from: string; to: string }; demo_index: number;

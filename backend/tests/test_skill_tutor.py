@@ -50,7 +50,7 @@ def test_check_rejects_leaks_and_invented_squares():
 def test_concept_question_is_free_and_never_reveals():
     answer, effects, understood = T.respond(state(), 'What is a fork?', Engine(), analyze)
     assert understood['intent'] == 'concept'
-    assert effects == {'hint': False, 'revealed': False, 'rings': None}
+    assert effects == {'hint': False, 'revealed': False, 'nudge': False, 'rings': None}
     assert 'f7' not in answer.lower()
 
 
@@ -76,9 +76,10 @@ def test_model_answer_is_used_when_it_follows_the_rules(monkeypatch):
     assert answer.startswith('A fork is one piece')
 
 
-def test_checking_the_answer_counts_as_a_clue_but_other_moves_do_not():
-    _, effects, understood = T.respond(state(), 'Is Nf7+ good?', Engine(), analyze)
-    assert understood['intent'] == 'move_check' and effects['hint']
+def test_checking_your_own_idea_is_always_free():
+    answer, effects, understood = T.respond(state(), 'Is Nf7+ good?', Engine(), analyze)
+    assert understood['intent'] == 'move_check' and not effects['hint'] and not effects['revealed']
+    assert 'nf7' in answer.lower()
     answer, effects, _ = T.respond(state(), 'What about Kg2?', Engine(), analyze)
     assert not effects['hint']
     assert 'kg2' in answer.lower() and 'f7' not in answer.lower()
@@ -92,10 +93,22 @@ def test_model_cannot_invent_moves_that_are_not_on_the_board(monkeypatch):
 
 
 def test_hint_escalates_from_idea_to_the_piece():
-    _, first, _ = T.respond(state(hints=0), 'Give me a clue', Engine(), analyze)
-    assert first['hint'] and first['rings'] is None
-    answer, second, _ = T.respond(state(hints=1), 'Another clue please', Engine(), analyze)
+    _, first, _ = T.respond(state(nudges=0), 'Give me a clue', Engine(), analyze)
+    assert first['nudge'] and not first['hint'] and first['rings'] is None
+    answer, second, _ = T.respond(state(nudges=1), 'Another clue please', Engine(), analyze)
+    assert second['nudge'] and not second['hint']
     assert second['rings'] == ['e5'] and 'knight' in answer.lower() and 'f7' not in answer.lower()
+
+
+def test_what_to_look_for_is_a_free_clue_not_move_help():
+    _, effects, understood = T.respond(state(), 'What should I look for in this position?', Engine(), analyze)
+    assert understood['intent'] == 'hint' and not effects['hint'] and not effects['revealed']
+
+
+def test_only_showing_the_move_makes_the_board_guided():
+    answer, effects, understood = T.respond(state(), 'Just tell me the move', Engine(), analyze)
+    assert understood['intent'] == 'solution'
+    assert effects['hint'] and effects['revealed'] and 'nf7+' in answer.lower()
 
 
 def test_finished_board_explains_freely():

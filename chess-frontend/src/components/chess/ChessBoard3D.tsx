@@ -112,6 +112,8 @@ interface ChessBoard3DProps {
   legalTargets?: string[];
   lastMove?: { from: string; to: string } | null;
   onSquareClick?: (square: string) => void;
+  /** Draw a–h / 1–8 on the frame (Play setting). */
+  showCoordinates?: boolean;
 }
 
 export const ChessBoard3D: React.FC<ChessBoard3DProps> = ({
@@ -122,6 +124,7 @@ export const ChessBoard3D: React.FC<ChessBoard3DProps> = ({
   legalTargets = [],
   lastMove,
   onSquareClick,
+  showCoordinates = true,
 }) => {
   const [annotatedSquares, setAnnotatedSquares] = React.useState<Set<string>>(new Set());
 
@@ -129,14 +132,16 @@ export const ChessBoard3D: React.FC<ChessBoard3DProps> = ({
   const engine = useGameStore(s => s.engine);
   const status = useGameStore(s => s.status);
   const currentTurn = useGameStore(s => s.currentTurn);
+  const viewIndex = useGameStore(s => s.viewIndex);
 
   // Find the checked king's square when in check/checkmate
   const checkedKingSquare = React.useMemo(() => {
-    if (status !== 'check' && status !== 'checkmate') return null;
+    // While replaying an earlier position the live check marker would be wrong.
+    if (viewIndex !== null || (status !== 'check' && status !== 'checkmate')) return null;
     const pieces = engine.getBoardPieces();
     const king = pieces.find(p => p.type === 'k' && p.color === currentTurn);
     return king?.square ?? null;
-  }, [status, currentTurn, engine]);
+  }, [status, currentTurn, engine, viewIndex]);
 
   const squares: React.ReactNode[][] = [[], [], []];
   const edges = [-4.55, -2.275, 2.275, 4.55];
@@ -220,14 +225,14 @@ export const ChessBoard3D: React.FC<ChessBoard3DProps> = ({
             <mesh position={[center, .025, 0]} material={FRAME_INNER_MAT} castShadow receiveShadow><boxGeometry args={[width, .035, 8.16]} /></mesh>
             {[-4.16, 4.16].map(z => <mesh key={z} position={[center,.052,z]} castShadow><boxGeometry args={[width,.012,.022]} /><meshStandardMaterial color="#b88b47" metalness={.7} roughness={.35}/></mesh>)}
             {cells}
-            {'abcdefgh'.split('').map((file, index) => {
+            {showCoordinates && 'abcdefgh'.split('').map((file, index) => {
               const x = index - 3.5;
               return x > edges[i] && x < edges[i + 1] ? <React.Fragment key={`file-${file}`}>
                 <FrameCoordinate text={file} x={x} z={4.36} />
                 <FrameCoordinate text={file} x={x} z={-4.36} flipped />
               </React.Fragment> : null;
             })}
-            {i !== 1 && Array.from({ length: 8 }, (_, rank) =>
+            {showCoordinates && i !== 1 && Array.from({ length: 8 }, (_, rank) =>
               <FrameCoordinate key={`rank-${rank}`} text={String(rank + 1)}
                 x={i === 0 ? -4.36 : 4.36} z={3.5 - rank} flipped={i === 2} />)}
           </group>

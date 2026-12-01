@@ -55,6 +55,10 @@ from api.learn_endpoints import router as learn_router
 app.include_router(learn_router)
 from api.mentor_endpoints import router as mentor_router
 app.include_router(mentor_router)
+from api.profile_endpoints import router as profile_router
+app.include_router(profile_router)
+from api.lab_endpoints import router as lab_router
+app.include_router(lab_router)
 
 import re
 from fastapi import Request

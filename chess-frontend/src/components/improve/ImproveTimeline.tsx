@@ -28,13 +28,13 @@ export function ImproveTimeline({ journey, session }: { journey: Journey; sessio
     kicker: practiseDone ? 'PRACTISE · DONE' : j.understand.done ? 'PRACTISE · YOU ARE HERE' : 'PRACTISE · AFTER THE LESSON',
     title: 'Practise on fresh boards',
     body: `${j.practise.solved} of ${j.practise.required} solved on your own${j.practise.assisted ? `, ${j.practise.assisted} with help` : ''} since this pattern was ${j.relapses ? 'last seen in a game' : 'found'}.`,
-    done: `you solve ${j.practise.required} fresh boards without asking for a clue or the move.` });
+    done: `you solve ${j.practise.required} fresh boards without Aura showing you the move. Questions and clues are free.` });
   for (let k = 0; k < j.practise.required; k++) {
     const solved = practiseDone || k < j.practise.solved;
     const now = !practiseDone && j.understand.done && k === j.practise.solved && ex.phase === 'practice' && !ex.complete;
     items.push({ id: `p${k}`, kind: 'dot', state: solved ? 'done' : now ? 'now' : 'todo', label: `Practice board ${k + 1}: ${solved ? 'solved' : now ? 'current' : 'to come'}`,
       kicker: `BOARD ${k + 1} OF ${j.practise.required} · ${solved ? 'SOLVED ON YOUR OWN' : now ? 'ON THE BOARD' : 'TO COME'}`, title: 'Fresh practice board',
-      body: solved ? 'Solved without move help.' : now ? 'Solve it without a clue to count it.' : 'A new engine-checked position with this pattern.' });
+      body: solved ? 'Solved on your own.' : now ? 'Find the move yourself to count it. Clues are free.' : 'A new engine-checked position with this pattern.' });
   }
 
   items.push({ id: 'g', kind: 'stage', no: 3, state: fixed ? 'done' : watching ? 'current' : 'locked', label: `Prove in your games, ${fixed ? 'done' : watching ? 'watching' : 'locked'}`,

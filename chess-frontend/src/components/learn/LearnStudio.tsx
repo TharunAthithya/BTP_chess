@@ -70,7 +70,7 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
     : credited ? { tone: 'success', title: progress?.ready ? 'Stage complete!' : outcome === 'self_corrected' ? 'Solved. You corrected yourself.' : 'Solved! Credited.',
         text: progress?.ready ? `You have finished ${stage.title}. The next stage is unlocked.` : tierState ? `${Math.min(tierState.required, tierState.solved)} of ${tierState.required} positions credited for this stage.` : 'This board counts toward your stage.' }
     : ex.guided_start && ex.achieved ? { tone: 'success', title: 'Guided example solved!', text: 'This first board is a guided example. Credit starts on the next fresh board.' }
-    : outcome === 'assisted' ? { tone: 'support', title: 'Solved with help', text: 'A clue or move help was used, so this board is practice only. Solve the next one on your own to earn credit.' }
+    : outcome === 'assisted' ? { tone: 'support', title: 'Solved with help', text: 'Aura showed you the move, so this board is practice only. Questions and clues stay free; find the move yourself next time to earn credit.' }
     : { tone: 'miss', title: 'Not solved this time', text: 'No credit lost. Earlier credits are kept. Try a fresh position.' };
   const reflectionPending = !!ex.reflection && !ex.reflection.response;
   const canChat = !ex.complete && !ex.reflection;
@@ -191,7 +191,7 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
               : ex.reflection ? <button className="lx-tool is-primary" disabled={!!busy} onClick={() => onAction('retry')}>Return the piece and try again</button>
               : <>
                 <button className="lx-tool is-hint" disabled={!!busy} onClick={() => onAction('hint')}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z" /></svg>Clue{ex.hints ? ` · ${ex.hints} used` : ''}</button>
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z" /></svg>Clue{ex.nudges ? ` · ${ex.nudges} given` : ''}</button>
                 <button className="lx-tool" aria-expanded={typing} onClick={() => setTyping(v => !v)}>Type a move</button>
                 <span className="lx-toolbar-sep" aria-hidden="true" />
                 <button className="lx-tool is-muted" disabled={!!busy} onClick={() => onAction('end')}>{ex.pattern ? 'Skip position (no credit)' : ex.mode === 'full_game' ? 'End game' : 'End attempt'}</button>
@@ -226,7 +226,7 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
             <button aria-label="Send message to Aura" disabled={!!busy || !input.trim()}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
           </form> : <p className="lx-chat-note">{ex.reflection ? 'Answer the reflection on the board to continue the conversation.' : 'Start the next board to keep chatting.'}</p>}
-          {canChat && !teaching && <p className="lx-chat-note">Concept questions are free. Asking for a clue or a move marks this board as guided practice.</p>}
+          {canChat && !teaching && <p className="lx-chat-note">Questions, clues and checking your own ideas are free. The board only becomes guided practice if you ask Aura to show you the move.</p>}
         </div>
       </aside> : <button className="lx-chat-fab" onClick={() => setChatOpen(true)}>
         <span className="lx-avatar" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16v11H8l-4 4z" /></svg></span>

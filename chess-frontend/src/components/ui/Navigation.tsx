@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-const navLinks = ['PLAY', 'LEARN', 'IMPROVE', 'MENTOR'];
+const navLinks = ['PLAY', 'LEARN', 'IMPROVE', 'LAB'];
 
 export const Navigation: React.FC = () => {
   const [hovered, setHovered] = useState(false);
@@ -42,12 +42,12 @@ export const Navigation: React.FC = () => {
         >
           {navLinks.map((link) => (
             <a href={`#${link.toLowerCase()}`} key={link}>
-              {link === 'MENTOR' ? 'MENTOR LAB' : link}
+              {link === 'LAB' ? 'DEV LAB' : link}
             </a>
           ))}
         </div>
       </div>
-      <div className="landing-nav-profile">
+      <a className="landing-nav-profile" href="#profile" aria-label="Your profile">
         <svg
           width="16"
           height="16"
@@ -61,7 +61,7 @@ export const Navigation: React.FC = () => {
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
           <circle cx="12" cy="7" r="4"></circle>
         </svg>
-      </div>
+      </a>
     </nav>
   );
 };

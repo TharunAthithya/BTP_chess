@@ -49,7 +49,9 @@ def managed_engine():
     
     engine = chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH))
     try:
-        yield engine
+        # Every analyse() call is recorded for the Developer Lab's engine view.
+        from services.lab_trace import InstrumentedEngine
+        yield InstrumentedEngine(engine)
     finally:
         engine.quit()
 

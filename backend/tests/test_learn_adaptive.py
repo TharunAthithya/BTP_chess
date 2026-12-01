@@ -97,7 +97,7 @@ def test_concept_question_does_not_spend_hint_or_reveal_move(isolated):
 def test_hints_reveal_no_solution_and_do_not_advance(isolated,engine):
     s=state();base.save(s)
     service.action(s,'hint','exercise')
-    assert s['exercise']['hints']==1 and not s['results']
+    assert s['exercise']['nudges']==1 and s['exercise']['hints']==0 and not s['results']
     with pytest.raises(ValueError):service.action(s,'next','exercise')
     with pytest.raises(ValueError):service.action(s,'hint','stale')
 
@@ -129,7 +129,7 @@ def test_move_request_without_a_verified_skill_move_declines(isolated, engine):
     response = service.action(s, 'chat', 'exercise', 'Which move should I play?')
     answer = response['exercise']['messages'][-1]['content']
     assert 'cannot verify a sound move' in answer
-    assert not s['exercise']['revealed'] and s['exercise']['hints'] == 1
+    assert not s['exercise']['revealed'] and s['exercise']['hints'] == 0
 
 
 def test_move_request_reveals_only_the_verified_skill_move(isolated, engine):

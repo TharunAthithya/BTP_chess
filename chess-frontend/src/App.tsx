@@ -1,6 +1,6 @@
 import React, { useRef, Suspense, Component, useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
 import { LandingPage } from './components/landing/LandingPage';
@@ -11,7 +11,9 @@ import { useCinematicStore } from './store/cinematicStore';
 import { CinematicState } from './types/cinematic.types';
 import { boardTheme } from './theme';
 import { useGameStore } from './store/gameStore';
-import { MentorLab } from './components/mentor/MentorLab';
+import { DevLab } from './components/lab/DevLab';
+import { ProfilePage } from './components/profile/ProfilePage';
+import { usePlaySettings } from './store/playSettings';
 import { ImprovePage } from './components/improve/ImprovePage';
 import { LearnPage } from './components/learn/LearnPage';
 
@@ -79,6 +81,24 @@ function LandingWorld({ groupRef }: { groupRef: React.MutableRefObject<THREE.Gro
   );
 }
 
+// ─── Camera view setting (angled table or top-down) ───────────
+/** Eases the seated camera between the intro's angled view and a top-down view, only while playing. */
+function PlayCameraView() {
+  const view = usePlaySettings(s => s.view);
+  const playing = useCinematicStore(s => s.state === CinematicState.PLAYING);
+  const camera = useThree(s => s.camera);
+  useFrame((_, dt) => {
+    if (!playing) return;
+    const seated = boardTheme.camera.SEATED_POSITION;
+    const target = view === 'top' ? { y: 13, z: 0.6, rx: -1.52 } : { y: seated[1], z: seated[2], rx: boardTheme.camera.SEATED_ROTATION_X };
+    const dy = target.y - camera.position.y, dz = target.z - camera.position.z, dr = target.rx - camera.rotation.x;
+    if (Math.abs(dy) + Math.abs(dz) + Math.abs(dr) < 1e-3) return;
+    const k = 1 - Math.exp(-5 * dt);
+    camera.position.y += dy * k; camera.position.z += dz * k; camera.rotation.x += dr * k;
+  });
+  return null;
+}
+
 // ─── Full 3-D scene ───────────────────────────────────────────
 interface SceneProps {
   landingRef: React.MutableRefObject<THREE.Group | null>;
@@ -93,6 +113,7 @@ function Scene({ landingRef, chessRef, matRef, pieceMap }: SceneProps) {
   });
   return (
     <>
+      <PlayCameraView />
       {/* Global ambient */}
       <ambientLight intensity={boardTheme.environment.ambientIntensity} color={boardTheme.environment.ambientLight} />
       {/* Global key */}
@@ -202,5 +223,5 @@ export default function App() {
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
-  return <ErrBound>{route === '#learn' ? <LearnPage /> : route === '#mentor' ? <MentorLab /> : route === '#improve' ? <ImprovePage /> : <PlayExperience />}</ErrBound>;
+  return <ErrBound>{route === '#learn' ? <LearnPage /> : route === '#lab' || route === '#mentor' ? <DevLab /> : route === '#profile' ? <ProfilePage /> : route === '#improve' ? <ImprovePage /> : <PlayExperience />}</ErrBound>;
 }

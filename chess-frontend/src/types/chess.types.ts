@@ -73,4 +73,5 @@ export interface ChessMove {
   promotion?: string;
 }
 
-export type GameStatus = 'idle' | 'active' | 'check' | 'checkmate' | 'stalemate' | 'draw' | 'timeout';
+export type GameStatus = 'idle' | 'active' | 'check' | 'checkmate' | 'stalemate' | 'draw' | 'timeout' | 'resigned';
+export const FINISHED: GameStatus[] = ['checkmate', 'stalemate', 'draw', 'timeout', 'resigned'];

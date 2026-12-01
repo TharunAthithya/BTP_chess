@@ -1,10 +1,13 @@
 from typing import Literal
-from fastapi import APIRouter, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 from services import mentor_lab
 
-router = APIRouter(prefix='/api/mentor', tags=['Mentor Lab'])
+from api.lab_endpoints import require_admin
+
+# The Mentor Lab endpoints are internal testing views: they now need the same administrator token as the Developer Lab.
+router = APIRouter(prefix='/api/mentor', tags=['Mentor Lab'], dependencies=[Depends(require_admin)])
 
 
 @router.get('/snapshot')

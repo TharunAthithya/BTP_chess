@@ -1,4 +1,8 @@
 import type { GameStatus } from '../types/chess.types';
+import { usePlaySettings } from '../store/playSettings';
+
+const soundOn = () => usePlaySettings.getState().sound;
+const moveSoundsOn = () => soundOn() && usePlaySettings.getState().moveSounds;
 
 let audioContext: AudioContext | null = null;
 
@@ -12,6 +16,7 @@ function context() {
 }
 
 function tone(frequency: number, duration: number, volume: number, type: OscillatorType = 'sine', delay = 0) {
+  if (!soundOn()) return;
   const ctx = context();
   if (!ctx) return;
   const start = ctx.currentTime + delay;
@@ -39,6 +44,7 @@ export function stopBoardUnfoldSound() {
 }
 
 export function playBoardUnfoldSound(duration = 2.1) {
+  if (!soundOn()) return;
   const ctx = context();
   if (!ctx) return;
   stopBoardUnfoldSound();
@@ -79,15 +85,18 @@ export function playBoardUnfoldSound(duration = 2.1) {
 }
 
 export function playMoveSound() {
+  if (!moveSoundsOn()) return;
   tone(175, 0.075, 0.14, 'triangle');
 }
 
 export function playCaptureSound() {
+  if (!moveSoundsOn()) return;
   tone(105, 0.14, 0.22, 'sine');
   tone(62, 0.16, 0.13, 'triangle', 0.015);
 }
 
 export function playCheckSound() {
+  if (!moveSoundsOn()) return;
   tone(523.25, 0.28, 0.12, 'sine');
   tone(659.25, 0.28, 0.10, 'sine', 0.035);
 }
@@ -104,7 +113,7 @@ export function playIllegalMoveSound() {
 }
 
 export function playMoveOutcome(move: { captured?: string }, status: GameStatus) {
-  if (status === 'checkmate' || status === 'stalemate' || status === 'draw' || status === 'timeout') playGameEndSound();
+  if (status === 'checkmate' || status === 'stalemate' || status === 'draw' || status === 'timeout' || status === 'resigned') playGameEndSound();
   else if (status === 'check') playCheckSound();
   else if (move.captured) playCaptureSound();
   else playMoveSound();

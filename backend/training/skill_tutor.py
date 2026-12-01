@@ -71,7 +71,7 @@ def parse_moves(text, board):
 
 def understand(question, history, board, context):
     """Ask the model what the player means; fall back to rules when the model is unavailable."""
-    fallback = {'intent': heuristic_intent(question, board), 'restated': question.strip(), 'moves': [board.san(m) for m in parse_moves(question, board)]}
+    fallback = {'intent': heuristic_intent(question, board), 'restated': question.strip(), 'moves': [board.san(m) for m in parse_moves(question, board)], 'source': 'rules'}
     data = _generate(
         'Classify a chess student\'s message to their tutor. Intents: concept (how the skill/idea works in general), '
         'position (about pieces, threats or plans on the current board), move_check (whether a specific move they name is good '
@@ -92,7 +92,7 @@ def understand(question, history, board, context):
     legal = [board.san(m) for m in parse_moves(' '.join(parsed.moves) + ' ' + question, board)]
     if intent == 'move_check' and not legal:
         intent = 'position'
-    return {'intent': intent, 'restated': parsed.restated.strip()[:300] or question.strip(), 'moves': legal}
+    return {'intent': intent, 'restated': parsed.restated.strip()[:300] or question.strip(), 'moves': legal, 'source': 'model'}
 
 
 # ── 2. Ground ─────────────────────────────────────────────────────────────────────────────────
@@ -176,6 +176,9 @@ def _generate(prompt, schema=None, temperature=0.2, max_tokens=320):
     key = os.environ.get('GEMINI_API_KEY', '').strip()
     if not key or key == 'your_gemini_api_key_here':
         return None
+    import time
+    from services.mentor_telemetry import record
+    started, outcome = time.perf_counter(), 'error'
     try:
         from google import genai
         from google.genai import types
@@ -183,10 +186,14 @@ def _generate(prompt, schema=None, temperature=0.2, max_tokens=320):
                                              **({'response_mime_type': 'application/json', 'response_schema': schema} if schema else {}))
         client = genai.Client(api_key=key, http_options={'timeout': 15000})  # keep a reference: the SDK closes unreferenced clients
         response = client.models.generate_content(model=os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash-lite'), contents=prompt, config=config)
-        return (response.text or '').strip() or None
+        text = (response.text or '').strip() or None
+        outcome = 'success' if text else 'empty'
+        return text
     except Exception as error:  # Network, quota or model errors must never break a lesson.
         log.warning('Tutor language service unavailable: %s', type(error).__name__)
         return None
+    finally:
+        record('language_model', outcome, (time.perf_counter() - started) * 1000)
 
 
 def forbidden_tokens(board, move):
@@ -221,7 +228,7 @@ GUIDANCE = {
 }
 
 
-def compose(understood, question, facts, allowed_squares, forbidden, fallback):
+def compose(understood, question, facts, allowed_squares, forbidden, fallback, meta=None):
     prompt = ('You are Aura, a warm, precise chess tutor. Answer the student\'s actual question first, in plain English, in 2 to 4 short '
               'sentences (under 80 words), no headings or bullet points. Use ONLY the supplied facts for any claim about pieces, squares, moves or '
               'evaluation; if the facts do not cover something, say you cannot verify it. ' + GUIDANCE[understood['intent']] +
@@ -232,15 +239,26 @@ def compose(understood, question, facts, allowed_squares, forbidden, fallback):
                                                 'facts': facts}) + feedback)
         problem = check(answer, allowed_squares, forbidden)
         if not problem:
+            if meta is not None:
+                meta['answer_by'] = 'model'
             return answer
+        if meta is not None and answer:
+            meta.setdefault('rejections', []).append(problem)
         feedback = f'\nYour previous draft was rejected because it {problem}. Rewrite it within the rules.'
+    if meta is not None:
+        meta['answer_by'] = 'verified fallback'
     return fallback
 
 
 # ── Orchestration ─────────────────────────────────────────────────────────────────────────────
 
 def respond(state, question, engine, analyze):
-    """Return (answer, effects). effects: {'hint': bool, 'revealed': bool, 'rings': [...]} for the caller to apply."""
+    """Return (answer, effects, understood).
+
+    effects = {'hint': bool, 'revealed': bool, 'nudge': bool, 'rings': [...]}. Only an answer that shows the
+    move sets 'hint' (the board then becomes guided practice). Ideas, clues and checking a move the player is
+    considering are free; clues set 'nudge' so the next clue can be more specific.
+    """
     from training.improve_service import CONCEPT_GUIDES
     from training.skill_registry import PACKS
     ex = state['exercise']
@@ -274,7 +292,7 @@ def respond(state, question, engine, analyze):
     if progress:
         facts['progress'] = progress
 
-    effects = {'hint': False, 'revealed': False, 'rings': None}
+    effects = {'hint': False, 'revealed': False, 'nudge': False, 'rings': None}
     protect = not teaching and not ex.get('complete') and ex.get('mode') != 'full_game'
     answer_move = solution(engine, analyze, board, kind) if protect and not board.is_game_over() else None
     forbidden = forbidden_tokens(board, answer_move) if protect else set()
@@ -284,13 +302,8 @@ def respond(state, question, engine, analyze):
     if intent in ('move_check', 'my_move') and moves:
         checked = [what_if(engine, analyze, board, m, player, kind) for m in moves[:2]]
         facts['checked_moves'] = checked
-        named = {board.san(m) for m in moves}
-        if answer_move is not None and board.san(answer_move) in named:
-            # Confirming the answer is move help: count it, and let the reply talk about it.
-            effects['hint'] = True
-            forbidden = set()
-        else:
-            forbidden -= {t.lower() for m in moves for t in (board.san(m), m.uci(), chess.square_name(m.to_square))}
+        # Validating the player's own idea is free; they named the move, so the reply may discuss it.
+        forbidden -= {t for m in moves for t in forbidden_tokens(board, m)}
         first = checked[0]
         fallback = f"{first['move']} is {first['verdict']}." + (f" The opponent's best reply is {first['opponent_best_reply']}." if first.get('opponent_best_reply') else '')
     elif intent == 'solution' and protect and answer_move is not None:
@@ -300,13 +313,13 @@ def respond(state, question, engine, analyze):
         forbidden = set()
         fallback = f"The verified move is {board.san(answer_move)}. It counts as guided practice, so try the next board on your own."
     elif intent == 'solution' and protect:
-        effects['hint'] = True
+        # Nothing is revealed, so nothing is counted.
         facts['note'] = 'No sound move that uses this skill could be verified on this board.'
         fallback = ('I cannot verify a sound move that uses this skill on this board, so I will not suggest an unrelated move. '
                     + guide['steps'][0])
     elif intent == 'hint' and protect:
-        effects['hint'] = True
-        level = min(ex.get('hints', 0), 2)
+        effects['nudge'] = True
+        level = min(ex.get('nudges', 0), 2)
         clue = {'level': level + 1, 'clue': guide['steps'][level]}
         if level >= 1 and answer_move is not None:
             clue['piece_to_look_at'] = _name(board, answer_move.from_square)
@@ -328,5 +341,6 @@ def respond(state, question, engine, analyze):
     allowed = set(SQUARE.findall(json.dumps(facts).lower())) | set(SQUARE.findall(question.lower()))
     if fallback and check(fallback, allowed, forbidden):
         fallback = guide['habit']
-    answer = compose(understood, question, facts, allowed, forbidden, fallback)
+    understood['facts_keys'] = sorted(facts)
+    answer = compose(understood, question, facts, allowed, forbidden, fallback, meta=understood)
     return answer, effects, understood
