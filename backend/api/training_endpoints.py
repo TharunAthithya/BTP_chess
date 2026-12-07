@@ -1,6 +1,8 @@
 import logging
 from typing import Dict, Any, List
-from fastapi import APIRouter, HTTPException, Header, Depends
+from fastapi import APIRouter, HTTPException, Header, Depends, Request
+from api.auth import resolve_token
+from api.lab_endpoints import require_admin
 
 import database
 from training.weakness_repository import get_all_weaknesses, get_weakness, create_weakness
@@ -12,11 +14,15 @@ logger = logging.getLogger("training_endpoints")
 router = APIRouter(prefix="/api/training", tags=["Adaptive Training"])
 
 
-def get_current_user(x_user_id: str = Header(..., alias="X-User-Id")) -> str:
-    """Dependency to extract user ID from headers."""
-    if not x_user_id:
-        raise HTTPException(status_code=401, detail="X-User-Id header missing")
-    return x_user_id
+def get_current_user(request: Request, x_user_id: str = Header(default="", alias="X-User-Id"),
+                     authorization: str = Header(default="")) -> str:
+    """Resolve identity from a revocable session. The header is only a consistency check."""
+    account = resolve_token(authorization[7:]) if authorization.startswith("Bearer ") else None
+    if not account:
+        raise HTTPException(401, "Please log in.")
+    if x_user_id and x_user_id != account["id"]:
+        raise HTTPException(403, "This is another player's account.")
+    return account["id"]
 
 
 @router.get("/weaknesses", response_model=List[Dict[str, Any]])
@@ -153,7 +159,7 @@ async def api_get_hint(session_id: str, user_id: str = Depends(get_current_user)
     hint_text = f"Consider moving your {piece}. Look carefully at the squares it controls."
     return {"hint": hint_text}
 
-@router.post("/test-inject-weakness")
+@router.post("/test-inject-weakness", dependencies=[Depends(require_admin)])
 async def api_test_inject_weakness(user_id: str = Depends(get_current_user)):
     """TEST ONLY: Injects a fake weakness to build the E2E without playing a whole bad game."""
     w_id = create_weakness(user_id, "Tactical Awareness", "Missed Knight Fork", "HIGH")

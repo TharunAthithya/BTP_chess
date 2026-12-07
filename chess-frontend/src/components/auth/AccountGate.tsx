@@ -9,6 +9,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -49,11 +50,13 @@ export function AccountGate({ children }: { children: ReactNode }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setBusy(true);
     try {
-      const user = await authRequest(mode, { username: username.trim(), password });
+      const user = await authRequest(mode, { username: username.trim(), password,
+        ...(isSignup ? { invite_code: inviteCode.trim() } : {}) });
       saveAccount(user);
       setAccount(user);
       setMode('login');
       setPassword('');
+      setInviteCode('');
       setShowPassword(false);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Please retry.'); }
     finally { setBusy(false); }
@@ -112,6 +115,12 @@ export function AccountGate({ children }: { children: ReactNode }) {
                 </div>
                 {isSignup && <small id="auth-password-hint">Use at least 10 characters.</small>}
               </div>
+              {isSignup && <div className="auth-field">
+                <label htmlFor="auth-invite">Invitation code</label>
+                <input id="auth-invite" value={inviteCode} maxLength={200} readOnly={busy}
+                  placeholder="Code shared by your host" autoComplete="off"
+                  onChange={event => setInviteCode(event.target.value)} />
+              </div>}
               {error && <p className="auth-error" role="alert">{error}</p>}
               <button type="submit" className="auth-primary" disabled={busy}>
                 {busy ? (isSignup ? 'Creating account…' : 'Signing in…') : (isSignup ? 'Create account' : 'Sign in')}

@@ -1,6 +1,9 @@
 import logging
 import os
 import uuid
+import threading
+import time
+from collections import deque
 from typing import Optional, List, Dict, Any
 
 from fastapi import FastAPI, HTTPException, status
@@ -18,6 +21,7 @@ from analysis.game_review import parse_pgn_or_moves, analyze_game_moves, compute
 from analysis.turning_points import detect_turning_points
 from analysis.training_coach import handle_training_chat, explain_all_candidate_moves
 from coaching.gemini_coach import generate_coaching_explanation, generate_game_review_summaries
+from services.engine_runtime import EngineUnavailable, EngineBusy
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -34,13 +38,7 @@ origins = [origin.strip() for origin in os.environ.get(
     "AURA_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
 ).split(",") if origin.strip()]
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
 
 from api.history_endpoints import router as history_router
 app.include_router(auth_router)
@@ -63,6 +61,50 @@ import re
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+analysis_slot = threading.BoundedSemaphore(1)
+auth_slot = threading.BoundedSemaphore(1)
+auth_attempts = deque()
+auth_lock = threading.Lock()
+
+
+async def request_body_budget(request: Request, call_next):
+    if request.method in ("POST", "PUT", "PATCH"):
+        chunks = []
+        size = 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > 256 * 1024:
+                return JSONResponse(status_code=413, content={"detail": "Request exceeds the beta's 256 KiB limit."})
+            chunks.append(chunk)
+        request._body = b"".join(chunks)
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def authentication_budget(request: Request, call_next):
+    if request.method != "POST" or request.url.path not in ('/api/auth/login', '/api/auth/signup'):
+        return await call_next(request)
+    with auth_lock:
+        now = time.monotonic()
+        while auth_attempts and auth_attempts[0] < now - 60:
+            auth_attempts.popleft()
+        if len(auth_attempts) >= 30:
+            return JSONResponse(status_code=429, content={"detail": "Too many sign-in attempts. Please wait a minute."},
+                                headers={"Retry-After": "60"})
+        auth_attempts.append(now)
+    if not auth_slot.acquire(blocking=False):
+        return JSONResponse(status_code=503, content={"detail": "Sign-in is busy. Please retry shortly."},
+                            headers={"Retry-After": "2"})
+    try:
+        return await call_next(request)
+    finally:
+        auth_slot.release()
+
+
+@app.exception_handler(EngineUnavailable)
+async def engine_unavailable(request, error):
+    return JSONResponse(status_code=503, content={"detail": str(error)}, headers={"Retry-After": "2"})
+
 @app.middleware("http")
 async def security_boundary_middleware(request: Request, call_next):
     path = request.url.path
@@ -83,6 +125,7 @@ async def security_boundary_middleware(request: Request, call_next):
         if not account:
             return JSONResponse(status_code=401, content={'detail': 'Please log in.'})
         player_id = account['id']
+        request.state.user_id = player_id
         header_id = request.headers.get('X-User-Id')
         match = re.search(r'/api/players?/([^/]+)', path)
         if (header_id and header_id != player_id) or (match and match.group(1) != player_id):
@@ -96,7 +139,22 @@ async def security_boundary_middleware(request: Request, call_next):
             if isinstance(body, dict) and any(body.get(key) not in (None, player_id)
                                                 for key in ('user_id', 'player_id')):
                 return JSONResponse(status_code=403, content={'detail': 'This is another player’s account.'})
-    return await call_next(request)
+            if isinstance(body, dict):
+                # Legacy handlers have shared default IDs. Bind omitted IDs to this session.
+                body.update(user_id=player_id, player_id=player_id)
+                import json
+                request._body = json.dumps(body).encode()
+    needs_slot = request.method == "POST" and path.startswith((
+        '/api/ai/', '/api/analyze-move', '/api/review-game',
+        '/api/learning/', '/api/learn/', '/api/improve/', '/api/training/'))
+    if needs_slot and not analysis_slot.acquire(blocking=False):
+        return JSONResponse(status_code=503, content={"detail": "Analysis is busy. Please retry shortly."},
+                            headers={"Retry-After": "2"})
+    try:
+        return await call_next(request)
+    finally:
+        if needs_slot:
+            analysis_slot.release()
 
 
 
@@ -125,6 +183,8 @@ def get_ai_move_endpoint(request: AIMoveRequest):
             user_id=request.user_id or "default_user"
         )
         return result
+    except EngineUnavailable as error:
+        raise HTTPException(503, str(error), headers={"Retry-After": "2"}) from error
     except Exception as exc:
         logger.exception("Unexpected error in AI move endpoint")
         raise HTTPException(
@@ -167,6 +227,8 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Chess engine service is temporarily misconfigured (missing executable)."
         )
+    except EngineUnavailable as error:
+        raise HTTPException(503, str(error), headers={"Retry-After": "2"}) from error
     except RuntimeError as run_err:
         logger.error(f"Stockfish execution failure: {run_err}")
         raise HTTPException(
@@ -273,6 +335,8 @@ def analyze_and_coach(request: AnalyzeMoveRequest):
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="AI coach returned an invalid response structure."
         )
+    except EngineUnavailable as error:
+        raise HTTPException(503, str(error), headers={"Retry-After": "2"}) from error
     except RuntimeError as run_err:
         err_msg = str(run_err)
         logger.error(f"Gemini API failure: {err_msg}")
@@ -384,6 +448,8 @@ def review_game(request: GameReviewRequest):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(val_err)
         )
+    except EngineUnavailable as error:
+        raise HTTPException(503, str(error), headers={"Retry-After": "2"}) from error
     except Exception as exc:
         logger.exception("Unexpected error in chess game analysis phase")
         raise HTTPException(
@@ -1469,3 +1535,20 @@ def get_session_focus(session_id: str):
     except Exception as exc:
         logger.exception("Error fetching session focus")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch focus.")
+
+# Bound bodies before the identity middleware parses JSON.
+app.middleware("http")(request_body_budget)
+
+# Install CORS last so authentication/busy errors also carry the allowed origin.
+app.add_middleware(
+    CORSMiddleware, allow_origins=origins, allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-User-Id", "X-Admin-Token"],
+)
+
+# Hash-based client routes share the packaged origin with the API.
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+frontend_dir = Path(os.environ.get("AURA_FRONTEND_DIR", str(Path(__file__).resolve().parents[2] / "chess-frontend" / "dist")))
+if frontend_dir.is_dir():
+    app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")

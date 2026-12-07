@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+import { API_BASE as BASE } from './api-config';
 export interface Weakness {
   key: string; name: string; skill: string; description: string; status: string;
   priority: string; priority_reason: string; priority_score: number; occurrences: number | null;

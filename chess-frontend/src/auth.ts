@@ -1,4 +1,5 @@
-export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+import { API_BASE } from './services/api-config';
+export { API_BASE } from './services/api-config';
 const TOKEN_KEY = 'aura_session_token';
 export type Account = { user_id: string; username: string };
 
@@ -32,7 +33,7 @@ export async function authRequest(path: string, body?: unknown) {
 const nativeFetch = window.fetch.bind(window);
 window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-  if (url.origin !== new URL(API_BASE).origin || !url.pathname.startsWith('/api/') || url.pathname.startsWith('/api/auth/')) {
+  if (url.origin !== new URL(API_BASE || window.location.origin, window.location.origin).origin || !url.pathname.startsWith('/api/') || url.pathname.startsWith('/api/auth/')) {
     return nativeFetch(input, init);
   }
   const headers = new Headers(input instanceof Request ? input.headers : undefined);

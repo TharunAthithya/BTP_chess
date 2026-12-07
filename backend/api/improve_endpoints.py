@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from api.training_endpoints import get_current_user
 from training import improve_service as service
 import chess.engine
+from services.engine_runtime import EngineUnavailable
 
 router=APIRouter(prefix='/api/improve',tags=['Improve'])
 
@@ -46,6 +47,7 @@ def reflect(sid:str, body:Reflection, user=Depends(get_current_user)):
 
 def run(fn,*args):
     try: return fn(*args)
+    except EngineUnavailable as e: raise HTTPException(503, str(e), headers={"Retry-After": "2"}) from e
     except ValueError as e: raise HTTPException(400,str(e))
     except (FileNotFoundError,TimeoutError) as e: raise HTTPException(503,'The chess engine is unavailable. Please retry.') from e
     except chess.engine.EngineError as e: raise HTTPException(503,'The chess engine stopped unexpectedly. Your position is preserved; please retry.') from e

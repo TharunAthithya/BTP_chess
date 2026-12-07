@@ -3,13 +3,13 @@ import logging
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple, Union
+from settings import DB_PATH, validate_storage
 
 # Configure logging
 logger = logging.getLogger("chess_coach_db")
 
 # Database Path Configuration
-DB_DIR = Path(__file__).resolve().parent
-DB_PATH = DB_DIR / "chess_coach.db"
+validate_storage()
 
 # TTL Configuration in Days
 ENGINE_CACHE_TTL_DAYS = 180
@@ -19,8 +19,11 @@ PERSONALIZED_CACHE_TTL_DAYS = 30
 
 def get_connection() -> sqlite3.Connection:
     """Returns a SQLite connection object with Row factory enabled."""
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(DB_PATH), timeout=10.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=10000")
     return conn
 
 

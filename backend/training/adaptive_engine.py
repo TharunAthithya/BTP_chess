@@ -27,6 +27,12 @@ def evaluate_attempt(
     position = database.query_one("SELECT * FROM training_positions WHERE id = ?", (position_id,))
     if not position:
         raise ValueError("Invalid position")
+    session = database.query_one("SELECT * FROM adaptive_training_sessions WHERE id=? AND user_id=?",
+                                 (session_id, user_id))
+    objective = database.query_one("SELECT * FROM training_objectives WHERE id=? AND session_id=?",
+                                   (position["objective_id"], session_id))
+    if not session or not objective:
+        raise ValueError("This position does not belong to your training session.")
         
     # IDEMPOTENCY CHECK
     # Prevent duplicate updates if this exact position was already resolved
@@ -48,9 +54,9 @@ def evaluate_attempt(
             "new_difficulty": -1, # We don't bubble difficulty on duplicates
             "idempotent_replay": True
         }
+    if session.get("current_position_id") != position_id:
+        raise ValueError("This position is not the current position for your training session.")
         
-    objective = database.query_one("SELECT * FROM training_objectives WHERE id = ?", (position["objective_id"],))
-    session = database.query_one("SELECT * FROM adaptive_training_sessions WHERE id = ?", (session_id,))
     
     fen_before = position["fen"]
     

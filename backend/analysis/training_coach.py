@@ -70,8 +70,6 @@ def run_what_if_analysis(fen: str, move_san: str, depth: int = 12) -> dict:
     player_color_str = "white" if player == chess.WHITE else "black"
 
     from services.engine_cache import get_or_analyze_position, managed_engine
-    if not STOCKFISH_PATH.exists():
-        raise FileNotFoundError("Stockfish engine not found.")
 
     with managed_engine() as engine:
         # 1. Eval before

@@ -4,7 +4,7 @@ import chess
 import chess.engine
 
 # Resolve Stockfish path relative to this script
-STOCKFISH_PATH = Path(__file__).parent / "engines" / "stockfish.exe"
+from services.engine_cache import managed_engine
 
 
 from analysis.evaluation import PositionEvaluation, calculate_cpl
@@ -42,14 +42,7 @@ def main():
     # 3. Store the identity of the player whose move is being evaluated
     player = board.turn
 
-    # Start the Stockfish engine
-    try:
-        engine = chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH))
-    except Exception as e:
-        print(f"Error starting Stockfish: {e}")
-        sys.exit(1)
-
-    try:
+    with managed_engine() as engine:
         # 2. Analyze the position BEFORE the player's move
         info_before = engine.analyse(board, chess.engine.Limit(depth=15))
         
@@ -98,9 +91,6 @@ def main():
         print(f"Centipawn loss: {centipawn_loss}")
         print(f"Classification: {classification}")
 
-    finally:
-        # Always close Stockfish cleanly
-        engine.quit()
 
 
 if __name__ == "__main__":

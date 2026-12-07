@@ -2,15 +2,18 @@ import json
 import hashlib
 import logging
 from datetime import datetime
-from pathlib import Path
 from typing import Dict, Any, List, Optional
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import chess
 import chess.engine
 
 import database
 from services.mentor_telemetry import measured
 from analysis.evaluation import PositionEvaluation, compute_win_probability
+from services.engine_runtime import (
+    STOCKFISH_PATH, CACHE_VERSION, ENGINE_SLOTS, QUEUE_SECONDS,
+    BoundedEngine, EngineBusy, start_engine,
+)
 
 # Setup logging
 logger = logging.getLogger("chess_coach_engine_cache")
@@ -19,11 +22,7 @@ logger = logging.getLogger("chess_coach_engine_cache")
 ENGINE_CACHE_TTL_DAYS = 180
 DEFAULT_DEPTH = 15
 DEFAULT_MULTIPV = 5
-ENGINE_VERSION = "Stockfish 16"
-
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-STOCKFISH_PATH = BACKEND_DIR / "engines" / "stockfish.exe"
-
+ENGINE_VERSION = CACHE_VERSION
 
 def generate_engine_hash_key(
     fen: str, 
@@ -44,16 +43,24 @@ def managed_engine():
     Context manager to safely create and clean up a Stockfish engine instance. 
     Can be used across a sequence of moves to avoid per-ply process spawning.
     """
-    if not STOCKFISH_PATH.exists():
-        raise FileNotFoundError(f"Stockfish binary not found at {STOCKFISH_PATH.absolute()}")
-    
-    engine = chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH))
+    if not ENGINE_SLOTS.acquire(timeout=QUEUE_SECONDS):
+        raise EngineBusy("Stockfish is busy. Please retry shortly.")
+    engine = None
     try:
+        engine = start_engine()
         # Every analyse() call is recorded for the Developer Lab's engine view.
         from services.lab_trace import InstrumentedEngine
-        yield InstrumentedEngine(engine)
+        yield InstrumentedEngine(BoundedEngine(engine))
     finally:
-        engine.quit()
+        try:
+            if engine:
+                try:
+                    with suppress(chess.engine.EngineError, TimeoutError, OSError):
+                        engine.quit()
+                finally:
+                    engine.close()
+        finally:
+            ENGINE_SLOTS.release()
 
 
 @measured("engine_cache", cache=True)

@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+import { API_BASE as BASE } from './api-config';
 export interface Mastery {
   estimate: number | null; lower_bound: number; target: number; confidence: string;
   opportunities: number; ready: boolean; retention_checked: boolean; review_due: boolean;

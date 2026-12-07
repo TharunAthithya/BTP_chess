@@ -3,7 +3,7 @@ import chess
 import chess.engine
 
 
-STOCKFISH_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "engines", "stockfish.exe")
+from services.engine_cache import managed_engine
 
 
 def main():
@@ -15,9 +15,8 @@ def main():
     print()
 
     # Start the Stockfish engine
-    engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
 
-    try:
+    with managed_engine() as engine:
         # Ask Stockfish to analyze the position
         info = engine.analyse(
             board,
@@ -41,9 +40,6 @@ def main():
 
         print()
 
-    finally:
-        # Always close Stockfish cleanly
-        engine.quit()
 
 
 if __name__ == "__main__":

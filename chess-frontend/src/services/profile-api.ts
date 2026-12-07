@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+import { API_BASE as BASE } from './api-config';
 
 export type SkillStatus = 'demonstrated' | 'attention' | 'mixed' | 'practice_only' | 'insufficient';
 export interface PracticeCounts { independent: number; self_corrected: number; assisted: number; solution_reviewed: number; not_solved: number }

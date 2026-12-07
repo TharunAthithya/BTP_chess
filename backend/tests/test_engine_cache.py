@@ -19,7 +19,7 @@ def sample_eval_data():
         "multipv": 3,
         "best_move": "e4",
         "best_move_uci": "e2e4",
-        "candidate_moves": [],
+        "candidate_moves": [{"move_san": "e4", "evaluation_cp": 25}],
         "principal_variations": []
     }
 

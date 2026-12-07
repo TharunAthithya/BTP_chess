@@ -180,15 +180,18 @@ def test_demo_check_required_and_fresh_practice_hides_solution(isolated,monkeypa
     assert not s['results']
 
 
-def test_api_user_scope_and_invalid_input(isolated,engine):
+def test_api_user_scope_and_invalid_input(isolated,engine,monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from api.learn_endpoints import router
+    from api import training_endpoints
+    monkeypatch.setattr(training_endpoints, 'resolve_token',
+                        lambda token: {'id': token} if token in ('alice', 'bob') else None)
     app=FastAPI();app.include_router(router);client=TestClient(app)
     s=state();base.save(s)
-    assert client.get('/api/learn/sessions/learn',headers={'X-User-Id':'bob'}).status_code==400
-    assert client.get('/api/learn/skills').status_code==422
-    response=client.post('/api/learn/sessions/learn/move',headers={'X-User-Id':'alice'},json={'move':'e5f7','fen':FEN,'request_id':'one','active_seconds':-1})
+    assert client.get('/api/learn/sessions/learn',headers={'Authorization':'Bearer bob'}).status_code==400
+    assert client.get('/api/learn/skills').status_code==401
+    response=client.post('/api/learn/sessions/learn/move',headers={'Authorization':'Bearer alice'},json={'move':'e5f7','fen':FEN,'request_id':'one','active_seconds':-1})
     assert response.status_code==422
     assert service.load('learn','alice')['exercise']['attempts']==0
 

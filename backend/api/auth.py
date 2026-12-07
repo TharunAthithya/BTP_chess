@@ -11,8 +11,9 @@ from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
+from settings import AUTH_DB_PATH
 
-DB_PATH = Path(os.environ.get("AURA_AUTH_DB_PATH", str(Path(__file__).resolve().parents[1] / "accounts.db")))
+DB_PATH = AUTH_DB_PATH
 router = APIRouter(prefix="/api/auth", tags=["Accounts"])
 SESSION_SECONDS = 60 * 60 * 24 * 30
 
@@ -29,6 +30,7 @@ def connect():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=10, factory=AccountConnection)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=10000")
     conn.execute("""CREATE TABLE IF NOT EXISTS accounts (
         id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -49,6 +51,10 @@ class Credentials(BaseModel):
     password: str = Field(min_length=10, max_length=128)
 
 
+class SignupCredentials(Credentials):
+    invite_code: str = Field(default="", max_length=200)
+
+
 def session(conn, account):
     token = secrets.token_urlsafe(48)
     conn.execute("INSERT INTO auth_sessions VALUES (?, ?, ?)",
@@ -58,7 +64,10 @@ def session(conn, account):
 
 
 @router.post("/signup", status_code=201)
-def signup(body: Credentials):
+def signup(body: SignupCredentials):
+    invite = os.environ.get("AURA_INVITE_CODE", "")
+    if invite and not hmac.compare_digest(getattr(body, "invite_code", "").encode(), invite.encode()):
+        raise HTTPException(403, "Enter the invitation code shared by the host.")
     salt = os.urandom(16)
     with connect() as conn:
         try:

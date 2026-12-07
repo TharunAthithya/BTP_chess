@@ -1,6 +1,6 @@
 import chess
 import chess.engine
-from pathlib import Path
+from services.engine_cache import managed_engine
 
 def test_fen(fen):
     board = chess.Board(fen)
@@ -8,9 +8,7 @@ def test_fen(fen):
         print(f"FAILED: {fen} IS INVALID! STATUS: {board.status()}")
         return False
         
-    engine_path = Path("d:/Projects/chess_coach/backend/engines/stockfish.exe")
-    engine = chess.engine.SimpleEngine.popen_uci(str(engine_path))
-    try:
+    with managed_engine() as engine:
         results = engine.analyse(board, chess.engine.Limit(depth=15), multipv=2)
         if isinstance(results, dict):
             results = [results]
@@ -36,8 +34,6 @@ def test_fen(fen):
         else:
             print("FAILED (no tactical edge)")
             return False
-    finally:
-        engine.quit()
 
 test_fen("8/8/8/8/2q3k1/8/4P3/3NK3 w - - 0 1")
 test_fen("6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1")
