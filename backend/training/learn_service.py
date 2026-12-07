@@ -280,6 +280,27 @@ def public(state):
     return result
 
 
+def start_beginner(user, skill):
+    """Open Foundation without replacing an advanced curriculum session."""
+    import copy
+    current = start(user, skill)
+    if current['level'] <= 2:
+        return current
+    row = database.query_one(
+        'SELECT state FROM improve_sessions WHERE user_id=? AND weakness_key=? ORDER BY updated_at DESC LIMIT 1',
+        (user, 'beginner:' + skill))
+    if row:
+        state = json.loads(row['state'])
+        if state['level'] <= 2:
+            return public(state)
+    state = copy.deepcopy(load(current['id'], user))
+    state.update(id=str(uuid.uuid4()), level=1, results=[], review_mode='remediation')
+    state['weakness'] = {**state['weakness'], 'key': 'beginner:' + skill}
+    generate(state)
+    base.save(state)
+    return public(state)
+
+
 def start(user,skill):
     if skill not in SKILLS: raise ValueError('This concept is not available.')
     base.setup()

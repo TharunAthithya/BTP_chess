@@ -58,6 +58,11 @@ def weaknesses(user=Depends(get_current_user)):
 def summary(user=Depends(get_current_user)):
     return run(service.summary,user)
 
+
+@router.get('/games/{game_id}/recommendation')
+def game_recommendation(game_id: int, user=Depends(get_current_user)):
+    return run(service.game_recommendation, user, game_id)
+
 @router.get('/journey')
 def journey(key:str,user=Depends(get_current_user)):
     item=next((w for w in run(service.profile,user) if w['key']==key),None)

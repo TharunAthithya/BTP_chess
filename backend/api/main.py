@@ -1,9 +1,11 @@
 import logging
+import os
 import uuid
 from typing import Optional, List, Dict, Any
 
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from api.auth import router as auth_router, resolve_token
 
 from api.schemas import (
     AIMoveRequest, AIMoveResponse,
@@ -28,23 +30,20 @@ app = FastAPI(
 )
 
 # CORS Configuration
-origins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5174",
-    "*"
-]
+origins = [origin.strip() for origin in os.environ.get(
+    "AURA_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
+).split(",") if origin.strip()]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 from api.history_endpoints import router as history_router
+app.include_router(auth_router)
 app.include_router(history_router)
 
 from api.training_endpoints import router as training_router
@@ -63,36 +62,40 @@ app.include_router(lab_router)
 import re
 from fastapi import Request
 from fastapi.responses import JSONResponse
-import sys
 
 @app.middleware("http")
 async def security_boundary_middleware(request: Request, call_next):
-    # Only enforce on /api/player and /api/players routes
     path = request.url.path
     if request.method == "OPTIONS":
          return await call_next(request)
-         
-    if path.startswith("/api/player/") or path.startswith("/api/players/"):
+    if path.startswith('/api/') and path not in ('/api/health', '/api/lab/status') and not path.startswith('/api/auth/'):
+        # Legacy research endpoints use opaque IDs without owner checks. Keep them unavailable
+        # to beta accounts until they have explicit per-resource authorization.
+        allowed = ('/api/ai/move', '/api/analyze-move', '/api/review-game',
+                   '/api/learning/explain-all-moves', '/api/player/', '/api/players/',
+                   '/api/learn/', '/api/improve/', '/api/profile', '/api/training/')
+        if path.startswith(('/api/lab/', '/api/mentor/')):
+            return await call_next(request)  # Existing administrator token applies.
+        if not path.startswith(allowed):
+            return JSONResponse(status_code=404, content={'detail': 'This API is unavailable in the beta.'})
+        auth = request.headers.get('Authorization', '')
+        account = resolve_token(auth[7:]) if auth.startswith('Bearer ') else None
+        if not account:
+            return JSONResponse(status_code=401, content={'detail': 'Please log in.'})
+        player_id = account['id']
+        header_id = request.headers.get('X-User-Id')
         match = re.search(r'/api/players?/([^/]+)', path)
-        if match:
-            requested_user = match.group(1)
-            auth_user = request.headers.get("X-User-Id")
-            
-            # Strict enforcement: if the frontend provides an auth context and it mismatches, reject.
-            # If no auth context is provided, we normally return 401, but allow it for pytest
-            # environment backward compatibility UNLESS it's a cross-user attack.
-            if not auth_user and "pytest" not in sys.modules:
-                return JSONResponse(
-                    status_code=401, 
-                    content={"detail": "Missing X-User-Id authentication context"}
-                )
-            
-            if auth_user and auth_user != requested_user:
-                return JSONResponse(
-                    status_code=403, 
-                    content={"detail": "Unauthorized. You cannot access another player's data."}
-                )
-
+        if (header_id and header_id != player_id) or (match and match.group(1) != player_id):
+            return JSONResponse(status_code=403, content={'detail': 'This is another player’s account.'})
+        if request.method in ('POST', 'PUT', 'PATCH'):
+            try:
+                body = await request.json()
+            except ValueError:
+                body = None
+            # The supported gameplay routes accept a player id in their JSON body.
+            if isinstance(body, dict) and any(body.get(key) not in (None, player_id)
+                                                for key in ('user_id', 'player_id')):
+                return JSONResponse(status_code=403, content={'detail': 'This is another player’s account.'})
     return await call_next(request)
 
 
@@ -362,11 +365,12 @@ def review_game(request: GameReviewRequest):
     raw_hash = f"{user_id.strip()}_{request.player_color.strip()}_{','.join(moves)}"
     game_hash = hashlib.sha256(raw_hash.encode("utf-8")).hexdigest()
     
-    existing_game = database.query_one("SELECT review_response FROM game_history WHERE user_id = ? AND game_hash = ?", (user_id, game_hash))
+    existing_game = database.query_one("SELECT id, review_response FROM game_history WHERE user_id = ? AND game_hash = ?", (user_id, game_hash))
     if existing_game and existing_game.get("review_response"):
         try:
             cached_resp = json.loads(existing_game["review_response"])
             cached_resp["already_processed"] = True
+            cached_resp["game_id"] = existing_game["id"]
             logger.info(f"Idempotency hit! Game {game_hash[:8]} already processed for {user_id}")
             return cached_resp
         except Exception as e:
@@ -451,6 +455,9 @@ def review_game(request: GameReviewRequest):
                 )
             )
             conn.commit()
+            saved = conn.execute("SELECT id FROM game_history WHERE user_id=? AND game_hash=?", (user_id, game_hash)).fetchone()
+            if saved:
+                joint_response["game_id"] = saved[0]
             conn.close()
         except Exception as db_e:
             logger.error(f"Failed to save game_history with unique hash {game_hash}: {db_e}")

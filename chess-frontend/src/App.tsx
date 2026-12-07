@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom';
+import './route-transitions.css';
 import React, { useRef, Suspense, Component, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -16,6 +18,7 @@ import { ProfilePage } from './components/profile/ProfilePage';
 import { usePlaySettings } from './store/playSettings';
 import { ImprovePage } from './components/improve/ImprovePage';
 import { LearnPage } from './components/learn/LearnPage';
+import { AccountGate } from './components/auth/AccountGate';
 
 // ─── Error Boundary ───────────────────────────────────────────
 class ErrBound extends Component<{ children: ReactNode }, { err: string | null }> {
@@ -219,9 +222,24 @@ function PlayExperience() {
 export default function App() {
   const [route, setRoute] = React.useState(window.location.hash);
   React.useEffect(() => {
-    const update = () => setRoute(window.location.hash);
+    let transition: ViewTransition | undefined;
+    const update = () => {
+      const nextRoute = window.location.hash;
+      transition?.skipTransition();
+      if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setRoute(nextRoute);
+        return;
+      }
+      transition = document.startViewTransition(() => {
+        flushSync(() => setRoute(nextRoute));
+      });
+      void transition.ready.catch(() => {});
+      void transition.finished.catch(() => {});
+    };
     window.addEventListener('hashchange', update);
-    return () => window.removeEventListener('hashchange', update);
+    return () => { window.removeEventListener('hashchange', update); transition?.skipTransition(); };
   }, []);
-  return <ErrBound>{route === '#learn' ? <LearnPage /> : route === '#lab' || route === '#mentor' ? <DevLab /> : route === '#profile' ? <ProfilePage /> : route === '#improve' ? <ImprovePage /> : <PlayExperience />}</ErrBound>;
+  return <AccountGate><ErrBound>
+    {route === '#learn' ? <LearnPage /> : route === '#lab' || route === '#mentor' ? <DevLab /> : route === '#profile' ? <ProfilePage /> : route === '#improve' ? <ImprovePage /> : <PlayExperience />}
+  </ErrBound></AccountGate>;
 }

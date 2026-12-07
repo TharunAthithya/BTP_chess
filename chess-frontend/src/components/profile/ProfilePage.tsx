@@ -43,7 +43,7 @@ function SkillRow({ skill }: { skill: MapSkill }) {
 }
 
 export function ProfilePage() {
-  const [user, setUser] = useState(() => localStorage.getItem('aura_user_id') || 'default_user');
+  const [user] = useState(() => localStorage.getItem('aura_user_id') || 'default_user');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -60,12 +60,12 @@ export function ProfilePage() {
   const go = (page: string) => { window.location.hash = `#${page}`; };
 
   return <div className="lx-page pf-page">
-    <LearnNav user={user} busy={!p && !error} active="profile" onSwitchUser={next => { localStorage.setItem('aura_user_id', next); setUser(next); }} />
+    <LearnNav user={user} busy={!p && !error} active="profile" />
     <main className="lx-main">
       <section className="lx-hero">
         <div className="lx-hero-copy">
           <span className="lx-eyebrow">YOUR PROFILE</span>
-          <h1 className="lx-display">{user}</h1>
+          <h1 className="lx-display">{localStorage.getItem('aura_username') || 'Your progress'}</h1>
           <p>Where you stand, built only from your analysed games and recorded practice. When there is too little evidence, it says so.</p>
         </div>
         {p && <div className="lx-stats">

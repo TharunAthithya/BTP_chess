@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useGameStore } from '../../store/gameStore';
 import type { PlayerColor } from '../../types/chess.types';
 import { CoachAPI } from '../../services/coach-api';
+import { usePlayerJourney } from '../auth/PlayerJourney';
 
 export const MatchSetupModal: React.FC = () => {
     const { startMatch, matchActive, status } = useGameStore();
+    const { firstGame } = usePlayerJourney();
 
     const [timeControl, setTimeControl] = useState('10+0');
     const [playAs, setPlayAs] = useState<PlayerColor | 'random'>('w');
@@ -16,7 +18,7 @@ export const MatchSetupModal: React.FC = () => {
             .then(profile => setAdaptiveNote(
                 profile.games_analyzed > 0
                     ? profile.last_explanation
-                    : 'We’ll calibrate the opponent as you complete games.'
+                    : profile.last_explanation
             ))
             .catch(() => setAdaptiveNote('Matched automatically using your saved player profile.'));
     }, []);
@@ -34,7 +36,8 @@ export const MatchSetupModal: React.FC = () => {
     return (
         <div className="match-setup-overlay">
             <div className="match-setup-modal">
-                <h2 className="match-setup-title">New Game</h2>
+                <h2 className="match-setup-title">{firstGame ? 'Your first game' : 'New Game'}</h2>
+                {firstGame && <p className="ph-note">Start with 10 minutes and play normally. Afterwards, review your moves with Aura to choose your first practice skill.</p>}
                 
                 <div className="setup-section">
                     <div className="setup-section-title">Time Control</div>

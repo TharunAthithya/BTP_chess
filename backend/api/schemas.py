@@ -113,6 +113,7 @@ class GameReviewResponse(BaseModel):
     overall_advice: str
     moves_analysis: List[GameReviewMoveDetail]
     turning_points: List[TurningPointDetail]
+    game_id: Optional[int] = None
     already_processed: bool = False
 
 

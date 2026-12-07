@@ -9,6 +9,7 @@ router=APIRouter(prefix='/api/learn',tags=['Learn'])
 
 class Start(BaseModel):
     skill: str = Field(max_length=80)
+    beginner: bool = False
 
 class Action(BaseModel):
     action: str = Field(max_length=30)
@@ -24,7 +25,8 @@ def skills(user=Depends(get_current_user)):
 
 @router.post('/sessions')
 def start(body:Start,user=Depends(get_current_user)):
-    with LOCK: return run(service.start,user,body.skill)
+    with LOCK:
+        return run(service.start_beginner if body.beginner else service.start,user,body.skill)
 
 @router.get('/sessions/{sid}')
 def current(sid:str,user=Depends(get_current_user)):

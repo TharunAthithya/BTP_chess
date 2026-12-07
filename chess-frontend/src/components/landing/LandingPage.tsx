@@ -3,6 +3,7 @@ import { Navigation } from '../ui/Navigation';
 import { PlayButton } from '../ui/PlayButton';
 import { useCinematicStore } from '../../store/cinematicStore';
 import { CinematicState } from '../../types/cinematic.types';
+import { usePlayerJourney } from '../auth/PlayerJourney';
 
 interface LandingPageProps {
   onPlay: () => void;
@@ -11,6 +12,7 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
   const state = useCinematicStore((s) => s.state);
   const isVisible = state === CinematicState.LANDING;
+  const { firstGame, preferences } = usePlayerJourney();
 
   return (
     <div
@@ -34,9 +36,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
           </h1>
 
           <p className="hero-subtext">
-            Play your game. Let Chess Brain<br />
+            {firstGame && preferences ? <>Your first step: play a game.<br />Then review a moment from your game<br />and practise the skill behind it.</> : <>Play your game. Let Chess Brain<br />
             understand it. Turn your<br />
-            weaknesses into focused practice.
+            weaknesses into focused practice.</>}
           </p>
 
           <div className="hero-tags">

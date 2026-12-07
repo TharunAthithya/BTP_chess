@@ -187,6 +187,32 @@ def summary(user_id):
             'watching': status.count('watching'), 'fixed': status.count('fixed')}
 
 
+def game_recommendation(user_id, game_id):
+    """Choose only an attributable missed opportunity in this player's exact game."""
+    from api.auth import preferences_for
+    from training.improve_journey import LEARN_SKILL
+    from training.skill_registry import PACKS
+    game = database.query_one(
+        'SELECT id, played_at, review_response FROM game_history WHERE id=? AND user_id=?',
+        (game_id, user_id))
+    if not game:
+        raise ValueError('This reviewed game was not found for your account.')
+    goal = (preferences_for(user_id) or {}).get('goal', 'mistakes')
+    preferred = {
+        'fundamentals': ['safety', 'development', 'conversion'],
+        'mistakes': ['safety', 'tactics', 'fork', 'pin', 'mate'],
+        'strategy': ['development', 'endgame', 'conversion'],
+    }[goal]
+    kinds = list(dict.fromkeys(preferred + list(LEARN_SKILL)))
+    for kind in kinds:
+        skill = LEARN_SKILL[kind]
+        evidence = linked_position([game], kind)
+        if evidence and evidence.get('player_move'):
+            return {'skill': skill, 'name': PACKS[skill]['name'],
+                    'meaning': CONCEPT_GUIDES[kind]['meaning'], 'evidence': evidence}
+    return None
+
+
 def linked_position(games, kind):
     """Show only attributable, motif-matched game evidence."""
     if not kind: return None
@@ -201,7 +227,7 @@ def linked_position(games, kind):
                 if board.turn != (color in ['white', 'w']): continue
                 best = board.parse_san(entry['best_move'])
                 if theme_matches(board, best, kind):
-                    return {'game_id': game['id'], 'played_at': game['played_at'], 'fen': board.fen(), 'move_number': entry.get('move_number'), 'best_move': entry['best_move']}
+                    return {'game_id': game['id'], 'played_at': game['played_at'], 'fen': board.fen(), 'move_number': entry.get('move_number'), 'best_move': entry['best_move'], 'player_move': entry.get('player_move')}
         except (ValueError, KeyError, TypeError): continue
     return None
 

@@ -24,8 +24,9 @@ function Readiness({ value }: { value: Mastery }) {
 }
 
 export function LearnPage({ initialSessionId, origin = 'learn', onExit, improve }: { initialSessionId?: string; origin?: 'learn' | 'improve'; onExit?: () => void; improve?: { key: string; name: string } }) {
-  const [user, setUser] = useState(() => localStorage.getItem('aura_user_id') || 'default_user');
-  const [name, setName] = useState(user);
+  const [entrySession, setEntrySession] = useState(() => sessionStorage.getItem('aura:lesson-entry:' + localStorage.getItem('aura_user_id')) || undefined);
+  const requestedSessionId = initialSessionId || entrySession;
+  const [user] = useState(() => localStorage.getItem('aura_user_id') || 'default_user');
   const [area, setArea] = useState('All areas');
   const [phase, setPhase] = useState('All phases');
   const [search, setSearch] = useState('');
@@ -48,11 +49,11 @@ export function LearnPage({ initialSessionId, origin = 'learn', onExit, improve 
   const targets = useMemo(() => selected ? board.moves({ square: selected as Square, verbose: true }).map(m => m.to) : [], [board, selected]);
   useEffect(() => {
     const id = ++epoch.current; lock.current = true; setBusy('Loading your learning path'); setSession(null); setError(''); setSkills([]);
-    (initialSessionId ? learnRequest<LearnSession>(user, `/sessions/${initialSessionId}`).then(data => { if (epoch.current === id) setSession(data); }) : learnRequest<Skill[]>(user, '/skills').then(data => { if (epoch.current === id) setSkills(data); }))
+    (requestedSessionId ? learnRequest<LearnSession>(user, `/sessions/${requestedSessionId}`).then(data => { if (epoch.current === id) setSession(data); }) : learnRequest<Skill[]>(user, '/skills').then(data => { if (epoch.current === id) setSkills(data); }))
       .catch(err => { if (epoch.current === id) setError(String(err.message)); })
       .finally(() => { if (epoch.current === id) { setBusy(''); lock.current = false; } });
     return () => { epoch.current = id + 1; };
-  }, [user, refresh, initialSessionId]);
+  }, [user, refresh, requestedSessionId]);
   useEffect(() => { setSelected(null); setPromotion(null); setTyped(''); }, [ex?.id, ex?.fen]);
 
   const request = useCallback(async (path: string, body: unknown, label = 'Checking your idea') => {
@@ -110,11 +111,23 @@ export function LearnPage({ initialSessionId, origin = 'learn', onExit, improve 
   const origins: Record<string,string> = {};
   for (const f of ex?.phase === 'demo' ? ex.demo_frames?.slice(0, ex.demo_index+1) || [] : []) { origins[f.move.to] = origins[f.move.from] || f.move.from; delete origins[f.move.from]; }
   if ((origin === 'learn' || session?.source === 'learn') && session && ex) return <LearnStudio improve={improve} user={user} session={session} busy={busy} error={error} selected={selected} targets={targets} promotion={promotion} canPlay={canPlay}
-    onSquare={square} onMove={submit} onCancelPromotion={() => setPromotion(null)} onAction={action} onExit={() => { setPlaying(false); if (onExit) onExit(); else setRefresh(n => n + 1); }} />;
+    onSquare={square} onMove={submit} onCancelPromotion={() => setPromotion(null)} onAction={action} onExit={() => { sessionStorage.removeItem('aura:lesson-entry:' + user); setEntrySession(undefined); setPlaying(false); if (onExit) onExit(); else setRefresh(n => n + 1); }} />;
   if (origin === 'improve' && !session) return <div className="lx-page"><main className="lx-main">
     {error ? <div className="lx-alert" role="alert">{error}<button className="lx-btn lx-btn-ghost" onClick={() => onExit?.()}>Back to Improve</button></div>
       : <div className="lx-status" role="status"><span className="lx-spinner" aria-hidden="true" />{busy || 'Opening your board'}…</div>}
   </main></div>;
+  if (requestedSessionId && !session) return <div className="lx-page">
+    <LearnNav user={user} busy={!!busy} />
+    <main className="lx-main">
+      {error ? <div className="lx-alert" role="alert">{error}
+        <button className="lx-btn" onClick={() => setRefresh(n => n + 1)}>Retry lesson</button>
+        <button className="lx-btn" onClick={() => {
+          sessionStorage.removeItem('aura:lesson-entry:' + user);
+          setEntrySession(undefined);
+        }}>All skills</button>
+      </div> : <p role="status">{busy || 'Opening your lesson…'}</p>}
+    </main>
+  </div>;
   if (origin === 'learn' && !session) {
     const review = async (skill: Skill, tier?: number) => {
       const target = tier ?? reviewTier(skill)?.tier;
@@ -130,16 +143,14 @@ export function LearnPage({ initialSessionId, origin = 'learn', onExit, improve 
     };
     const open = skills.find(s => s.key === skillKey);
     return <div className="lx-page">
-      <LearnNav user={user} busy={!!busy} onSwitchUser={next => { localStorage.setItem('aura_user_id', next); setName(next); setSkillKey(null); setUser(next); }} />
+      <LearnNav user={user} busy={!!busy} />
       {open ? <SkillPath user={user} skill={open} busy={busy} error={error} onBack={() => { setSkillKey(null); setError(''); }} onStart={start} onReview={review} />
         : <LearnHome user={user} skills={skills} busy={busy} error={error} onRetry={() => setRefresh(n => n + 1)}
           onOpenSkill={key => { setSkillKey(key); setError(''); document.querySelector('.lx-page')?.scrollTo({ top: 0 }); }} onStart={start} onReview={skill => void review(skill)} />}
     </div>;
   }
   return <main className="improve-page learn-page">
-    <nav className="improve-nav"><a href="#" className="improve-brand">♜ AURA CHESS</a><div><a href="#play">PLAY</a>{origin==='learn'?<span aria-current="page">LEARN</span>:<a href="#learn">LEARN</a>}{origin==='improve'?<span aria-current="page">IMPROVE</span>:<a href="#improve">IMPROVE</a>}</div>
-      <form onSubmit={e => { e.preventDefault(); if (!busy && name.trim()) { localStorage.setItem('aura_user_id', name.trim()); setUser(name.trim()); } }}><label htmlFor="learn-player">Player</label><input id="learn-player" value={name} maxLength={100} disabled={!!busy} onChange={e => setName(e.target.value)} /><button disabled={!!busy || !name.trim()}>Load</button></form>
-    </nav>
+    <LearnNav user={user} busy={!!busy} active={origin} />
     {session && <button className="learn-back" disabled={!!busy} onClick={() => { setPlaying(false); if (onExit) onExit(); else setRefresh(n=>n+1); }}>← {origin === 'improve' ? 'Your improvement plan' : 'All skills'}</button>}
     <header className="learn-heading"><p className="improve-eyebrow">{session ? `${session.definition.category} / ${session.definition.name}` : 'LEARN / AT YOUR PACE'}</p><h1>{session ? ex?.complete ? 'Your next learning edge.' : levels[session.level - 1] : 'See the idea. Make it yours.'}</h1>{!session && <p>Discover a pattern. Build a plan. Bring it into your games.</p>}</header>
     {error && <div className="improve-error" role="alert">{error}<button onClick={() => session ? void learnRequest<LearnSession>(user,`/sessions/${session.id}`).then(setSession).then(()=>setError('')).catch(e=>setError(e.message)) : setRefresh(n=>n+1)}>Refresh</button></div>}

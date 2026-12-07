@@ -4,6 +4,8 @@ import { usePlaySettings, type PlaySettings } from '../../store/playSettings';
 import { FINISHED } from '../../types/chess.types';
 import { MatchSetupModal } from './MatchSetupModal';
 import './PlayHud.css';
+import { FirstGameLesson } from './FirstGameLesson';
+import { usePlayerJourney } from '../auth/PlayerJourney';
 
 type Pending = 'leave' | 'resign' | 'new' | null;
 
@@ -105,12 +107,14 @@ function ReviewPanel({ onBack }: { onBack: () => void }) {
         {data.middlegame_summary && <p><strong>Middlegame.</strong> {data.middlegame_summary}</p>}
         {data.endgame_summary && <p><strong>Endgame.</strong> {data.endgame_summary}</p>}
       </details>
+      <FirstGameLesson gameId={data.game_id} />
       <a className="ph-link" href="#improve">This game also feeds your Improve plan →</a>
     </>}
   </aside>;
 }
 
 export const GameControls: React.FC = () => {
+  const { firstGame } = usePlayerJourney();
   const g = useGameStore();
   const confirmActions = usePlaySettings(s => s.confirmActions);
   const [pending, setPending] = useState<Pending>(null);
@@ -126,6 +130,9 @@ export const GameControls: React.FC = () => {
   const canRedo = g.matchActive && !g.aiThinking && g.viewIndex === null && g.redoStack.length > 0 && g.currentTurn === mine;
 
   useEffect(() => { setPending(null); setReviewOpen(false); }, [g.status]);
+  useEffect(() => {
+    if (firstGame && finished && g.review.status === 'ready') setReviewOpen(true);
+  }, [firstGame, finished, g.review.status]);
 
   function run(action: Exclude<Pending, null>) {
     setPending(null);

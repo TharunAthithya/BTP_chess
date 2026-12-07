@@ -48,6 +48,13 @@ def get_strength_profile(user_id: str) -> Dict[str, Any]:
             "SELECT * FROM player_strength_profiles WHERE user_id = ?", (user_id,)
         )
     result = dict(row)
+    if result["games_analyzed"] == 0:
+        from api.auth import preferences_for
+        preferences = preferences_for(user_id)
+        if preferences:
+            initial = {"new": 600, "casual": 900, "regular": 1200}[preferences["experience"]]
+            result.update(estimated_rating=initial, bot_target_rating=initial,
+                          last_explanation="Your experience sets the starting opponent. Completed games will refine it.")
     result["recent_performance"] = _history(result.get("recent_performance"))
     return result
 

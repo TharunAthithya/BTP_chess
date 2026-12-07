@@ -1,0 +1,69 @@
+.account-menu {
+  position: relative;
+  flex-shrink: 0;
+  z-index: 1000;
+  font-family: var(--font-body);
+}
+
+.account-menu .account-avatar {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid #b49a7666;
+  border-radius: 50%;
+  background: #d6bc91;
+  color: #241a12;
+  font: 600 19px var(--font-body);
+  box-shadow: 0 4px 18px #0003;
+}
+
+.account-menu .account-avatar:hover { background: #e7cfa8; }
+.account-menu :focus-visible, .account-popover :focus-visible {
+  outline: 2px solid #e7cfa8;
+  outline-offset: 3px;
+}
+
+.account-popover {
+  position: fixed;
+  inset: 80px 28px auto auto;
+  width: 234px;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 8px;
+  border: 1px solid #b49a7640;
+  border-radius: 16px;
+  background: #231e18;
+  color: #f4efe4;
+  box-shadow: 0 16px 45px #0006;
+  font-family: var(--font-body);
+}
+
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px 16px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #b49a7626;
+}
+
+.account-identity strong { overflow-wrap: anywhere; font-size: 15px; }
+.account-avatar-small { width: 36px; height: 36px; flex-shrink: 0; font-size: 15px; box-shadow: none; }
+.account-popover a, .account-popover > button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border-radius: 9px;
+  color: inherit;
+  text-align: left;
+  font: 14px var(--font-body);
+}
+.account-popover a:hover, .account-popover > button:hover { background: #f4efe410; }
+.account-popover > button:disabled { opacity: .6; cursor: wait; }
+
+@media (max-width: 600px) {
+
+  .account-menu .account-avatar { width: 40px; height: 40px; font-size: 17px; }
+  .account-popover { top: 68px; right: 16px; }
+}

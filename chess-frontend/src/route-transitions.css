@@ -1,0 +1,52 @@
+﻿/* Shared names let the browser interpolate header geometry across route trees. */
+.landing-nav-logo, .lx-brand { view-transition-name: route-brand; }
+.landing-nav-center-pill, .lx-nav-pill { view-transition-name: route-navigation; }
+.account-menu { view-transition-name: route-account; }
+.landing-nav-links a:nth-child(1), .lx-nav-pill a:nth-child(1) { view-transition-name: route-play; }
+.landing-nav-links a:nth-child(2), .lx-nav-pill a:nth-child(2) { view-transition-name: route-learn; }
+.landing-nav-links a:nth-child(3), .lx-nav-pill a:nth-child(3) { view-transition-name: route-improve; }
+.landing-nav-links a:nth-child(4), .lx-nav-pill a:nth-child(4) { view-transition-name: route-lab; }
+
+::view-transition-group(*) {
+  animation-duration: 460ms;
+  animation-timing-function: cubic-bezier(.22, 1, .36, 1);
+}
+::view-transition-old(root) { animation: route-leave 180ms ease-out both; }
+::view-transition-new(root) { animation: route-enter 400ms cubic-bezier(.22, 1, .36, 1) both; }
+
+/* Move a single header snapshot. Cross-fading different font metrics doubles text. */
+::view-transition-old(route-brand),
+::view-transition-old(route-navigation),
+::view-transition-old(route-account),
+::view-transition-old(route-play),
+::view-transition-old(route-learn),
+::view-transition-old(route-improve),
+::view-transition-old(route-lab) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(route-brand),
+::view-transition-new(route-navigation),
+::view-transition-new(route-account),
+::view-transition-new(route-play),
+::view-transition-new(route-learn),
+::view-transition-new(route-improve),
+::view-transition-new(route-lab) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@keyframes route-leave {
+  to { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes route-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation-duration: 0s; }
+}

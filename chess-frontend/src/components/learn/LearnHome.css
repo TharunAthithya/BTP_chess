@@ -4,7 +4,7 @@
   --lx-light-sq:#E6CBA0;--lx-dark-sq:#8A5A3A;font-family:var(--font-body);color:var(--lx-ink)}
 .lx-page{height:100dvh;overflow-y:auto;overflow-x:hidden;background:radial-gradient(1200px 600px at 85% -10%,rgba(176,112,52,.22),rgba(14,10,8,0) 60%),#0E0A08}
 .lx-page *,.lx-studio *{box-sizing:border-box}
-.lx-page button,.lx-studio button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+.lx-page :where(button):not(:where(.account-menu button)),.lx-studio :where(button):not(:where(.account-menu button)){font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .lx-page button:disabled,.lx-studio button:disabled{opacity:.5;cursor:not-allowed}
 .lx-page :focus-visible,.lx-studio :focus-visible{outline:2px solid var(--lx-amber);outline-offset:3px}
 .lx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
