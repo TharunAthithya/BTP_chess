@@ -12,7 +12,7 @@ Railway currently offers $5 of monthly resource usage on its Free plan, with a 1
 
 ## Exact settings to use after deployment is approved
 
-1. Connect this repository and the reviewed branch or commit. The inspected branch was `coach_brain`. Commit the intended code changes and the staged removal of the personal database before pushing. Review `git status` because the workspace also contains previous feature work.
+1. Connect `TharunAthithya/BTP_chess` and select the `coach_brain` source branch in Railway. This branch contains the root Dockerfile, backend deployment changes and active `chess-frontend`. Confirm that Railway's selected commit contains those paths before building. Review `git status` and push the intended changes on that branch.
 2. Create one service using the repository root `/`. Use the root `Dockerfile`. Leave the custom build and start commands empty so Railway uses the Dockerfile. If explicit Dockerfile configuration is needed, set `RAILWAY_DOCKERFILE_PATH=Dockerfile`.
 3. Attach one fresh volume at `/data`. Railway supplies `RAILWAY_VOLUME_MOUNT_PATH=/data`. Both `/data/accounts.db` and `/data/chess_coach.db` are initialized on first use. Keep this same volume attached through restarts and redeploys.
 4. Set the healthcheck path to `/api/health` and timeout to 120 seconds. Railway supplies `PORT`; leave its value automatic. The start command verifies Stockfish's UCI handshake before opening the HTTP listener.
@@ -32,7 +32,11 @@ Keep the Dockerfile defaults below.
 
 The other engine defaults are `STOCKFISH_MULTIPV=5`, `STOCKFISH_CONTEXT_SECONDS=90`, and `STOCKFISH_QUEUE_SECONDS=1`. A busy engine returns HTTP 503 with a retry hint. Request bodies are limited to 256 KiB, password hashing is serialized, and sign-in/signup attempts are limited to 30 per minute across this small instance. A long analysis that reaches its context budget also returns a retryable error. Adaptive Elo and skill selection still use the existing code; the capped search budget can change evaluations and move choices. The cache namespace includes the executable hash and resource settings.
 
-Leave `GEMINI_API_KEY` blank to use the existing engine-grounded coaching fallback without external model requests. Add an existing key only if you choose to use its quota. Leave `AURA_ADMIN_TOKEN` unset for this beta. Developer and Mentor Lab data require the separate administrator gate, and the legacy weakness-injection test route is also gated.
+Leave `GEMINI_API_KEY` blank to use the existing engine-grounded coaching fallback without external model requests. Add an existing key only if you choose to use its quota.
+
+The optional owner dashboard at `#owner` requires both a signed-in `TharunAthithya` account and a separate private code. Set `AURA_OWNER_USERNAME=TharunAthithya` and `AURA_OWNER_CODE` to a newly generated value of at least 32 characters in Railway Variables. Save the code in a password manager; never put its value in code or share it with beta players. Leave `AURA_ADMIN_TOKEN` unset: that token enables the separate Developer and Mentor Labs. The owner dashboard has an All users option for combined account metrics and a username dropdown for each player's read-only Dev Lab records. Engine, cache and server operational measurements are sitewide because those recordings lack reliable player attribution; account-specific activity appears in the selected user's health tab. Chat history, passwords, maintenance actions and exports are excluded; game moves and engine positions are visible to the owner. Actual CPU, RAM, volume usage, network and cost remain in Railway Metrics and Workspace Usage. Redeploy after adding variables.
+
+When a username is selected, the health tab shows that account's recorded activity; Engine, Caches, and audit show a sitewide-only notice. The `personalized_cache` name refers to its coaching-context key, not ownership by one player. Select All users for shared cache and operational measurements, which may also include legacy records.
 
 See [backend environment examples](backend/.env.example) for all variable names. Never put an API key, invitation code, session token, or production database into Git.
 
@@ -41,6 +45,16 @@ See [backend environment examples](backend/.env.example) for all variable names.
 The packaged frontend uses its own origin for `/api` requests, so leave `VITE_API_BASE_URL` empty. Authentication uses revocable bearer tokens in browser localStorage and an Authorization header. Serve the app over Railway HTTPS. Cookie credentials are disabled in CORS.
 
 For a separately hosted frontend, set `VITE_API_BASE_URL=https://your-backend.up.railway.app` before building it and list the frontend's exact origin in backend `AURA_ALLOWED_ORIGINS`. This is a Vite build-time value. The root Dockerfile also accepts it as a build argument. Rebuild after changing it. [Frontend environment example](chess-frontend/.env.example)
+
+## Build-source troubleshooting
+
+If the build says Railpack could not determine how to build the app and its file list contains only the older `frontend` alongside `backend`, inspect the selected branch and commit. The failed deployment inspected on 2026-12-07 used the older `main` tree. The prepared Docker build is on `coach_brain`.
+
+In the service's Settings → Source section, select `coach_brain` under Branch connected to production and keep the root directory at `/`. Railway detects the root Dockerfile automatically.
+
+If the branch control is disabled with “Could not load branches,” check the Railway GitHub App installation for the `TharunAthithya` account and grant access to `BTP_chess`. Refresh the branch list after that access is restored. This repository was absent from the available source-repository list during the inspection. GitHub access changes require the repository owner's approval.
+
+Railway's legacy `railway.json` and `railway.toml` configuration is being retired. The existing Dockerfile supplies the build and start instructions. [Railway build detection and configuration reference](https://docs.railway.com/config-as-code/reference)
 
 ## Storage and backups
 

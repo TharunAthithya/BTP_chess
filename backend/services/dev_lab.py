@@ -278,7 +278,7 @@ def model(user):
                 mastery.append({'skill': key, 'name': pack['name'], 'level': level, **{k: est.get(k) for k in ('estimate', 'lower_bound', 'target', 'confidence', 'opportunities', 'ready', 'retention_checked', 'review_due')}})
     traits = [dict(r) for r in database.query_all('SELECT trait_name, value, confidence, evidence_count, trend, last_updated FROM player_dna_traits WHERE user_id=? ORDER BY trait_name', (user,))]
     return {'skills': skills, 'observations': observations, 'practice_mastery': mastery, 'dna_traits': traits,
-            'methods': {**mentor_lab.snapshot(user, 'all')['model_method'],
+            'methods': {**(mentor_lab.snapshot(user, 'all')['model_method'] if _table('mentor_measurements') else {}),
                         'practice_mastery': 'Learn readiness (training/skill_mastery.py): independent solves over distinct structures per day; estimate = (successes + 2) / (n + 4); '
                                             'lower bound = one-sided 90% Wilson interval; ready needs the lower bound within 10 points of the target, recent rate at target and 3+ structures.'},
             'limitations': ['player_skills scores are heuristic moving estimates, not probabilities of success.',

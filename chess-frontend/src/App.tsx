@@ -19,6 +19,7 @@ import { usePlaySettings } from './store/playSettings';
 import { ImprovePage } from './components/improve/ImprovePage';
 import { LearnPage } from './components/learn/LearnPage';
 import { AccountGate } from './components/auth/AccountGate';
+import { OwnerPage } from './components/owner/OwnerPage';
 
 // ─── Error Boundary ───────────────────────────────────────────
 class ErrBound extends Component<{ children: ReactNode }, { err: string | null }> {
@@ -240,6 +241,6 @@ export default function App() {
     return () => { window.removeEventListener('hashchange', update); transition?.skipTransition(); };
   }, []);
   return <AccountGate><ErrBound>
-    {route === '#learn' ? <LearnPage /> : route === '#lab' || route === '#mentor' ? <DevLab /> : route === '#profile' ? <ProfilePage /> : route === '#improve' ? <ImprovePage /> : <PlayExperience />}
+    {route === '#owner' ? <OwnerPage /> : route === '#learn' ? <LearnPage /> : route === '#lab' || route === '#mentor' ? <DevLab /> : route === '#profile' ? <ProfilePage /> : route === '#improve' ? <ImprovePage /> : <PlayExperience />}
   </ErrBound></AccountGate>;
 }

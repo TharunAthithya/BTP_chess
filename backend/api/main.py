@@ -56,6 +56,8 @@ from api.profile_endpoints import router as profile_router
 app.include_router(profile_router)
 from api.lab_endpoints import router as lab_router
 app.include_router(lab_router)
+from api.owner_endpoints import router as owner_router
+app.include_router(owner_router)
 
 import re
 from fastapi import Request
@@ -116,8 +118,8 @@ async def security_boundary_middleware(request: Request, call_next):
         allowed = ('/api/ai/move', '/api/analyze-move', '/api/review-game',
                    '/api/learning/explain-all-moves', '/api/player/', '/api/players/',
                    '/api/learn/', '/api/improve/', '/api/profile', '/api/training/')
-        if path.startswith(('/api/lab/', '/api/mentor/')):
-            return await call_next(request)  # Existing administrator token applies.
+        if path.startswith(('/api/lab/', '/api/mentor/', '/api/owner/')):
+            return await call_next(request)  # Each Lab/Owner router enforces its own access gate.
         if not path.startswith(allowed):
             return JSONResponse(status_code=404, content={'detail': 'This API is unavailable in the beta.'})
         auth = request.headers.get('Authorization', '')
@@ -1543,7 +1545,7 @@ app.middleware("http")(request_body_budget)
 app.add_middleware(
     CORSMiddleware, allow_origins=origins, allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-User-Id", "X-Admin-Token"],
+    allow_headers=["Authorization", "Content-Type", "X-User-Id", "X-Admin-Token", "X-Owner-Code"],
 )
 
 # Hash-based client routes share the packaged origin with the API.
