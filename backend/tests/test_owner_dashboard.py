@@ -3,7 +3,7 @@ import pytest
 from fastapi import HTTPException
 import database
 from api import auth
-from api.owner_endpoints import eligibility, owner, overview, player, combined, decisions, decision_trace, redact, engine, caches, health, audit, model, player_activity, router
+from api.owner_endpoints import eligibility, owner, overview, player, combined, decisions, decision_trace, redact, engine, caches, health, audit, model, player_activity, player_caches, player_engine, player_engine_detail, router
 
 
 @pytest.fixture
@@ -117,3 +117,97 @@ def test_category_counts_only_rows_attributed_to_that_account(owner_accounts):
     cache = caches({})
     assert next(row for row in cache['caches'] if row['name'] == 'personalized_cache')['records'] == 1
     assert 'no account ID' in cache['note']
+
+
+def test_cache_lookups_are_attributed_to_the_requesting_player(owner_accounts):
+    from services import mentor_telemetry
+    from services.engine_cache import get_cached_engine_analysis, store_engine_analysis
+    from services.general_cache import get_cached_general_explanation
+    import chess
+
+    a, b = (account['user_id'] for account in owner_accounts)
+    with database.get_connection() as conn:
+        conn.execute('''CREATE TABLE mentor_measurements
+            (id INTEGER PRIMARY KEY, at TEXT NOT NULL, operation TEXT NOT NULL,
+             outcome TEXT NOT NULL, duration_ms REAL NOT NULL)''')
+        conn.execute("INSERT INTO mentor_measurements(at,operation,outcome,duration_ms) VALUES ('2026-12-08T00:00:00','engine_cache','hit',4)")
+    mentor_telemetry.initialize()  # migrates the existing measurements table
+    mentor_telemetry.initialize()  # repeated startup keeps the schema and old row intact
+    assert 'user_id' in [row['name'] for row in database.query_all('PRAGMA table_info(mentor_measurements)')]
+
+    fen = chess.STARTING_FEN
+    token = mentor_telemetry.current_player_id.set(a)
+    try:
+        assert get_cached_engine_analysis(fen) is None
+        store_engine_analysis(fen, {'probe': 'shared'})
+        assert get_cached_engine_analysis(fen) == {'probe': 'shared'}
+        assert get_cached_general_explanation(fen, 'e4', 'e5', 10) is None
+    finally:
+        mentor_telemetry.current_player_id.reset(token)
+    token = mentor_telemetry.current_player_id.set(b)
+    try:
+        assert get_cached_engine_analysis(fen) == {'probe': 'shared'}
+    finally:
+        mentor_telemetry.current_player_id.reset(token)
+
+    first = next(row for row in player_caches(a, {})['caches'] if row['name'] == 'engine_cache')
+    second = next(row for row in player_caches(b, {})['caches'] if row['name'] == 'engine_cache')
+    assert (first['lookups'], first['hits'], first['misses']) == (2, 1, 1)
+    assert (second['lookups'], second['hits'], second['misses']) == (1, 1, 0)
+    assert next(row for row in player_caches(a, {})['caches'] if row['name'] == 'general_cache')['misses'] == 1
+    assert next(row for row in player_caches(b, {})['caches'] if row['name'] == 'general_cache')['lookups'] == 0
+    assert next(row for row in player_caches(a, {})['caches'] if row['name'] == 'personalized_cache')['lookups'] == 0
+    assert database.query_one('SELECT COUNT(*) n FROM mentor_measurements WHERE user_id IS NULL')['n'] == 1
+    assert mentor_telemetry.current_player_id.get() is None
+
+
+def test_engine_calls_are_attributed_without_claiming_old_calls(owner_accounts):
+    import chess
+    import chess.engine
+    from types import SimpleNamespace
+    from services import lab_trace, mentor_telemetry
+
+    a, b = (account['user_id'] for account in owner_accounts)
+    with database.get_connection() as conn:
+        conn.execute('DROP TABLE IF EXISTS lab_engine_requests')  # isolated fixture: emulate the deployed old schema
+        conn.execute('''CREATE TABLE lab_engine_requests (
+            id INTEGER PRIMARY KEY, at TEXT NOT NULL, caller TEXT NOT NULL, fen TEXT NOT NULL,
+            depth INTEGER, time_limit REAL, multipv INTEGER, duration_ms REAL NOT NULL,
+            outcome TEXT NOT NULL, candidates TEXT, error TEXT, fallback TEXT)''')
+        conn.execute('''INSERT INTO lab_engine_requests(at,caller,fen,duration_ms,outcome)
+            VALUES ('2026-12-08T00:00:00','old.call',?,5,'success')''', (chess.STARTING_FEN,))
+    lab_trace.initialize()
+    lab_trace.initialize()
+    assert 'user_id' in [row['name'] for row in database.query_all('PRAGMA table_info(lab_engine_requests)')]
+
+    class FakeEngine:
+        def analyse(self, board, limit, *args, **kwargs):
+            return {'pv': [chess.Move.from_uci('e2e4')],
+                    'score': chess.engine.PovScore(chess.engine.Cp(20), chess.WHITE), 'depth': 1}
+
+        def play(self, board, limit, *args, **kwargs):
+            return SimpleNamespace(move=chess.Move.from_uci('e2e4'))
+
+    proxy = lab_trace.InstrumentedEngine(FakeEngine())
+    board, limit = chess.Board(), chess.engine.Limit(time=0.01)
+    token = mentor_telemetry.current_player_id.set(a)
+    try:
+        proxy.analyse(board, limit)
+    finally:
+        mentor_telemetry.current_player_id.reset(token)
+    token = mentor_telemetry.current_player_id.set(b)
+    try:
+        proxy.play(board, limit)
+    finally:
+        mentor_telemetry.current_player_id.reset(token)
+
+    first, second = player_engine(a, {}), player_engine(b, {})
+    assert len(first['requests']) == len(second['requests']) == 1
+    assert first['requests'][0]['kind'] == 'analyse'
+    assert second['requests'][0]['kind'] == 'play'
+    assert len(engine({})['requests']) == 3
+    assert database.query_one('SELECT user_id FROM lab_engine_requests WHERE caller=?', ('old.call',))['user_id'] is None
+    assert player_engine_detail(a, first['requests'][0]['id'], {})['kind'] == 'analyse'
+    with pytest.raises(HTTPException) as foreign:
+        player_engine_detail(a, second['requests'][0]['id'], {})
+    assert foreign.value.status_code == 404

@@ -79,13 +79,13 @@ function ScopeNotice({ category }: { category: string }) {
     <p className="dl-empty">Choose All users to inspect the sitewide measurements. This player’s recorded games, practice and model remain available in their own tabs.</p></Panel>;
 }
 function Engine({ code, player }: { code: string; player: string }) {
-  const list = useOwner<{ callers: Row[]; requests: Row[] }>(player ? null : '/engine', code);
+  const list = useOwner<{ callers: Row[]; requests: Row[] }>(player ? `/players/${encodeURIComponent(player)}/engine` : '/engine', code);
   const [filter, setFilter] = useState('');
   const [picked, setPicked] = useState<number | null>(null);
-  const detail = useOwner<Row>(!player && picked ? `/engine/${picked}` : null, code);
-  if (player) return <ScopeNotice category="Engine" />;
+  useEffect(() => setPicked(null), [player]);
+  const detail = useOwner<Row>(picked ? player ? `/players/${encodeURIComponent(player)}/engine/${picked}` : `/engine/${picked}` : null, code);
   if (!list.data) return <Load error={list.error} />;
-  return <div className="dl-stack"><p className="dl-note">Sitewide Stockfish calls. Player attribution was not recorded for these calls.</p>
+  return <div className="dl-stack"><p className="dl-note">{player ? 'Only Stockfish calls attributed to this account after engine attribution was enabled. Your earlier games cannot be assigned retrospectively. Play or analyse a new game to create records here.' : 'Sitewide Stockfish calls, including older calls without player attribution.'}</p>
     <Panel title="Callers" note="Real Stockfish calls grouped by code path."><Table rows={list.data.callers} /></Panel><div className="dl-split">
       <Panel title="Recent requests"><div className="dl-tabs owner-filter">{[['', 'All'], ['success', 'Succeeded'], ['error', 'Failed']].map(([value, label]) => <button key={label} className={filter === value ? 'is-on' : ''} onClick={() => setFilter(value)}>{label}</button>)}</div>
         <Table rows={list.data.requests.filter(row => !filter || row.outcome === filter)} columns={['id', 'at', 'kind', 'caller', 'depth', 'time_limit', 'multipv', 'duration_ms', 'outcome']} pick={row => setPicked(Number(row.id))} /></Panel>
@@ -94,9 +94,12 @@ function Engine({ code, player }: { code: string; player: string }) {
         <Values data={Object.fromEntries(Object.entries(detail.data).filter(([key]) => !['fen', 'candidates'].includes(key)))} /><Table rows={(detail.data.candidates as Row[]) || []} /></div>}</Panel></div></div>;
 }
 function Caches({ code, player }: { code: string; player: string }) {
-  const result = useOwner<{ caches: Row[]; note: string }>(player ? null : '/caches', code);
-  if (player) return <ScopeNotice category="Caches" />;
+  const result = useOwner<{ caches: Row[]; note: string; attribution_since?: string }>(player ? `/players/${encodeURIComponent(player)}/caches` : '/caches', code);
   if (!result.data) return <Load error={result.error} />;
+  if (player) return <div className="dl-stack"><p className="dl-note">{result.data.note} Attribution began: {time(result.data.attribution_since)}. Earlier lookups cannot be assigned to this player. Opening this dashboard does not create cache lookups; playing or analysing a new game can.</p>
+    {result.data.caches.map(cache => <Panel key={String(cache.name)} title={`${String(cache.name).replaceAll('_', ' ')} · this player`}>
+      <Metrics data={Object.fromEntries(Object.entries(cache).filter(([key]) => !['name', 'last_lookup'].includes(key)))} />
+      <p className="dl-note">{cache.name === 'personalized_cache' ? 'This cache is intentionally bypassed by live coaching, so zero lookups are expected. ' : ''}Last attributed lookup: {time(cache.last_lookup)}</p></Panel>)}</div>;
   return <div className="dl-stack"><p className="dl-note">Sitewide cache data, including records from older or unregistered profiles. {result.data.note}</p>{result.data.caches.map(cache => <Panel key={String(cache.name)} title={`${String(cache.name).replaceAll('_', ' ')} · shared store`}>
     <Metrics data={Object.fromEntries(Object.entries(cache).filter(([key]) => !['name', 'recent_entries', 'last_lookup'].includes(key)))} /><p className="dl-note">Last lookup: {time(cache.last_lookup)}</p>
     <details><summary>Most recently used entries</summary><Table rows={(cache.recent_entries as Row[]) || []} /></details></Panel>)}</div>;
@@ -147,7 +150,7 @@ export function OwnerPage() {
       <div className="dl-bar"><div className="dl-tabs" role="tablist" aria-label="Owner Dev Lab sections">{tabs.map(([value, label]) => <button key={value} role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => setTab(value)}>{label}</button>)}</div>
         <label className="dl-player" htmlFor="owner-player">Category <select id="owner-player" value={player} onChange={event => setPlayer(event.target.value)}><option value="">All users</option>
           {overview.data.accounts.map(account => <option key={account.id} value={account.id}>{account.username}</option>)}</select></label></div>
-      <p className="dl-note">{selected ? `${selected.username} · only records tied to this account. Engine, cache and operation logs are available under All users because they have no player ID.` : 'All users · combined registered-account metrics plus clearly labeled sitewide operations and caches.'}</p>
+      <p className="dl-note">{selected ? `${selected.username} · account activity and newly attributed engine and cache calls. Server operations remain sitewide.` : 'All users · combined registered-account metrics plus clearly labeled sitewide operations and cache entries.'}</p>
       {combined.data && <div className="owner-cards"><article><strong>{selected ? selected.games : show(combined.data.totals.reviewed_games)}</strong><span>Reviewed games</span></article>
         <article><strong>{selected ? selected.practice_sessions : show(combined.data.totals.practice_sessions)}</strong><span>Practice sessions</span></article>
         <article><strong>{selected ? selected.username : show(combined.data.totals.accounts)}</strong><span>{selected ? 'Selected account' : 'Registered accounts'}</span></article></div>}

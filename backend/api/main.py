@@ -22,6 +22,7 @@ from analysis.turning_points import detect_turning_points
 from analysis.training_coach import handle_training_chat, explain_all_candidate_moves
 from coaching.gemini_coach import generate_coaching_explanation, generate_game_review_summaries
 from services.engine_runtime import EngineUnavailable, EngineBusy
+from services.mentor_telemetry import current_player_id
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -110,6 +111,7 @@ async def engine_unavailable(request, error):
 @app.middleware("http")
 async def security_boundary_middleware(request: Request, call_next):
     path = request.url.path
+    player_id = None
     if request.method == "OPTIONS":
          return await call_next(request)
     if path.startswith('/api/') and path not in ('/api/health', '/api/lab/status') and not path.startswith('/api/auth/'):
@@ -152,9 +154,11 @@ async def security_boundary_middleware(request: Request, call_next):
     if needs_slot and not analysis_slot.acquire(blocking=False):
         return JSONResponse(status_code=503, content={"detail": "Analysis is busy. Please retry shortly."},
                             headers={"Retry-After": "2"})
+    identity_context = current_player_id.set(player_id)
     try:
         return await call_next(request)
     finally:
+        current_player_id.reset(identity_context)
         if needs_slot:
             analysis_slot.release()
 

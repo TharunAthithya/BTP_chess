@@ -4,7 +4,7 @@ import secrets
 from fastapi import APIRouter, Depends, Header, HTTPException
 from api.auth import connect, resolve_token
 import database
-from services import dev_lab
+from services import dev_lab, lab_trace  # initialize trace schema before owner reads old engine rows
 
 router = APIRouter(prefix='/api/owner', tags=['Owner'])
 
@@ -168,12 +168,16 @@ def player_activity(player_id: str, _: dict = Depends(owner)):
         'practice_evidence': scoped('learning_tier_evidence', 'user_id', 'MAX(created)'),
     }
     return {'metrics': metrics, 'last_activity': last_activity,
-            'note': 'Only records explicitly linked to this account are included. Stockfish, cache, and server operations have no reliable player attribution.'}
+            'note': 'Only records explicitly linked to this account are included. New engine and cache calls are shown in their tabs; server operations remain sitewide.'}
 
 
 @router.get('/engine')
 def engine(_: dict = Depends(owner)):
-    data = dev_lab.engine_requests(limit=100)
+    return engine_list()
+
+
+def engine_list(user=None):
+    data = dev_lab.engine_requests(limit=100, user=user)
     fields = ('id', 'at', 'kind', 'caller', 'depth', 'time_limit', 'multipv', 'duration_ms', 'outcome')
     return {'callers': data['callers'],
             'requests': [{key: row.get(key) for key in fields} for row in data['requests']]}
@@ -181,11 +185,27 @@ def engine(_: dict = Depends(owner)):
 
 @router.get('/engine/{request_id}')
 def engine_detail(request_id: int, _: dict = Depends(owner)):
-    row = dev_lab.engine_request(request_id)
+    return engine_record(request_id)
+
+
+def engine_record(request_id, user=None):
+    row = dev_lab.engine_request(request_id, user=user)
     if row is None:
         raise HTTPException(404, 'Engine request not found.')
     fields = ('id', 'at', 'kind', 'caller', 'fen', 'depth', 'time_limit', 'multipv', 'duration_ms', 'outcome', 'error', 'candidates')
     return {key: row.get(key) for key in fields}
+
+
+@router.get('/players/{player_id}/engine')
+def player_engine(player_id: str, _: dict = Depends(owner)):
+    known_player(player_id)
+    return engine_list(player_id)
+
+
+@router.get('/players/{player_id}/engine/{request_id}')
+def player_engine_detail(player_id: str, request_id: int, _: dict = Depends(owner)):
+    known_player(player_id)
+    return engine_record(request_id, player_id)
 
 
 @router.get('/caches')
@@ -194,7 +214,13 @@ def caches(_: dict = Depends(owner)):
         return {'caches': [], 'note': 'No cache measurements recorded yet.'}
     data = dev_lab.caches()
     return {'caches': redact(data['caches']), 'note': data['note'] +
-            ' Cache records and lookups have no account ID. Personalized means keyed by coaching context, not a particular user.'}
+            ' Cache entries have no account ID. Older lookup measurements also lack account attribution.'}
+
+
+@router.get('/players/{player_id}/caches')
+def player_caches(player_id: str, _: dict = Depends(owner)):
+    known_player(player_id)
+    return dev_lab.player_cache_usage(player_id)
 
 
 @router.get('/health')

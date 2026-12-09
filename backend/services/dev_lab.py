@@ -205,7 +205,7 @@ def trace_tutor(user, decision_id):
 
 # ── Engine view ───────────────────────────────────────────────────────────────────────────────
 
-def engine_requests(limit=100, caller=None, outcome=None):
+def engine_requests(limit=100, caller=None, outcome=None, user=None):
     if not _table('lab_engine_requests'):
         return {'requests': [], 'callers': []}
     where, params = [], []
@@ -213,16 +213,20 @@ def engine_requests(limit=100, caller=None, outcome=None):
         where.append('caller=?'); params.append(caller)
     if outcome:
         where.append('outcome=?'); params.append(outcome)
+    if user is not None:
+        where.append('user_id=?'); params.append(user)
     clause = ('WHERE ' + ' AND '.join(where)) if where else ''
     rows = [dict(r) for r in database.query_all(f'SELECT id, at, kind, caller, fen, depth, time_limit, multipv, duration_ms, outcome, error FROM lab_engine_requests {clause} ORDER BY id DESC LIMIT ?', (*params, min(500, limit)))]
-    callers = [dict(r) for r in database.query_all('SELECT caller, COUNT(*) n, SUM(outcome=\'error\') errors, AVG(duration_ms) mean_ms FROM lab_engine_requests GROUP BY caller ORDER BY n DESC')]
+    caller_clause = 'WHERE user_id=?' if user is not None else ''
+    callers = [dict(r) for r in database.query_all(f'SELECT caller, COUNT(*) n, SUM(outcome=\'error\') errors, AVG(duration_ms) mean_ms FROM lab_engine_requests {caller_clause} GROUP BY caller ORDER BY n DESC', (user,) if user is not None else ())]
     return {'requests': rows, 'callers': callers}
 
 
-def engine_request(request_id):
+def engine_request(request_id, user=None):
     if not _table('lab_engine_requests'):
         return None
-    row = database.query_one('SELECT * FROM lab_engine_requests WHERE id=?', (request_id,))
+    row = database.query_one('SELECT * FROM lab_engine_requests WHERE id=?' + (' AND user_id=?' if user is not None else ''),
+                             (request_id, user) if user is not None else (request_id,))
     if not row:
         return None
     return {**row, 'candidates': _json(row['candidates'], [])}
@@ -249,6 +253,30 @@ def caches():
                     'last_lookup': max((o['at'] for o in ops), default=None), 'recent_entries': recent})
     return {'caches': out, 'note': 'Hits, misses, errors and lookup time come from measured lookups (last 30 days). '
                                     'The stored hit counter is the lifetime counter kept in each cache table.'}
+
+
+def player_cache_usage(user):
+    """Cache lookups made by one authenticated player; shared cache rows are excluded."""
+    if not _table('mentor_measurements'):
+        return {'caches': [], 'attribution_since': None}
+    started = database.query_one("SELECT value FROM mentor_metadata WHERE key='player_cache_attribution_started_at'") if _table('mentor_metadata') else None
+    rows = database.query_all('''SELECT operation, outcome, duration_ms, at FROM mentor_measurements
+        WHERE user_id=? AND operation IN ('engine_cache','general_cache','personalized_cache')''', (user,))
+    result = []
+    for operation in CACHES:
+        samples = [row for row in rows if row['operation'] == operation]
+        hits = sum(row['outcome'] == 'hit' for row in samples)
+        misses = sum(row['outcome'] == 'miss' for row in samples)
+        times = [row['duration_ms'] for row in samples]
+        result.append({'name': operation, 'lookups': len(samples), 'hits': hits, 'misses': misses,
+                       'errors': sum(row['outcome'] == 'error' for row in samples),
+                       'hit_rate': round(100 * hits / (hits + misses), 1) if hits + misses else None,
+                       'lookup_ms_p50': _percentile(times, .5), 'lookup_ms_p95': _percentile(times, .95),
+                       'last_lookup': max((row['at'] for row in samples), default=None)})
+    return {'caches': result, 'attribution_since': started['value'] if started else None,
+            'note': 'Only authenticated lookups recorded since per-player attribution began are counted. '
+                    'Cache entries themselves are shared and have no player ownership. '
+                    'The personalized response cache is bypassed by the live coaching flow for isolation.'}
 
 
 # ── Model view ────────────────────────────────────────────────────────────────────────────────

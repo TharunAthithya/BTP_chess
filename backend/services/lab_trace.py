@@ -16,6 +16,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 
 import database
+from services.mentor_telemetry import current_player_id
 
 log = logging.getLogger(__name__)
 ENGINE_ROWS, DECISION_ROWS, RETENTION_DAYS = 5000, 20000, 30
@@ -29,6 +30,9 @@ def initialize():
         c.execute('CREATE INDEX IF NOT EXISTS lab_engine_at ON lab_engine_requests(at)')
         if 'kind' not in [r[1] for r in c.execute('PRAGMA table_info(lab_engine_requests)')]:
             c.execute("ALTER TABLE lab_engine_requests ADD COLUMN kind TEXT NOT NULL DEFAULT 'analyse'")
+        if 'user_id' not in [r[1] for r in c.execute('PRAGMA table_info(lab_engine_requests)')]:
+            c.execute('ALTER TABLE lab_engine_requests ADD COLUMN user_id TEXT')
+        c.execute('CREATE INDEX IF NOT EXISTS lab_engine_user ON lab_engine_requests(user_id, at)')
         c.execute('''CREATE TABLE IF NOT EXISTS lab_decisions (
             id INTEGER PRIMARY KEY, at TEXT NOT NULL, user_id TEXT NOT NULL, session_id TEXT, exercise_id TEXT,
             step TEXT NOT NULL, data TEXT NOT NULL)''')
@@ -91,10 +95,10 @@ def record_engine(board, limit, multipv, started, result=None, error=None, who=N
             candidates = json.dumps(_candidates(board, result)) if result is not None else None
     except Exception:
         candidates = None
-    _write('INSERT INTO lab_engine_requests(at,caller,fen,depth,time_limit,multipv,duration_ms,outcome,candidates,error,fallback,kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    _write('INSERT INTO lab_engine_requests(at,caller,fen,depth,time_limit,multipv,duration_ms,outcome,candidates,error,fallback,kind,user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
            (now(), who or 'unknown', board.fen(), getattr(limit, 'depth', None), getattr(limit, 'time', None), multipv or 1, round(duration, 2),
             'error' if error else 'success', candidates, (type(error).__name__ + ': ' + str(error))[:300] if error else None,
-            'Exception raised to the caller; no engine result was used.' if error else None, kind),
+            'Exception raised to the caller; no engine result was used.' if error else None, kind, current_player_id.get()),
            'lab_engine_requests', ENGINE_ROWS)
 
 
