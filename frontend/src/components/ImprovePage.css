@@ -1,0 +1,216 @@
+.improve-page-container {
+  padding: 2rem 3rem;
+  height: 100%;
+  overflow-y: auto;
+  color: var(--text-color);
+  background-color: var(--bg-color-alt, #111115);
+}
+
+.improve-header {
+  margin-bottom: 2.5rem;
+}
+
+.improve-header h1 {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(90deg, #ff8a00, #e52e71);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.improve-header p {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+}
+
+.test-inject-btn {
+  margin-top: 1rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px dashed rgba(255, 255, 255, 0.3);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+.test-inject-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.improve-empty {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 3rem;
+  text-align: center;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+.improve-empty h2 {
+  color: var(--text-color);
+  margin-bottom: 1rem;
+}
+
+.improve-empty p {
+  color: var(--text-muted);
+  max-width: 600px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+.weakness-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+.weakness-card {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.weakness-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.mastered-card {
+  background: rgba(46, 213, 115, 0.05);
+  border-color: rgba(46, 213, 115, 0.2);
+}
+
+.w-card-header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.w-card-header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.w-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.w-detected { background: rgba(255, 165, 2, 0.2); color: #ffa502; }
+.w-training { background: rgba(55, 66, 250, 0.2); color: #70a1ff; }
+.w-mastered { background: rgba(46, 213, 115, 0.2); color: #2ed573; }
+.w-resurfaced { background: rgba(255, 71, 87, 0.2); color: #ff4757; }
+
+.w-card-body {
+  padding: 1.5rem;
+  flex-grow: 1;
+}
+
+.w-evidence {
+  display: flex;
+  align-items: center;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.w-label {
+  color: var(--text-muted);
+  width: 120px;
+}
+
+.w-value {
+  color: var(--text-color);
+  font-weight: 500;
+}
+
+.w-progress-bg {
+  flex-grow: 1;
+  height: 6px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 3px;
+  margin-right: 10px;
+  overflow: hidden;
+}
+
+.w-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3742fa, #5352ed);
+  border-radius: 3px;
+  transition: width 0.5s ease-out;
+}
+.mastered-card .w-progress-fill {
+  background: #2ed573;
+}
+
+.w-human-explanation {
+  margin-top: 1.5rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #adb5bd;
+  background: rgba(0,0,0,0.2);
+  padding: 1rem;
+  border-radius: 8px;
+  border-left: 3px solid #e52e71;
+}
+.mastered-card .w-human-explanation {
+  border-left-color: #2ed573;
+}
+
+.w-card-footer {
+  padding: 1rem 1.5rem;
+  background: rgba(0, 0, 0, 0.15);
+  border-top: 1px solid rgba(255,255,255,0.05);
+}
+
+.w-practice-btn {
+  width: 100%;
+  padding: 0.8rem;
+  border-radius: 6px;
+  border: none;
+  background: linear-gradient(90deg, #ff8a00, #e52e71);
+  color: white;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+
+.w-practice-btn:hover {
+  filter: brightness(1.1);
+}
+
+.w-review-btn {
+  background: rgba(46, 213, 115, 0.2);
+  color: #2ed573;
+  border: 1px solid rgba(46, 213, 115, 0.5);
+}
+.w-review-btn:hover {
+  background: rgba(46, 213, 115, 0.3);
+  filter: none;
+}
+
+.monitored-section {
+  margin-top: 4rem;
+  grid-column: 1 / -1;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 2rem;
+}
+
+.monitored-title {
+  font-size: 1.5rem;
+  color: var(--text-muted);
+  margin-bottom: 1.5rem;
+}

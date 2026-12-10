@@ -1,0 +1,217 @@
+﻿
+  pytest_failed.txt:3:root
+dir: D:\Projects\chess_coa
+ch\backend
+  pytest_failed.txt:4:plug
+ins: anyio-4.14.1
+  pytest_failed.txt:5:coll
+ected 5 items / 1 
+deselected / 4 selected
+> pytest_failed.txt:6:run-
+last-failure: rerun 
+previous 4 failures 
+(skipped 21 files)
+  pytest_failed.txt:7:
+  pytest_failed.txt:8:test
+s\test_learning_and_person
+alized_training.py FFF    
+                 [ 75%]
+  pytest_failed.txt:9:test
+s\test_training_mode.py F 
+                          
+                 [100%]
+  pytest_failed.txt:10:
+> pytest_failed.txt:11:===
+==========================
+===== FAILURES ===========
+========================
+  
+pytest_failed.txt:12:____ 
+TestLearningAndPersonalize
+dTraining.test_explain_all
+_candidate_moves _____
+  pytest_failed.txt:13:tes
+ts\test_learning_and_perso
+nalized_training.py:20: 
+in test_explain_all_candid
+ate_moves
+  pytest_failed.txt:14:   
+ self.assertGreater(len(re
+sult["candidate_moves"]), 
+0)
+  pytest_failed.txt:15:E  
+ AssertionError: 0 not 
+greater than 0
+  pytest_failed.txt:16:___
+__ TestLearningAndPersonal
+izedTraining.test_learning
+_explain_endpoint ______
+  pytest_failed.txt:17:tes
+ts\test_learning_and_perso
+nalized_training.py:43: 
+in test_learning_explain_e
+ndpoint
+  pytest_failed.txt:18:   
+ self.assertGreater(len(da
+ta["candidate_moves"]), 0)
+  pytest_failed.txt:19:E  
+ AssertionError: 0 not 
+greater than 0
+  pytest_failed.txt:20:___
+__ TestLearningAndPersonal
+izedTraining.test_training
+_chat_personalized _____
+  pytest_failed.txt:21:tes
+ts\test_learning_and_perso
+nalized_training.py:80: 
+in test_training_chat_pers
+onalized
+  pytest_failed.txt:22:   
+ self.assertGreater(len(da
+ta["coach_move"]), 0)
+  pytest_failed.txt:23:E  
+ AssertionError: 0 not 
+greater than 0
+  pytest_failed.txt:24:___
+_______________ test_ai_mo
+ve_generation_fast_and_acc
+urate __________________
+  pytest_failed.txt:25:tes
+ts\test_training_mode.py:2
+45: in test_ai_move_genera
+tion_fast_and_accurate
+  pytest_failed.txt:26:   
+ assert res["coach_move"] 
+!= ""
+  pytest_failed.txt:27:E  
+ AssertionError: assert 
+'' != ''
+  pytest_failed.txt:28:===
+==========================
+= warnings summary =======
+========================
+  pytest_failed.txt:29:ven
+v\Lib\site-packages\fastap
+i\testclient.py:1
+  pytest_failed.txt:30:  d
+:\Projects\chess_coach\bac
+kend\venv\Lib\site-package
+s\fastapi\testclient.py:1:
+ StarletteDeprecationWarni
+ng: Using `httpx` with 
+`starlette.testclient` is 
+deprecated; install 
+`httpx2` instead.
+  pytest_failed.txt:31:   
+ from 
+starlette.testclient 
+import TestClient as 
+TestClient  # noqa
+  pytest_failed.txt:32:
+  pytest_failed.txt:33:ven
+v\Lib\site-packages\chess\
+engine.py:54
+  pytest_failed.txt:34:  d
+:\Projects\chess_coach\bac
+kend\venv\Lib\site-package
+s\chess\engine.py:54: 
+DeprecationWarning: 'async
+io.DefaultEventLoopPolicy'
+ is deprecated and slated 
+for removal in Python 3.16
+  pytest_failed.txt:35:   
+ EventLoopPolicy = asyncio
+.DefaultEventLoopPolicy
+  pytest_failed.txt:36:
+  pytest_failed.txt:37:ven
+v\Lib\site-packages\google
+\genai\types.py:42
+  pytest_failed.txt:38:  d
+:\Projects\chess_coach\bac
+kend\venv\Lib\site-package
+s\google\genai\types.py:42
+: DeprecationWarning: 
+'_UnionGenericAlias' is 
+deprecated and slated for 
+removal in Python 3.17
+  pytest_failed.txt:39:   
+ VersionedUnionType = Unio
+n[builtin_types.UnionType,
+ _UnionGenericAlias]
+  pytest_failed.txt:40:
+  pytest_failed.txt:41:tes
+ts/test_learning_and_perso
+nalized_training.py::TestL
+earningAndPersonalizedTrai
+ning::test_explain_all_can
+didate_moves
+  pytest_failed.txt:42:tes
+ts/test_learning_and_perso
+nalized_training.py::TestL
+earningAndPersonalizedTrai
+ning::test_learning_explai
+n_endpoint
+  pytest_failed.txt:43:tes
+ts/test_learning_and_perso
+nalized_training.py::TestL
+earningAndPersonalizedTrai
+ning::test_training_chat_p
+ersonalized
+  pytest_failed.txt:44:tes
+ts/test_training_mode.py::
+test_ai_move_generation_fa
+st_and_accurate
+  pytest_failed.txt:45:  D
+:\Projects\chess_coach\bac
+kend\services\engine_cache
+.py:68: 
+DeprecationWarning: dateti
+me.datetime.utcnow() is 
+deprecated and scheduled 
+for removal in a future 
+version. Use 
+timezone-aware objects to 
+represent datetimes in 
+UTC: datetime.datetime.now
+(datetime.UTC).
+  pytest_failed.txt:46:   
+ now_str = datetime.utcnow
+().strftime("%Y-%m-%d 
+%H:%M:%S")
+  pytest_failed.txt:47:
+  pytest_failed.txt:48:-- 
+Docs: https://docs.pytest.
+org/en/stable/how-to/captu
+re-warnings.html
+  pytest_failed.txt:49:===
+======================== 
+short test summary info ==
+=========================
+  pytest_failed.txt:50:FAI
+LED tests/test_learning_an
+d_personalized_training.py
+::TestLearningAndPersonali
+zedTraining::test_explain_
+all_candidate_moves
+  pytest_failed.txt:51:FAI
+LED tests/test_learning_an
+d_personalized_training.py
+::TestLearningAndPersonali
+zedTraining::test_learning
+_explain_endpoint
+  pytest_failed.txt:52:FAI
+LED tests/test_learning_an
+d_personalized_training.py
+::TestLearningAndPersonali
+zedTraining::test_training
+_chat_personalized
+  pytest_failed.txt:53:FAI
+LED tests/test_training_mo
+de.py::test_ai_move_genera
+tion_fast_and_accurate
+  pytest_failed.txt:54:===
+============= 4 failed, 1 
+deselected, 7 warnings in 
+12.16s =================
+
+

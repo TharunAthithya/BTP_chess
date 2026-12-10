@@ -6,12 +6,14 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 
 import database
+from services.mentor_telemetry import measured
 
 # Setup logging
 logger = logging.getLogger("chess_coach_general_cache")
 
 # TTL Configuration
 GENERAL_CACHE_TTL_DAYS = 365
+PROMPT_VERSION = "v1"
 
 
 def generate_general_hash_key(
@@ -20,23 +22,26 @@ def generate_general_hash_key(
     best_move: str,
     evaluation_difference: int,
     difficulty: str = "intermediate",
-    language: str = "en"
+    language: str = "en",
+    version: str = PROMPT_VERSION
 ) -> str:
     """
-    Generates a SHA256 key using FEN + Played Move + Best Move + Evaluation Difference + Difficulty + Language.
+    Generates a SHA256 key using FEN + Played Move + Best Move + Evaluation Difference + Difficulty + Language + Version.
     Completely user-independent.
     """
-    raw = f"{fen.strip()}_{played_move.strip()}_{best_move.strip()}_{evaluation_difference}_{difficulty.lower()}_{language.lower()}"
+    raw = f"{fen.strip()}_{played_move.strip()}_{best_move.strip()}_{evaluation_difference}_{difficulty.lower()}_{language.lower()}_{version.lower()}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+@measured("general_cache", cache=True)
 def get_cached_general_explanation(
     fen: str,
     played_move: str,
     best_move: str,
     evaluation_difference: int,
     difficulty: str = "intermediate",
-    language: str = "en"
+    language: str = "en",
+    version: str = PROMPT_VERSION
 ) -> Optional[Dict[str, Any]]:
     """
     Checks Level 2 General Explanation Cache for an unexpired explanation.
@@ -44,7 +49,7 @@ def get_cached_general_explanation(
     If miss: logs GENERAL CACHE MISS and returns None.
     """
     hash_key = generate_general_hash_key(
-        fen, played_move, best_move, evaluation_difference, difficulty, language
+        fen, played_move, best_move, evaluation_difference, difficulty, language, version
     )
     now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -81,14 +86,15 @@ def store_general_explanation(
     evaluation_difference: int,
     response_data: Dict[str, Any],
     difficulty: str = "intermediate",
-    language: str = "en"
+    language: str = "en",
+    version: str = PROMPT_VERSION
 ) -> str:
     """
     Stores structured Stage 1 user-independent explanation into general_cache table
     with 365 days TTL. Logs GENERAL CACHE STORE.
     """
     hash_key = generate_general_hash_key(
-        fen, played_move, best_move, evaluation_difference, difficulty, language
+        fen, played_move, best_move, evaluation_difference, difficulty, language, version
     )
     expires_at = database.compute_ttl(GENERAL_CACHE_TTL_DAYS)
     now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
@@ -117,11 +123,12 @@ def get_or_generate_general_explanation(
     analysis: Dict[str, Any],
     difficulty: str = "intermediate",
     language: str = "en",
-    llm_generator_func=None
+    llm_generator_func=None,
+    version: str = PROMPT_VERSION
 ) -> Dict[str, Any]:
     """
     Main entry point for Stage 1 General Explanation Coaching:
-    1. Checks General Cache using (FEN, Played Move, Best Move, Evaluation Difference, Difficulty, Language).
+    1. Checks General Cache using (FEN, Played Move, Best Move, Evaluation Difference, Difficulty, Language, Version).
     2. If hit, returns cached explanation immediately.
     3. If miss, generates explanation via LLM + Grounding Validator, caches it, and returns it.
     """
@@ -132,7 +139,7 @@ def get_or_generate_general_explanation(
 
     # 1. Check General Cache
     cached = get_cached_general_explanation(
-        fen, played_move, best_move, eval_diff, difficulty, language
+        fen, played_move, best_move, eval_diff, difficulty, language, version
     )
     if cached:
         return cached
@@ -158,7 +165,7 @@ def get_or_generate_general_explanation(
 
     # 3. Store in General Cache
     store_general_explanation(
-        fen, played_move, best_move, eval_diff, coaching_response, difficulty, language
+        fen, played_move, best_move, eval_diff, coaching_response, difficulty, language, version
     )
 
     return coaching_response

@@ -1,4 +1,5 @@
 import unittest
+import pytest
 import sys
 from pathlib import Path
 from fastapi.testclient import TestClient
@@ -8,12 +9,19 @@ sys.path.append(str(BACKEND_DIR))
 
 from api.main import app
 from analysis.game_review import parse_pgn_or_moves, analyze_game_moves, compute_game_metrics
+from api import auth
 
 
 class TestGameReview(unittest.TestCase):
 
+    @pytest.fixture(autouse=True)
+    def account(self, isolated_db, tmp_path, monkeypatch):
+        monkeypatch.setattr(auth, "DB_PATH", tmp_path / "accounts.db")
+        monkeypatch.delenv("AURA_INVITE_CODE", raising=False)
+        self.player = auth.signup(auth.SignupCredentials(username="ReviewPlayer", password="reviewpassword123"))
+
     def setUp(self):
-        self.client = TestClient(app)
+        self.client = TestClient(app, headers={"Authorization": "Bearer " + self.player["token"]})
         self.sample_pgn = "1. e4 e5 2. Nf3 Nc6"
         self.sample_moves = ["e4", "e5", "Nf3", "Nc6"]
 

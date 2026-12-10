@@ -1,0 +1,134 @@
+[33mtag aura-learning-before-redesign[m
+Tagger: TharunAthithya <tharunathithyar@gmail.com>
+Date:   Sun Nov 1 16:34:26 2026 +0530
+
+Checkpoint: Existing Aura learning architecture before redesign
+
+[33mcommit 175d9d2a3dc5634e14816517b164737826815bfd[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mcoach_brain[m[33m, [m[1;33mtag: [m[1;33maura-learning-before-redesign[m[33m, [m[1;31morigin/coach_brain[m[33m)[m
+Author: TharunAthithya <tharunathithyar@gmail.com>
+Date:   Fri Oct 30 17:15:11 2026 +0530
+
+    Add adaptive chess coaching and mentor features
+
+ PROJECT_DOCS.md                                    |  280 [32m+++[m
+ README.md                                          |    2 [32m+[m[31m-[m
+ backend/analysis/ai_move.py                        |   47 [32m+[m[31m-[m
+ backend/api/improve_endpoints.py                   |  102 [32m+[m
+ backend/api/learn_endpoints.py                     |   39 [32m+[m
+ backend/api/main.py                                |   75 [32m+[m[31m-[m
+ backend/api/mentor_endpoints.py                    |   48 [32m+[m
+ backend/api/schemas.py                             |    7 [32m+[m[31m-[m
+ backend/database.py                                |   21 [32m+[m
+ backend/services/adaptive_strength.py              |  122 [32m++[m
+ backend/services/cache_metrics.py                  |   71 [32m+[m[31m-[m
+ backend/services/engine_cache.py                   |   40 [32m+[m[31m-[m
+ backend/services/general_cache.py                  |   29 [32m+[m[31m-[m
+ backend/services/mentor_lab.py                     |  173 [32m++[m
+ backend/services/mentor_telemetry.py               |   46 [32m+[m
+ backend/services/personalized_cache.py             |   20 [32m+[m[31m-[m
+ backend/tests/serve_guided_browser.py              |   26 [32m+[m
+ backend/tests/serve_learn_browser.py               |   21 [32m+[m
+ backend/tests/serve_learn_studio_browser.py        |   30 [32m+[m
+ backend/tests/serve_mentor_browser.py              |   24 [32m+[m
+ backend/tests/test_adaptive_strength.py            |   44 [32m+[m
+ backend/tests/test_cache_integration.py            |  120 [32m++[m
+ backend/tests/test_engine_cache_playable.py        |   27 [32m+[m
+ backend/tests/test_improve_coaching.py             |  126 [32m++[m
+ backend/tests/test_improve_live.py                 |  211 [32m++[m
+ backend/tests/test_learn_adaptive.py               |  186 [32m++[m
+ backend/tests/test_learn_curriculum.py             |  156 [32m++[m
+ backend/tests/test_learn_lessons.py                |  122 [32m++[m
+ backend/tests/test_mentor_lab.py                   |  116 [32m++[m
+ backend/training/improve_coaching.py               |  252 [32m+++[m
+ backend/training/improve_service.py                |  569 [32m++++++[m
+ backend/training/learn_curriculum.py               |  117 [32m++[m
+ backend/training/learn_lessons.py                  |   86 [32m+[m
+ backend/training/learn_service.py                  |  495 [32m+++++[m
+ backend/training/skill_mastery.py                  |   75 [32m+[m
+ backend/training/skill_positions.py                |   29 [32m+[m
+ chess-frontend/.gitignore                          |   24 [32m+[m
+ chess-frontend/.oxlintrc.json                      |    8 [32m+[m
+ chess-frontend/IMPROVE.md                          |   21 [32m+[m
+ chess-frontend/README.md                           |   32 [32m+[m
+ chess-frontend/gen.js                              |  Bin [31m0[m -> [32m104[m bytes
+ chess-frontend/index.html                          |   41 [32m+[m
+ chess-frontend/package-lock.json                   | 2056 [32m++++++++++++++++++++[m
+ chess-frontend/package.json                        |   32 [32m+[m
+ chess-frontend/public/favicon.svg                  |    1 [32m+[m
+ chess-frontend/public/hero-bg.jpg                  |  Bin [31m0[m -> [32m11804[m bytes
+ chess-frontend/public/hero-bg.png                  |  Bin [31m0[m -> [32m943341[m bytes
+ chess-frontend/public/icons.svg                    |   24 [32m+[m
+ chess-frontend/src/App.tsx                         |  206 [32m++[m
+ chess-frontend/src/animation/animationStates.ts    |   37 [32m+[m
+ chess-frontend/src/animation/cinematicTimeline.ts  |   47 [32m+[m
+ chess-frontend/src/assets/hero.png                 |  Bin [31m0[m -> [32m13057[m bytes
+ chess-frontend/src/assets/react.svg                |    1 [32m+[m
+ chess-frontend/src/assets/vite.svg                 |    1 [32m+[m
+ chess-frontend/src/chess/board.ts                  |   55 [32m+[m
+ chess-frontend/src/chess/gameState.ts              |  139 [32m++[m
+ chess-frontend/src/chess/pieces.ts                 |   41 [32m+[m
+ .../src/components/chess/ChessBoard3D.tsx          |  286 [32m+++[m
+ .../src/components/chess/ChessClock3D.tsx          |  134 [32m++[m
+ .../src/components/chess/ChessEnvironment.tsx      |  146 [32m++[m
+ chess-frontend/src/components/chess/ChessMat.tsx   |   23 [32m+[m
+ .../src/components/chess/ChessPiece3D.tsx          |  457 [32m+++++[m
+ .../src/components/cinematic/AtmosphericFX.tsx     |   65 [32m+[m
+ .../src/components/improve/GuidedCoach.tsx         |   60 [32m+[m
+ .../src/components/improve/ImprovePage.css         |   21 [32m+[m
+ .../src/components/improve/ImprovePage.tsx         |  269 [32m+++[m
+ .../src/components/improve/PracticeBoard.tsx       |   60 [32m+[m
+ .../src/components/landing/LandingPage.tsx         |   58 [32m+[m
+ .../src/components/landing/LandingScene3D.tsx      |   72 [32m+[m
+ chess-frontend/src/components/learn/LearnPage.css  |    8 [32m+[m
+ chess-frontend/src/components/learn/LearnPage.tsx  |  133 [32m++[m
+ .../src/components/learn/LearnStudio.css           |   10 [32m+[m
+ .../src/components/learn/LearnStudio.tsx           |   93 [32m+[m
+ chess-frontend/src/components/mentor/MentorLab.css |    4 [32m+[m
+ chess-frontend/src/components/mentor/MentorLab.tsx |  111 [32m++[m
+ chess-frontend/src/components/ui/GameControls.tsx  |  194 [32m++[m
+ .../src/components/ui/MatchSetupModal.tsx          |   75 [32m+[m
+ chess-frontend/src/components/ui/Navigation.tsx    |   67 [32m+[m
+ chess-frontend/src/components/ui/PlayButton.tsx    |   39 [32m+[m
+ chess-frontend/src/hooks/useChessGame.ts           |   37 [32m+[m
+ chess-frontend/src/hooks/useCinematicSequence.ts   |   64 [32m+[m
+ chess-frontend/src/main.tsx                        |   12 [32m+[m
+ chess-frontend/src/services/coach-api.ts           |  115 [32m++[m
+ chess-frontend/src/services/improve-api.ts         |   39 [32m+[m
+ chess-frontend/src/services/learn-api.ts           |   40 [32m+[m
+ chess-frontend/src/services/soundEffects.ts        |  111 [32m++[m
+ chess-frontend/src/store/cinematicStore.ts         |   21 [32m+[m
+ chess-frontend/src/store/gameStore.ts              |  431 [32m++++[m
+ chess-frontend/src/styles.css                      |  640 [32m++++++[m
+ chess-frontend/src/theme/appTheme.ts               |  121 [32m++[m
+ chess-frontend/src/theme/boardTheme.ts             |   97 [32m+[m
+ chess-frontend/src/theme/index.ts                  |    2 [32m+[m
+ chess-frontend/src/types/chess.types.ts            |   76 [32m+[m
+ chess-frontend/src/types/cinematic.types.ts        |   25 [32m+[m
+ chess-frontend/test_play.py                        |   35 [32m+[m
+ chess-frontend/tests/bot-move.test.mjs             |   98 [32m+[m
+ chess-frontend/tests/clock-browser.mjs             |   88 [32m+[m
+ chess-frontend/tests/folding-entrance.test.mjs     |   49 [32m+[m
+ chess-frontend/tests/game-state-rules.test.mjs     |   52 [32m+[m
+ chess-frontend/tests/guided-coach-browser.mjs      |   76 [32m+[m
+ chess-frontend/tests/improve-browser.cjs           |   68 [32m+[m
+ chess-frontend/tests/improve-redesign-browser.mjs  |   40 [32m+[m
+ chess-frontend/tests/learn-browser.mjs             |   57 [32m+[m
+ chess-frontend/tests/learn-studio-browser.mjs      |   60 [32m+[m
+ chess-frontend/tests/mentor-browser.mjs            |   44 [32m+[m
+ chess-frontend/tests/piece-animation.test.mjs      |  101 [32m+[m
+ chess-frontend/tests/play-black-browser.mjs        |   87 [32m+[m
+ chess-frontend/tsconfig.app.json                   |   26 [32m+[m
+ chess-frontend/tsconfig.json                       |    7 [32m+[m
+ chess-frontend/tsconfig.node.json                  |   23 [32m+[m
+ chess-frontend/vite.config.ts                      |   10 [32m+[m
+ docs/mentor/ADAPTIVE_LEARN_MASTERY.md              |   89 [32m+[m
+ figma-mentor-lab/code.js                           |   37 [32m+[m
+ figma-mentor-lab/manifest.json                     |    8 [32m+[m
+ figma-mentor-lab/prototype.html                    |   65 [32m+[m
+ frontend/src/App.css                               |   65 [32m+[m
+ frontend/src/App.tsx                               |   71 [32m+[m[31m-[m
+ frontend/src/components/CacheDashboard.tsx         |   12 [32m+[m[31m-[m
+ frontend/src/components/ImprovePage.tsx            |    2 [32m+[m[31m-[m
+ frontend/src/hooks/useDragAndDrop.ts               |    9 [32m+[m[31m-[m
+ frontend/src/services/soundEffects.ts              |   40 [32m+[m
+ 121 files changed, 12119 insertions(+), 136 deletions(-)

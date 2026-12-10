@@ -1,14 +1,19 @@
 import json
 import hashlib
-import math
 import logging
 from datetime import datetime
-from pathlib import Path
 from typing import Dict, Any, List, Optional
+from contextlib import contextmanager, suppress
 import chess
 import chess.engine
 
 import database
+from services.mentor_telemetry import measured
+from analysis.evaluation import PositionEvaluation, compute_win_probability
+from services.engine_runtime import (
+    STOCKFISH_PATH, CACHE_VERSION, ENGINE_SLOTS, QUEUE_SECONDS,
+    BoundedEngine, EngineBusy, start_engine,
+)
 
 # Setup logging
 logger = logging.getLogger("chess_coach_engine_cache")
@@ -17,11 +22,7 @@ logger = logging.getLogger("chess_coach_engine_cache")
 ENGINE_CACHE_TTL_DAYS = 180
 DEFAULT_DEPTH = 15
 DEFAULT_MULTIPV = 5
-ENGINE_VERSION = "Stockfish 16"
-
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-STOCKFISH_PATH = BACKEND_DIR / "engines" / "stockfish.exe"
-
+ENGINE_VERSION = CACHE_VERSION
 
 def generate_engine_hash_key(
     fen: str, 
@@ -36,21 +37,33 @@ def generate_engine_hash_key(
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def compute_win_probability(centipawns: int) -> float:
+@contextmanager
+def managed_engine():
     """
-    Calculates win probability from centipawn evaluation using the standard logistic formula.
+    Context manager to safely create and clean up a Stockfish engine instance. 
+    Can be used across a sequence of moves to avoid per-ply process spawning.
     """
-    return round(1.0 / (1.0 + math.pow(10, -centipawns / 400.0)), 4)
+    if not ENGINE_SLOTS.acquire(timeout=QUEUE_SECONDS):
+        raise EngineBusy("Stockfish is busy. Please retry shortly.")
+    engine = None
+    try:
+        engine = start_engine()
+        # Every analyse() call is recorded for the Developer Lab's engine view.
+        from services.lab_trace import InstrumentedEngine
+        yield InstrumentedEngine(BoundedEngine(engine))
+    finally:
+        try:
+            if engine:
+                try:
+                    with suppress(chess.engine.EngineError, TimeoutError, OSError):
+                        engine.quit()
+                finally:
+                    engine.close()
+        finally:
+            ENGINE_SLOTS.release()
 
 
-def score_to_cp(score: chess.engine.Score, turn: chess.Color = chess.WHITE) -> int:
-    """
-    Converts a chess.engine.Score to centipawns relative to the specified turn/color.
-    """
-    pov_score = score.pov(turn)
-    return pov_score.score(mate_score=100000)
-
-
+@measured("engine_cache", cache=True)
 def get_cached_engine_analysis(
     fen: str, 
     depth: int = DEFAULT_DEPTH, 
@@ -127,90 +140,139 @@ def store_engine_analysis(
 def run_stockfish_multipv_analysis(
     board: chess.Board, 
     depth: int = DEFAULT_DEPTH, 
-    multipv: int = DEFAULT_MULTIPV
+    multipv: int = DEFAULT_MULTIPV,
+    engine: Optional[chess.engine.SimpleEngine] = None
 ) -> Dict[str, Any]:
     """
-    Executes Stockfish MultiPV=5 analysis directly via local executable binary.
+    Executes Stockfish MultiPV analysis using the provided engine or a new temporary one.
     Returns evaluation, win probability, top candidate moves, and principal variations.
     """
-    if not STOCKFISH_PATH.exists():
-        raise FileNotFoundError(f"Stockfish binary not found at {STOCKFISH_PATH.absolute()}")
+    if engine is None:
+        with managed_engine() as temp_engine:
+            return __run_stockfish_internal(temp_engine, board, depth, multipv)
+    else:
+        return __run_stockfish_internal(engine, board, depth, multipv)
 
-    engine = chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH))
+@measured("stockfish")
+def __run_stockfish_internal(
+    engine: chess.engine.SimpleEngine,
+    board: chess.Board,
+    depth: int,
+    multipv: int
+) -> Dict[str, Any]:
+    results = engine.analyse(board, chess.engine.Limit(depth=depth), multipv=multipv)
+    if isinstance(results, dict):
+        results = [results]
+
+
+    turn = board.turn
+    candidate_moves = []
+    principal_variations = []
+
+    for idx, line_info in enumerate(results):
+        score = line_info.get("score")
+        if score:
+            pos_eval = PositionEvaluation.from_score(score.pov(turn))
+            pseudo_cp = pos_eval.as_pseudo_cp()
+            raw_eval_dict = pos_eval.as_dict()
+        else:
+            pseudo_cp = 0
+            raw_eval_dict = {"type": "cp", "value": 0}
+            
+        win_prob = compute_win_probability(pseudo_cp)
+
+        pv_moves = line_info.get("pv", [])
+        pv_uci = [m.uci() for m in pv_moves]
+
+        # Convert top moves in PV line to SAN notation
+        pv_san = []
+        temp_b = board.copy()
+        for m in pv_moves[:5]:
+            pv_san.append(temp_b.san(m))
+            temp_b.push(m)
+
+        principal_variations.append(pv_san)
+
+        first_move_san = pv_san[0] if pv_san else ""
+        first_move_uci = pv_uci[0] if pv_uci else ""
+
+        candidate_moves.append({
+            "rank": idx + 1,
+            "move_san": first_move_san,
+            "move_uci": first_move_uci,
+            "evaluation": raw_eval_dict,
+            "evaluation_cp": pseudo_cp, # Preserved for backward API compatibility (as a pseudo CP value)
+
+            "win_probability": win_prob,
+            "pv_san": pv_san,
+            "pv_uci": pv_uci
+        })
+
+    best_cand = candidate_moves[0] if candidate_moves else {}
+
+    eval_data = {
+        "evaluation_cp": best_cand.get("evaluation_cp", 0),
+        "evaluation": best_cand.get("evaluation", {"type": "cp", "value": 0}),
+        "win_probability": best_cand.get("win_probability", 0.5),
+        "search_depth": depth,
+        "multipv": multipv,
+        "best_move": best_cand.get("move_san", ""),
+        "best_move_uci": best_cand.get("move_uci", ""),
+        "candidate_moves": candidate_moves,
+        "principal_variations": principal_variations
+    }
+    return eval_data
+
+
+def is_usable_engine_analysis(board: chess.Board, data: Any) -> bool:
+    """Reject incomplete/illegal cached move data before it can stall gameplay."""
+    if not isinstance(data, dict):
+        return False
+    if board.is_game_over():
+        return "evaluation" in data or "evaluation_cp" in data
+    candidates = data.get("candidate_moves")
+    if not isinstance(candidates, list) or not candidates:
+        return False
     try:
-        results = engine.analyse(board, chess.engine.Limit(depth=depth), multipv=multipv)
-        if isinstance(results, dict):
-            results = [results]
-
-        turn = board.turn
-        candidate_moves = []
-        principal_variations = []
-
-        for idx, line_info in enumerate(results):
-            score = line_info.get("score")
-            cp_eval = score_to_cp(score, turn) if score else 0
-            win_prob = compute_win_probability(cp_eval)
-
-            pv_moves = line_info.get("pv", [])
-            pv_uci = [m.uci() for m in pv_moves]
-
-            # Convert top moves in PV line to SAN notation
-            pv_san = []
-            temp_b = board.copy()
-            for m in pv_moves[:5]:
-                pv_san.append(temp_b.san(m))
-                temp_b.push(m)
-
-            principal_variations.append(pv_san)
-
-            first_move_san = pv_san[0] if pv_san else ""
-            first_move_uci = pv_uci[0] if pv_uci else ""
-
-            candidate_moves.append({
-                "rank": idx + 1,
-                "move_san": first_move_san,
-                "move_uci": first_move_uci,
-                "evaluation_cp": cp_eval,
-                "win_probability": win_prob,
-                "pv_san": pv_san,
-                "pv_uci": pv_uci
-            })
-
-        best_cand = candidate_moves[0] if candidate_moves else {}
-
-        eval_data = {
-            "evaluation_cp": best_cand.get("evaluation_cp", 0),
-            "win_probability": best_cand.get("win_probability", 0.5),
-            "search_depth": depth,
-            "multipv": multipv,
-            "best_move": best_cand.get("move_san", ""),
-            "best_move_uci": best_cand.get("move_uci", ""),
-            "candidate_moves": candidate_moves,
-            "principal_variations": principal_variations
-        }
-        return eval_data
-
-    finally:
-        engine.quit()
+        best = board.parse_san(data.get("best_move", ""))
+        if best not in board.legal_moves:
+            return False
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                return False
+            move = board.parse_san(candidate.get("move_san", ""))
+            if move not in board.legal_moves:
+                return False
+            if not isinstance(candidate.get("evaluation_cp"), (int, float)):
+                return False
+    except (ValueError, TypeError, AttributeError):
+        return False
+    return True
 
 
 def get_or_analyze_position(
     fen: str, 
     depth: int = DEFAULT_DEPTH, 
     multipv: int = DEFAULT_MULTIPV, 
-    engine_version: str = ENGINE_VERSION
+    engine_version: str = ENGINE_VERSION,
+    engine: Optional[chess.engine.SimpleEngine] = None
 ) -> Dict[str, Any]:
     """
     Main entry point for Level 1 Engine Cache:
     1. Checks Engine Cache.
     2. If hit, returns cached evaluation instantly.
-    3. If miss, runs Stockfish, stores result in cache, and returns it.
+    3. If miss, runs Stockfish (using provided engine or new one), stores result, and returns it.
     """
-    cached = get_cached_engine_analysis(fen, depth, multipv, engine_version)
-    if cached:
-        return cached
-
     board = chess.Board(fen)
-    eval_data = run_stockfish_multipv_analysis(board, depth=depth, multipv=multipv)
+    if not board.is_valid():
+        raise ValueError("Invalid chess position")
+    cached = get_cached_engine_analysis(fen, depth, multipv, engine_version)
+    if is_usable_engine_analysis(board, cached):
+        return cached
+    if cached is not None:
+        logger.warning("Ignoring incomplete or illegal cached engine analysis")
+    eval_data = run_stockfish_multipv_analysis(board, depth=depth, multipv=multipv, engine=engine)
+    if not is_usable_engine_analysis(board, eval_data):
+        raise RuntimeError("Engine returned incomplete or illegal analysis")
     store_engine_analysis(fen, eval_data, depth=depth, multipv=multipv, engine_version=engine_version)
     return eval_data

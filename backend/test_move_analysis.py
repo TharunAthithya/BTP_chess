@@ -4,16 +4,10 @@ import chess
 import chess.engine
 
 # Resolve Stockfish path relative to this script
-STOCKFISH_PATH = Path(__file__).parent / "engines" / "stockfish.exe"
+from services.engine_cache import managed_engine
 
 
-def score_to_centipawns(score, player):
-    """
-    Converts a chess.engine.Score object to centipawns from the perspective
-    of the specified player.
-    """
-    pov_score = score.pov(player)
-    return pov_score.score(mate_score=100000)
+from analysis.evaluation import PositionEvaluation, calculate_cpl
 
 
 def classify_move(centipawn_loss):
@@ -48,20 +42,13 @@ def main():
     # 3. Store the identity of the player whose move is being evaluated
     player = board.turn
 
-    # Start the Stockfish engine
-    try:
-        engine = chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH))
-    except Exception as e:
-        print(f"Error starting Stockfish: {e}")
-        sys.exit(1)
-
-    try:
+    with managed_engine() as engine:
         # 2. Analyze the position BEFORE the player's move
         info_before = engine.analyse(board, chess.engine.Limit(depth=15))
         
         # 4. Extract evaluation before move and best move
-        score_before = info_before["score"]
-        before_centipawns = score_to_centipawns(score_before, player)
+        score_before_pov = PositionEvaluation.from_score(info_before["score"].pov(player))
+        before_centipawns = score_before_pov.as_pseudo_cp()
         
         best_move = info_before["pv"][0]
         best_move_san = board.san(best_move)
@@ -90,10 +77,11 @@ def main():
         score_after = info_after["score"]
         
         # 10. Convert to centipawns from the SAME player's perspective
-        after_centipawns = score_to_centipawns(score_after, player)
+        score_after_opp_pov = PositionEvaluation.from_score(info_after["score"].pov(not player))
+        after_centipawns = -score_after_opp_pov.as_pseudo_cp()
 
         # 11. Calculate centipawn loss
-        centipawn_loss = max(0, before_centipawns - after_centipawns)
+        centipawn_loss = calculate_cpl(score_before_pov, score_after_opp_pov)
 
         # 12. Classify the move using thresholds
         classification = classify_move(centipawn_loss)
@@ -103,9 +91,6 @@ def main():
         print(f"Centipawn loss: {centipawn_loss}")
         print(f"Classification: {classification}")
 
-    finally:
-        # Always close Stockfish cleanly
-        engine.quit()
 
 
 if __name__ == "__main__":

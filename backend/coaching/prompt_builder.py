@@ -97,8 +97,9 @@ You must follow these strict grounding rules:
     - Do not use phrases such as "forces", "forced into", "must play", or "has no choice" unless supported by explicit forcing evidence.
     - Refer to PVs using language such as "the engine continuation shows", "the principal variation illustrates", "in the analyzed continuation", or "one engine line continues".
     - Remember that a principal variation is merely an engine-selected continuation, not proof that every move is mandatory.
-    - Do not infer a forced tactic merely from centipawn loss.
+    - Infer a forced tactic merely from centipawn loss.
     - Prefer calibrated, interpretive wording like "suggests", "illustrates", "is consistent with", or "appears to" where evidence is interpretive rather than conclusive. Keep explanations useful and natural, avoiding excessive defensiveness.
+11. COACHING ACTION: If the analysis includes 'intervention_context', you MUST formulate your response as the requested action (e.g., QUESTION, HINT, DEMONSTRATE, EXPLAIN). Do NOT generate a long explanation if CoachBrain asked for a QUESTION. Make your text fit the CoachBrain decision!
 
 Here is the structured Stockfish analysis evidence for the current move:
 ```json

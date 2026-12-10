@@ -1,0 +1,65 @@
+{
+  "user_id": "p1",
+  "srs_schedule": [
+    {
+      "trait_name": "time_management",
+      "display_name": "Time Management",
+      "value": 55.0,
+      "confidence": 45.0,
+      "trend": "stable",
+      "interval_days": 3,
+      "priority": "Medium",
+      "recommended_drill": "Time Management Tactical Practice"
+    },
+    {
+      "trait_name": "fork_recognition",
+      "display_name": "Fork Recognition",
+      "value": 60.0,
+      "confidence": 45.0,
+      "trend": "stable",
+      "interval_days": 3,
+      "priority": "Medium",
+      "recommended_drill": "Fork Recognition Tactical Practice"
+    },
+    {
+      "trait_name": "calculation_depth",
+      "display_name": "Calculation Depth",
+      "value": 50.0,
+      "confidence": 45.0,
+      "trend": "stable",
+      "interval_days": 3,
+      "priority": "Medium",
+      "recommended_drill": "Calculation Depth Tactical Practice"
+    },
+    {
+      "trait_name": "opening_repertoire",
+      "display_name": "Opening Repertoire",
+      "value": 55.0,
+      "confidence": 35.0,
+      "trend": "stable",
+      "interval_days": 3,
+      "priority": "Medium",
+      "recommended_drill": "Opening Repertoire Tactical Practice"
+    },
+    {
+      "trait_name": "endgame_conversion",
+      "display_name": "Endgame Conversion",
+      "value": 50.0,
+      "confidence": 35.0,
+      "trend": "stable",
+      "interval_days": 3,
+      "priority": "Medium",
+      "recommended_drill": "Endgame Conversion Tactical Practice"
+    },
+    {
+      "trait_name": "piece_safety",
+      "display_name": "Piece Safety",
+      "value": 65.0,
+      "confidence": 45.0,
+      "trend": "stable",
+      "interval_days": 5,
+      "priority": "Low",
+      "recommended_drill": "Piece Safety Tactical Practice"
+    }
+  ]
+}

@@ -2,11 +2,13 @@ import json
 import os
 import re
 import random
+import time
 import chess
 import chess.engine
 from typing import List, Dict, Any
 
-from analysis.move_analyzer import STOCKFISH_PATH, score_to_centipawns, classify_move
+from analysis.move_analyzer import STOCKFISH_PATH, classify_move
+from analysis.evaluation import PositionEvaluation, calculate_cpl
 from coaching.gemini_coach import generate_coaching_explanation
 from coaching.prompt_builder import build_coaching_prompt
 from services.player_profile import get_player_profile
@@ -67,25 +69,24 @@ def run_what_if_analysis(fen: str, move_san: str, depth: int = 12) -> dict:
     player = board.turn
     player_color_str = "white" if player == chess.WHITE else "black"
 
-    if not STOCKFISH_PATH.exists():
-        raise FileNotFoundError("Stockfish engine not found.")
+    from services.engine_cache import get_or_analyze_position, managed_engine
 
-    engine = chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH))
-
-    try:
+    with managed_engine() as engine:
         # 1. Eval before
-        info_before = engine.analyse(board, chess.engine.Limit(depth=depth))
-        before_cp = score_to_centipawns(info_before["score"], player)
+        before_eval_data = get_or_analyze_position(fen, depth=depth, engine=engine)
+        b_ev = before_eval_data.get("evaluation", {"type": "cp", "value": before_eval_data.get("evaluation_cp", 0)})
+        before_pov = PositionEvaluation(b_ev["type"], b_ev["value"])
+        before_cp = before_pov.as_pseudo_cp()
 
-        pv_before = info_before.get("pv", [])
-        best_move_san = board.san(pv_before[0]) if pv_before else ""
+        best_move_san = before_eval_data.get("best_move", "")
+        pv_before = before_eval_data.get("principal_variations", [])
         
         best_line = []
         if pv_before:
             temp_board_before = board.copy()
-            for m in pv_before[:5]:
-                best_line.append(temp_board_before.san(m))
-                temp_board_before.push(m)
+            for m in pv_before[0][:5]:
+                best_line.append(temp_board_before.san(temp_board_before.parse_san(m)))
+                temp_board_before.push_san(m)
 
         # 2. Push move
         move = board.parse_san(move_san)
@@ -93,19 +94,21 @@ def run_what_if_analysis(fen: str, move_san: str, depth: int = 12) -> dict:
         fen_after = board.fen()
 
         # 3. Eval after
-        info_after = engine.analyse(board, chess.engine.Limit(depth=depth))
-        after_cp = score_to_centipawns(info_after["score"], player)
+        after_eval_data = get_or_analyze_position(fen_after, depth=depth, engine=engine)
+        a_ev = after_eval_data.get("evaluation", {"type": "cp", "value": after_eval_data.get("evaluation_cp", 0)})
+        after_opp_pov = PositionEvaluation(a_ev["type"], a_ev["value"])
+        after_cp = -after_opp_pov.as_pseudo_cp()
 
-        centipawn_loss = max(0, before_cp - after_cp)
+        centipawn_loss = calculate_cpl(before_pov, after_opp_pov)
         classification = classify_move(centipawn_loss)
 
         played_move_line = [move_san]
-        pv_after = info_after.get("pv", [])
+        pv_after = after_eval_data.get("principal_variations", [])
         if pv_after:
             temp_board_after = board.copy()  # board is already at fen_after
-            for m in pv_after[:4]:
-                played_move_line.append(temp_board_after.san(m))
-                temp_board_after.push(m)
+            for m in pv_after[0][:4]:
+                played_move_line.append(temp_board_after.san(temp_board_after.parse_san(m)))
+                temp_board_after.push_san(m)
 
         return {
             "fen_before": fen,
@@ -121,8 +124,6 @@ def run_what_if_analysis(fen: str, move_san: str, depth: int = 12) -> dict:
             "played_move_line": played_move_line,
         }
 
-    finally:
-        engine.quit()
 
 
 def get_position_context(fen: str) -> dict:
@@ -296,11 +297,13 @@ def handle_training_chat(
     """
     Orchestrates the training mode chat loop with player personalization and stochastic move selection.
     """
+    start_time = time.time()
     board = chess.Board(fen)
     what_if_move = extract_move_from_message(message, board)
     profile = get_player_profile(user_id)
 
     # 1. Gather Engine Facts & Stochastic Coach Move
+    engine_start = time.time()
     if what_if_move:
         analysis_data = run_what_if_analysis(fen, what_if_move)
         analysis_context = f"The user is asking a 'what-if' question about the hypothetical move '{what_if_move}' from position FEN: {fen}.\n" + json.dumps(analysis_data, indent=2)
@@ -309,6 +312,8 @@ def handle_training_chat(
         analysis_data = get_position_context(fen)
         analysis_context = f"The user is asking a coaching question about current position FEN: {fen}.\n" + json.dumps(analysis_data, indent=2)
         coach_move = select_stochastic_coach_move(analysis_data.get("top_moves", []), difficulty=difficulty) or analysis_data.get("best_move", "")
+    engine_end = time.time()
+    search_duration_ms = max(1, int((engine_end - engine_start) * 1000))
 
     # 2. Build Personalized Prompt
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -343,6 +348,7 @@ def handle_training_chat(
             "what_if_move": what_if_move,
             "what_if_analysis": analysis_data if what_if_move else None,
             "coach_move": coach_move,
+            "search_duration_ms": search_duration_ms,
             "validation_passed": True,
             "validation_attempts": 1
         }
@@ -451,6 +457,7 @@ Please output your structured teaching answer and confidence note in the specifi
                 "what_if_move": what_if_move,
                 "what_if_analysis": analysis_data if what_if_move else None,
                 "coach_move": coach_move,
+                "search_duration_ms": search_duration_ms,
                 "validation_passed": True,
                 "validation_attempts": attempt + 1
             }
@@ -468,6 +475,7 @@ Please output your structured teaching answer and confidence note in the specifi
         "what_if_move": what_if_move,
         "what_if_analysis": analysis_data if what_if_move else None,
         "coach_move": coach_move,
+        "search_duration_ms": search_duration_ms,
         "validation_passed": False,
         "validation_attempts": attempts
     }

@@ -1,0 +1,44 @@
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const browser = await chromium.launch({headless:true,channel:'msedge'});
+try {
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+  let fail=false;
+  await page.route('**/api/mentor/**',async route=>{
+    if(fail) return route.fulfill({status:503,body:'unavailable'});
+    const response=await route.fetch({url:route.request().url().replace('127.0.0.1:8000','127.0.0.1:8012')});
+    await route.fulfill({response});
+  });
+  await page.addInitScript(()=>localStorage.setItem('aura_user_id','browser'));
+  await page.goto('http://localhost:5173/#mentor');
+  await page.getByRole('heading',{name:'What needs attention'}).waitFor();
+  await page.getByRole('button',{name:'System Health',exact:true}).click();
+  await page.getByText('50 %',{exact:true}).waitFor();
+  await page.getByText('20 ms',{exact:true}).waitFor();
+  await page.getByText('About this metric',{exact:true}).first().click();
+  await page.getByText('100 × hits / (hits + misses); errors excluded.',{exact:false}).first().waitFor();
+  await page.getByRole('button',{name:'Coach Decisions',exact:true}).click();
+  await page.getByRole('button',{name:/execution completed/}).click();
+  await page.locator('.mentor-grid ol li').nth(1).waitFor();
+  assert.equal(await page.locator('.mentor-grid ol li').count(),2);
+  await page.getByRole('button',{name:'Player Intelligence',exact:true}).click();
+  await page.getByText(/No skill model saved yet/).waitFor();
+  await page.getByRole('button',{name:'Pause refresh',exact:true}).click();
+  await page.getByText(/Automatic refresh paused/).waitFor();
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Export CSV',exact:true}).click();
+  assert.equal((await download).suggestedFilename(),'mentor-7d.csv');
+  await page.getByRole('button',{name:'Overview',exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
+  assert(await page.evaluate(()=>document.querySelector('.mentor-page').scrollWidth<=window.innerWidth));
+  await page.screenshot({path:'../backend/scratch/mentor-mobile.png'});
+  await page.setViewportSize({width:1440,height:1000});
+  await page.screenshot({path:'../backend/scratch/mentor-overview.png'});
+  fail=true;
+  await page.getByRole('button',{name:'Refresh now',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:/may be stale/}).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('Mentor browser checks passed: measured metrics, explanations, trace, empty state, pause, CSV, responsive layout, stale failure.');
+} finally {await browser.close();}

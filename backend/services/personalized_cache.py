@@ -5,34 +5,41 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 
 import database
+from services.mentor_telemetry import measured
 
 logger = logging.getLogger("chess_coach_personalized_cache")
 
 # Level 3 Cache TTL
 PERSONALIZED_CACHE_TTL_DAYS = 30
+PERSONALIZATION_VERSION = "v1"
 
 
 def generate_personalized_hash_key(
     general_key: str,
     player_style: str,
     learning_level: str,
+    user_id: str,
     difficulty: str = "intermediate",
-    language: str = "en"
+    language: str = "en",
+    version: str = PERSONALIZATION_VERSION
 ) -> str:
     """
     Generates a SHA256 key using:
-    SHA256( General Cache Key + Player Style + Learning Level + Difficulty + Language )
+    SHA256( General Cache Key + Player Style + Learning Level + User ID + Difficulty + Language + Version )
     """
-    raw = f"{general_key.strip()}_{player_style.strip()}_{learning_level.strip()}_{difficulty.lower()}_{language.lower()}"
+    raw = f"{general_key.strip()}_{player_style.strip()}_{learning_level.strip()}_{user_id.strip()}_{difficulty.lower()}_{language.lower()}_{version.lower()}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+@measured("personalized_cache", cache=True)
 def get_cached_personalized_explanation(
     general_key: str,
     player_style: str,
     learning_level: str,
+    user_id: str,
     difficulty: str = "intermediate",
-    language: str = "en"
+    language: str = "en",
+    version: str = PERSONALIZATION_VERSION
 ) -> Optional[Dict[str, Any]]:
     """
     Checks Level 3 Personalized Cache for an unexpired explanation.
@@ -40,7 +47,7 @@ def get_cached_personalized_explanation(
     If miss: logs PERSONAL CACHE MISS and returns None.
     """
     hash_key = generate_personalized_hash_key(
-        general_key, player_style, learning_level, difficulty, language
+        general_key, player_style, learning_level, user_id, difficulty, language, version
     )
     now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -74,16 +81,18 @@ def store_personalized_explanation(
     general_key: str,
     player_style: str,
     learning_level: str,
+    user_id: str,
     response_data: Dict[str, Any],
     difficulty: str = "intermediate",
-    language: str = "en"
+    language: str = "en",
+    version: str = PERSONALIZATION_VERSION
 ) -> str:
     """
     Stores personalized coaching explanation into personalized_cache table
     with 30 days TTL. Logs PERSONAL CACHE STORE.
     """
     hash_key = generate_personalized_hash_key(
-        general_key, player_style, learning_level, difficulty, language
+        general_key, player_style, learning_level, user_id, difficulty, language, version
     )
     expires_at = database.compute_ttl(PERSONALIZED_CACHE_TTL_DAYS)
     now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")

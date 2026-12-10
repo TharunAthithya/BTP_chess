@@ -1,0 +1,48 @@
+﻿
+> chess-frontend@0.0.0 build
+> tsc -b && vite build
+
+[36mvite v8.3.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+Γ£ô 55 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.66 kB Γöé gzip:   0.41 kB
+dist/assets/index-CiyBdQ14.css      5.70 kB Γöé gzip:   1.69 kB
+dist/assets/index-CV_AUI2v.js   1,214.71 kB Γöé gzip: 343.13 kB
+
+[32mΓ£ô built in 610ms[39m
+node.exe : [33m[plugin 
+builtin:vite-reporter] 
+At line:1 char:1
++ & "C:\Program 
+Files\nodejs/node.exe" 
+"C:\Program 
+Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo        
+      : NotSpecified: (  
+  [33m[plugin builtin:v   
+ ite-reporter] :String    
+) [], RemoteException
+    + FullyQualifiedError 
+   Id : NativeCommandErr  
+  or
+ 
+(!) Some chunks are 
+larger than 500 kB after 
+minification. Consider:
+- Using dynamic import() 
+to code-split the 
+application
+- Use build.rolldownOption
+s.output.codeSplitting to 
+improve chunking: https://
+rolldown.rs/reference/Outp
+utOptions.codeSplitting
+- Adjust chunk size limit 
+for this warning via build
+.chunkSizeWarningLimit.[3
+9m

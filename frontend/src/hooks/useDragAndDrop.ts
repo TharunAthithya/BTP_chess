@@ -9,6 +9,7 @@ export interface UseDragAndDropOptions {
   chatLoading: boolean;
   learningLoading: boolean;
   onExecuteMove: (sourceSquare: string, targetSquare: string, promotionPiece?: string) => boolean;
+  onInvalidDrop?: () => void;
 }
 
 export function useDragAndDrop({
@@ -19,6 +20,7 @@ export function useDragAndDrop({
   chatLoading,
   learningLoading,
   onExecuteMove,
+  onInvalidDrop,
 }: UseDragAndDropOptions) {
   const canDragPiece = useCallback(
     ({ piece, square }: { piece: { pieceType: string }; square: string | null }) => {
@@ -43,7 +45,10 @@ export function useDragAndDrop({
 
   const handlePieceDrop = useCallback(
     ({ sourceSquare, targetSquare, piece }: { sourceSquare: string; targetSquare: string | null; piece: { pieceType: string } }) => {
-      if (!targetSquare) return false;
+      if (!targetSquare) {
+        onInvalidDrop?.();
+        return false;
+      }
       const pType = piece.pieceType.charAt(1).toLowerCase();
       const isPawn = pType === 'p';
       const isPromotion =
@@ -53,7 +58,7 @@ export function useDragAndDrop({
 
       return onExecuteMove(sourceSquare, targetSquare, isPromotion ? 'q' : undefined);
     },
-    [onExecuteMove]
+    [onExecuteMove, onInvalidDrop]
   );
 
   return {

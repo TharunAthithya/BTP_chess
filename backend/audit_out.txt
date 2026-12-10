@@ -1,0 +1,44 @@
+Running setups...
+Testing 01...
+Testing 02...
+Testing 03...
+ALL PASSED
+
+
+C:\Users\tharu\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+INFO:chess_coach_db:Initializing SQLite database at D:\Projects\chess_coach\backend\chess_coach.db
+INFO:chess_coach_db:Database schema verification and table creation complete.
+INFO:httpx:HTTP Request: POST http://testserver/api/training/test-inject-weakness "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://testserver/api/training/weaknesses "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://testserver/api/training/weaknesses "HTTP/1.1 200 OK"
+ERROR:training_endpoints:Error starting practice: Invalid weakness or unauthorized
+INFO:httpx:HTTP Request: POST http://testserver/api/training/weaknesses/1/practice "HTTP/1.1 400 Bad Request"
+INFO:httpx:HTTP Request: POST http://testserver/api/training/test-inject-weakness "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://testserver/api/training/weaknesses "HTTP/1.1 200 OK"
+INFO:queue_manager:Generating 3 positions for objective e98a7ea3-e29a-45a3-91d1-932f57958c0a.
+INFO:httpx:HTTP Request: POST http://testserver/api/training/weaknesses/1/practice "HTTP/1.1 200 OK"
+INFO:chess_coach_engine_cache:ENGINE CACHE HIT - Hash: 21d99b0e
+INFO:chess_coach_engine_cache:ENGINE CACHE HIT - Hash: e83f7455
+INFO:chess_coach_engine_cache:ENGINE CACHE HIT - Hash: de3b0f46
+INFO:queue_manager:Successfully generated 3 READY positions for e98a7ea3-e29a-45a3-91d1-932f57958c0a.
+INFO:queue_manager:Generating 1 positions for objective e98a7ea3-e29a-45a3-91d1-932f57958c0a.
+INFO:httpx:HTTP Request: GET http://testserver/api/training/sessions/e59b054a-20af-4a33-b125-3cb7d2c539ba/current "HTTP/1.1 200 OK"
+INFO:chess_coach_engine_cache:ENGINE CACHE HIT - Hash: 21d99b0e
+INFO:queue_manager:Successfully generated 1 READY positions for e98a7ea3-e29a-45a3-91d1-932f57958c0a.
+INFO:chess_coach_engine_cache:ENGINE CACHE HIT - Hash: 86c83edb
+INFO:chess_coach_engine_cache:ENGINE CACHE MISS - Hash: 7416efb3
+INFO:chess_coach_engine_cache:ENGINE CACHE STORE - Hash: 7416efb3
+INFO:queue_manager:Queue for objective e98a7ea3-e29a-45a3-91d1-932f57958c0a is full (3).
+INFO:httpx:HTTP Request: POST http://testserver/api/training/sessions/e59b054a-20af-4a33-b125-3cb7d2c539ba/attempts "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: POST http://testserver/api/training/sessions/e59b054a-20af-4a33-b125-3cb7d2c539ba/attempts "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: POST http://testserver/api/training/test-inject-weakness "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://testserver/api/training/weaknesses "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: POST http://testserver/api/training/weaknesses/1/practice "HTTP/1.1 200 OK"
+INFO:queue_manager:Generating 3 positions for objective b99aeb39-dfcb-4487-910d-004320417aa6.
+INFO:chess_coach_engine_cache:ENGINE CACHE HIT - Hash: e83f7455
+ERROR:training_endpoints:Error evaluating attempt: Invalid position
+INFO:httpx:HTTP Request: POST http://testserver/api/training/sessions/a624733c-b5e5-4313-9c4f-d4e9d3c9e41a/attempts "HTTP/1.1 500 Internal Server Error"
+INFO:chess_coach_engine_cache:ENGINE CACHE HIT - Hash: 21d99b0e
+INFO:chess_coach_engine_cache:ENGINE CACHE HIT - Hash: de3b0f46
+INFO:queue_manager:Successfully generated 3 READY positions for b99aeb39-dfcb-4487-910d-004320417aa6.

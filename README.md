@@ -44,7 +44,7 @@ An interactive chess coaching prototype that integrates Stockfish analysis with 
 
 1. **Navigate to the frontend directory:**
    ```bash
-   cd frontend
+   
    ```
 
 2. **Install Dependencies:**
@@ -74,4 +74,4 @@ source venv/Scripts/activate
 
 # Or run uvicorn using python from venv:
 python -m uvicorn api.main:app --reload
-----------------
+----------------a
