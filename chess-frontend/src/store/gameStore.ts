@@ -79,7 +79,7 @@ interface GameStore {
 export interface GameReview {
   game_id?: number;
   opening_summary: string; middlegame_summary: string; endgame_summary: string; overall_advice: string;
-  moves_analysis: { move_number: number; player_color: string; player_move: string; best_move: string; classification: string; centipawn_loss: number; evaluation_before_cp: number; evaluation_after_cp: number }[];
+  moves_analysis: { move_number: number; player_color: string; player_move: string; best_move: string; classification: string; centipawn_loss: number; evaluation_before_cp: number; evaluation_after_cp: number; best_line?: string[]; played_move_line?: string[]; depth?: number }[];
   turning_points: { move_number: number; played_move: string; best_move: string; centipawn_loss: number; why_it_changed_the_game: string; better_continuation: string; practical_lesson: string }[];
   already_processed?: boolean;
 }

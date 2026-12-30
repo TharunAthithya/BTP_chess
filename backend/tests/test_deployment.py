@@ -121,6 +121,8 @@ def test_search_limits_preserve_depth_and_skill_controls():
     requested = chess.engine.Limit(time=100, depth=19)
     bounded.analyse(chess.Board(), requested, multipv=100)
     assert requested.time == 100
+    # Only a second look may search longer, and it is limited too.
+    assert bounded.limit(engine_runtime.LongLimit(time=100)).time == engine_runtime.LONG_SEARCH_SECONDS
     bounded.deadline = 0
     with pytest.raises(engine_runtime.EngineBusy):
         bounded.analyse(chess.Board(), requested)

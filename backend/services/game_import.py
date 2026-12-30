@@ -426,7 +426,8 @@ def _wait_for_quiet():
 
 def check_next():
     """Check the oldest waiting game, so the newest one counts most. False when nothing is waiting."""
-    from services.engine_cache import get_or_analyze_position
+    from analysis.game_review import analyze_game_moves, second_look_seconds, suspicious_moves
+    from services.engine_cache import get_or_analyze_position, second_look
     row = database.query_one("SELECT * FROM imported_games WHERE status='pending' ORDER BY played_at LIMIT 1")
     if not row:
         return False
@@ -440,7 +441,11 @@ def check_next():
             _wait_for_quiet()
             # Stored in the shared position cache, so a restart carries on where it stopped.
             get_or_analyze_position(board.fen())
-        _save(row, moves)
+        seconds = second_look_seconds(starting_rating(row['user_id']))
+        for move in suspicious_moves(analyze_game_moves(moves), row['color']):
+            _wait_for_quiet()
+            second_look(move['fen_before'], move['player_move_uci'], seconds)
+        _save(row, moves, seconds)
     except engine_runtime.EngineUnavailable:
         raise
     except Exception:
@@ -450,7 +455,7 @@ def check_next():
     return True
 
 
-def _save(row, moves):
+def _save(row, moves, seconds):
     from analysis.game_review import analyze_game_moves, compute_game_metrics, review_hash
     from analysis.turning_points import detect_turning_points
     from coaching.gemini_coach import build_stockfish_fallback_explanation, build_stockfish_fallback_game_review
@@ -459,7 +464,7 @@ def _save(row, moves):
     game_hash = review_hash(user, color, moves)
     if database.query_one('SELECT 1 FROM game_history WHERE game_hash=?', (game_hash,)):
         return
-    analysis = analyze_game_moves(moves)
+    analysis = analyze_game_moves(moves, player_color=color, seconds=seconds)
     metrics = compute_game_metrics(analysis, player_color=color)
     review = {'player_color': color, **build_stockfish_fallback_game_review(analysis, metrics),
               'overall_accuracy': metrics['overall_accuracy'], 'average_centipawn_loss': metrics['average_centipawn_loss'],

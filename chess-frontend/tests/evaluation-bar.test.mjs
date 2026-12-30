@@ -3,7 +3,7 @@ import { after, test } from 'node:test';
 import { createServer } from 'vite';
 
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
-const { whiteScore, describeScore, costWords } = await server.ssrLoadModule('/src/chess/evaluation.ts');
+const { whiteScore, describeScore, costWords, numberedLine } = await server.ssrLoadModule('/src/chess/evaluation.ts');
 after(() => server.close());
 
 const moves = [
@@ -48,4 +48,9 @@ test('mates fill the bar and ordinary scores never do', () => {
     const { whiteShare } = describeScore(score, 'w');
     assert.ok(whiteShare > 0 && whiteShare < 100);
   }
+});
+
+test('lines carry move numbers from either side', () => {
+  assert.equal(numberedLine(['Nf3', 'd5', 'e5'], 3, 'white'), '3. Nf3 d5 4. e5');
+  assert.equal(numberedLine(['Nf6', 'd4', 'e5'], 3, 'black'), '3… Nf6 4. d4 e5');
 });

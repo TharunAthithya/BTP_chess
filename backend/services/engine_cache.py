@@ -12,7 +12,7 @@ from services.mentor_telemetry import measured
 from analysis.evaluation import PositionEvaluation, compute_win_probability
 from services.engine_runtime import (
     STOCKFISH_PATH, CACHE_VERSION, ENGINE_SLOTS, PLAY_QUEUE_SECONDS, PLAY_SLOTS, QUEUE_SECONDS,
-    BoundedEngine, EngineBusy, start_engine,
+    BoundedEngine, EngineBusy, LONG_SEARCH_SECONDS, LongLimit, engine_digest, start_engine,
 )
 
 # Setup logging
@@ -277,3 +277,35 @@ def get_or_analyze_position(
         raise RuntimeError("Engine returned incomplete or illegal analysis")
     store_engine_analysis(fen, eval_data, depth=depth, multipv=multipv, engine_version=engine_version)
     return eval_data
+
+
+def second_look(fen: str, uci: str, seconds: float, engine=None) -> Dict[str, Any]:
+    """
+    Compare a played move with the best move using two equally long searches of the same position.
+
+    The normal review searches the positions before and after a move briefly and spreads the first search over five
+    lines, so a loss can come from the search and not from the move. Scores are for the player who moved.
+    """
+    seconds = min(seconds, LONG_SEARCH_SECONDS)
+    version = f"second-look-v2:{seconds}:{uci}:{engine_digest}"
+    cached = get_cached_engine_analysis(fen, 0, 1, version)
+    if isinstance(cached, dict) and "played" in cached:
+        return cached
+    if engine is None:
+        with managed_engine() as temporary:
+            return second_look(fen, uci, seconds, temporary)
+    board = chess.Board(fen)
+    move = board.parse_uci(uci)
+
+    def search(**only):
+        info = engine.analyse(board, LongLimit(time=seconds), **only)
+        line, view = [], board.copy()
+        for step in info["pv"][:8]:
+            line.append(view.san(step))
+            view.push(step)
+        return info, {"evaluation": PositionEvaluation.from_score(info["score"].pov(board.turn)).as_dict(), "line": line}
+    info, best = search()
+    played = best if info["pv"][0] == move else search(root_moves=[move])[1]
+    data = {"best": best, "played": played, "depth": info.get("depth", 0)}
+    store_engine_analysis(fen, data, 0, 1, version)
+    return data

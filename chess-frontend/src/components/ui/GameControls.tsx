@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useGameStore } from '../../store/gameStore';
+import { useGameStore, type GameReview } from '../../store/gameStore';
 import { usePlaySettings, type PlaySettings } from '../../store/playSettings';
 import { FINISHED } from '../../types/chess.types';
 import { MatchSetupModal } from './MatchSetupModal';
 import './PlayHud.css';
 import { EvaluationBar } from './EvaluationBar';
-import { costWords, whiteScore } from '../../chess/evaluation';
+import { costWords, numberedLine, whiteScore } from '../../chess/evaluation';
 import { FirstGameLesson } from './FirstGameLesson';
 import { usePlayerJourney } from '../auth/PlayerJourney';
 
@@ -80,6 +80,17 @@ function PhoneClock({ side }: { side: 'w' | 'b' }) {
   return <time className={`ph-phone-clock${running ? ' ph-amber' : ''}`}>{clock(Math.max(0, left))}</time>;
 }
 
+/** The moves behind a verdict, closed until asked for. */
+function MoveLines({ move }: { move: GameReview['moves_analysis'][number] }) {
+  if (!move.best_line?.length || !move.played_move_line?.length) return null;
+  const line = (moves: string[]) => numberedLine(moves, move.move_number, move.player_color);
+  return <details className="ph-lines"><summary>Show the moves</summary>
+    <p><strong>Better:</strong> {line(move.best_line)}</p>
+    <p><strong>Played:</strong> {line(move.played_move_line)}</p>
+    {move.depth ? <small className="ph-note">Checked twice, {move.depth} half-moves deep.</small> : null}
+  </details>;
+}
+
 /** Aura's engine-checked review of the finished game, shown under the clock. Turning points move the 3D board. */
 function ReviewPanel({ onBack }: { onBack: () => void }) {
   const { review, requestReview, setViewIndex, viewIndex, matchConfig } = useGameStore();
@@ -94,7 +105,7 @@ function ReviewPanel({ onBack }: { onBack: () => void }) {
       <span className="ph-kicker">REVIEW WITH AURA</span>
       {review.status === 'pending' && <span className="ph-spin" role="status" aria-label="Aura is reviewing the game" />}
     </div>
-    {review.status === 'pending' && <p className="ph-note">Aura is checking your moves. This takes a few seconds.</p>}
+    {review.status === 'pending' && <p className="ph-note">Aura is checking your moves. A long game can take half a minute.</p>}
     {review.status === 'error' && <div className="ph-error" role="alert"><span>{review.error}</span><button className="ph-mini" onClick={requestReview}>Try again</button></div>}
     {review.status === 'idle' && <button className="ph-btn" onClick={requestReview}>Start the review</button>}
     {data && <>
@@ -113,7 +124,7 @@ function ReviewPanel({ onBack }: { onBack: () => void }) {
           <button className={active ? 'is-on' : ''} disabled={ply < 0} onClick={() => setViewIndex(ply)}>
             <strong>{ply >= 0 && data.moves_analysis[ply].player_color !== mine ? 'Aura’s move' : 'Your move'} {t.move_number}: {t.played_move}</strong><span>Better: {t.best_move}{cost && ` · ${cost}`}</span>
           </button>
-          {active && <div className="ph-turn-body"><p>{t.why_it_changed_the_game}</p>{t.better_continuation && <p>{t.better_continuation}</p>}{t.practical_lesson && <p><strong>Tip:</strong> {t.practical_lesson}</p>}</div>}
+          {active && <div className="ph-turn-body"><p>{t.why_it_changed_the_game}</p>{t.better_continuation && <p>{t.better_continuation}</p>}{t.practical_lesson && <p><strong>Tip:</strong> {t.practical_lesson}</p>}<MoveLines move={data.moves_analysis[ply]} /></div>}
         </li>;
       })}</ol> : <p className="ph-note">No big mistakes in this game.</p>}
       <details className="ph-phases"><summary>Opening, middlegame and endgame</summary>

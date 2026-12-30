@@ -6,7 +6,7 @@ Prepared on 2026-12-07. This guide describes a future deployment. No Railway pro
 
 One Docker service builds `chess-frontend` and serves it alongside FastAPI. The container starts with `python start.py` in `/app/backend`, binds to `0.0.0.0:$PORT`, and uses one Uvicorn worker. The older `frontend` directory is excluded from the image.
 
-The intended audience is 5–6 invited friends, usually with 1–2 people online together. One expensive analysis request runs at a time. Another request waits up to 25 seconds, with at most 20 waiting, and then receives a clear busy response. The browser's existing retry controls can resubmit it. Leave the concurrency and worker defaults at one for this beta.
+The intended audience is 5–6 invited friends, usually with 1–2 people online together. One expensive analysis request runs at a time. Another request waits up to 40 seconds, with at most 20 waiting, and then receives a clear busy response. The browser's existing retry controls can resubmit it. Leave the concurrency and worker defaults at one for this beta.
 
 Railway currently offers $5 of monthly resource usage on its Free plan, with a 1 vCPU / 0.5 GB RAM limit per service and one 0.5 GB volume. Free services sleep when idle. Exhausting credits stops services until the next cycle. New trial accounts have additional expiration and volume-retention rules, so check the workspace plan and retention notice before storing friends' data. [Current Free plan and trial rules](https://docs.railway.com/pricing/free-plan)
 
@@ -28,6 +28,7 @@ Keep the Dockerfile defaults below.
 - `STOCKFISH_THREADS=1`
 - `STOCKFISH_HASH_MB=32`
 - `STOCKFISH_SEARCH_SECONDS=0.3`
+- `STOCKFISH_LONG_SEARCH_SECONDS=1` (used only by the second look at doubtful moves in a review)
 - `STOCKFISH_CONCURRENCY=1`
 
 The other engine defaults are `STOCKFISH_MULTIPV=5`, `STOCKFISH_CONTEXT_SECONDS=90`, and `STOCKFISH_QUEUE_SECONDS=3`. A busy engine returns HTTP 503 with a retry hint. Aura's replies during a game use a separate lane with one more Stockfish process, so allow memory for two processes at `STOCKFISH_CONCURRENCY=1`. Request bodies are limited to 256 KiB, password hashing is serialized, and sign-in/signup attempts are limited to 30 per minute across this small instance. A long analysis that reaches its context budget also returns a retryable error. Adaptive Elo and skill selection still use the existing code; the capped search budget can change evaluations and move choices. The cache namespace includes the executable hash and resource settings.

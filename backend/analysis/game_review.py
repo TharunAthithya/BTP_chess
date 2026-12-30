@@ -1,6 +1,7 @@
 import hashlib
 import io
 import math
+import time
 import chess
 import chess.pgn
 import chess.engine
@@ -8,7 +9,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Tuple
 
 from analysis.move_analyzer import STOCKFISH_PATH, classify_move
-from services.engine_cache import get_or_analyze_position, managed_engine
+from services.engine_cache import get_or_analyze_position, managed_engine, second_look
 from analysis.evaluation import PositionEvaluation, calculate_cpl, calculate_accuracy
 from coaching.gemini_coach import generate_coaching_explanation
 
@@ -40,11 +41,40 @@ def parse_pgn_or_moves(pgn_str: str = None, moves_list: List[str] = None) -> Lis
     return moves
 
 
-def analyze_game_moves(moves: List[str], depth: int = 15) -> List[Dict[str, Any]]:
+# Measured on 410 moves against 4-second searches (see PROJECT_DOCS.md): short searches gave the wrong label for about
+# half of the moves that seemed to lose 60-200 centipawns, and for none of those above 300.
+SECOND_LOOK_FROM, SECOND_LOOK_TO = 30, 300
+SECOND_LOOK_BUDGET = 12    # seconds of extra searching in one live review
+STRONGER_FROM = 1200       # imported games of players above this rating are checked with longer searches
+
+
+def second_look_seconds(rating) -> float:
+    """For background work only: in a live review longer searches would leave more moves unchecked."""
+    return 1.0 if (rating or 0) > STRONGER_FROM else .5
+
+
+def suspicious_moves(analysis: List[Dict[str, Any]], player_color: str) -> List[Dict[str, Any]]:
+    """The player's moves whose label is in doubt, the most doubtful group first."""
+    return sorted((m for m in analysis if m["player_color"] == player_color and SECOND_LOOK_FROM <= m["centipawn_loss"] < SECOND_LOOK_TO),
+                  key=lambda m: (m["centipawn_loss"] <= 60, -m["centipawn_loss"]))
+
+
+def apply_second_look(move: Dict[str, Any], look: Dict[str, Any]) -> None:
+    best, played = (PositionEvaluation(look[k]["evaluation"]["type"], look[k]["evaluation"]["value"]).as_pseudo_cp() for k in ("best", "played"))
+    # A longer search can like the played move more than its own first choice; then the played move is the best one.
+    top = look["played"] if played >= best else look["best"]
+    loss = max(0, best - played)
+    move.update(best_move=top["line"][0], best_line=top["line"], played_move_line=look["played"]["line"],
+                evaluation_before_cp=max(best, played), evaluation_after_cp=played, centipawn_loss=loss,
+                classification=classify_move(loss), depth=look["depth"])
+
+
+def analyze_game_moves(moves: List[str], depth: int = 15, player_color: str = None, seconds: float = .5) -> List[Dict[str, Any]]:
     """
     Analyzes a sequence of moves using a single persistent Stockfish engine instance 
     bound inside a context manager to maximize Level 1 Engine Cache utilization.
     Returns a list of move-by-move analysis dicts.
+    With `player_color`, that player's suspicious moves get a second, longer look.
     """
     board = chess.Board()
     analysis_results = []
@@ -103,8 +133,16 @@ def analyze_game_moves(moves: List[str], depth: int = 15) -> List[Dict[str, Any]
                 "best_line": best_line,
                 "played_move_line": played_move_line,
                 "fen_before": fen_before,
-                "fen_after": fen_after
+                "fen_after": fen_after,
+                "player_move_uci": player_move.uci()
             })
+
+        if player_color:
+            stop = time.monotonic() + SECOND_LOOK_BUDGET
+            for move in suspicious_moves(analysis_results, player_color):
+                if time.monotonic() >= stop:
+                    break
+                apply_second_look(move, second_look(move["fen_before"], move["player_move_uci"], seconds, engine=engine))
             
     return analysis_results
 

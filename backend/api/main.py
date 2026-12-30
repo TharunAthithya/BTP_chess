@@ -74,7 +74,7 @@ auth_attempts = deque()
 auth_lock = threading.Lock()
 
 
-ANALYSIS_QUEUE_SECONDS = 25   # a game review can take over ten seconds
+ANALYSIS_QUEUE_SECONDS = 40   # a long game review can take over half a minute
 MAX_WAITING = 20
 analysis_waiting = 0
 
@@ -480,7 +480,7 @@ def review_game(request: GameReviewRequest):
 
     # 2. Analyze game moves
     try:
-        analysis_results = analyze_game_moves(moves)
+        analysis_results = analyze_game_moves(moves, player_color=request.player_color)
     except ValueError as val_err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

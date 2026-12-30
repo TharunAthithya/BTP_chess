@@ -81,6 +81,7 @@ class GameReviewMoveDetail(BaseModel):
     played_move_line: List[str]
     fen_before: str
     fen_after: str
+    depth: Optional[int] = None   # set when the move got a second look
 
 
 class GameReviewSummaryDetail(BaseModel):

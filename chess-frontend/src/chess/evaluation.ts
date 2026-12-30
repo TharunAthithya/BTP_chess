@@ -23,6 +23,15 @@ export function costWords(move: ScoredMove): string {
   return before - after >= 10 ? `cost ${((before - after) / 100).toFixed(1)} pawns` : '';
 }
 
+/** ['Nf3', 'd5', 'e5'] from Black's move 3 becomes '3… Nf3 4. d5 e5'. */
+export function numberedLine(line: string[], moveNumber: number, color: string): string {
+  const offset = color === 'black' ? 1 : 0;
+  return line.map((san, i) => {
+    const ply = i + offset, n = moveNumber + Math.floor(ply / 2);
+    return ply % 2 === 0 ? `${n}. ${san}` : i === 0 ? `${n}… ${san}` : san;
+  }).join(' ');
+}
+
 export interface EvaluationView { whiteShare: number; label: string; words: string }
 
 /** `score` is White's; the label is the player's: "+" always means good for you. */
