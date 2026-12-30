@@ -2,9 +2,9 @@ import type { Skill, SkillGroup, TierState } from '../../services/learn-api';
 
 /** The three learning stages players see, mapped one-to-one onto the backend tiers. */
 export const STAGES = [
-  { tier: 1, title: 'Learn the idea', short: 'Idea', done: 'you finish the guided lesson, then solve 3 different positions without move help.' },
-  { tier: 2, title: 'Practise with guidance', short: 'Practise', done: 'you solve 4 different planning positions without move help. The first board is a guided example.' },
-  { tier: 3, title: 'Apply independently', short: 'Apply', done: 'you use the skill successfully in 2 complete games. Then it joins your review schedule.' },
+  { tier: 1, title: 'Learn the idea', short: 'Idea', done: '1 short lesson, then 3 boards' },
+  { tier: 2, title: 'Practise', short: 'Practise', done: '4 harder boards' },
+  { tier: 3, title: 'Use it in games', short: 'Apply', done: '2 full games' },
 ] as const;
 
 export const GROUPS: SkillGroup[] = ['Fundamentals', 'Opening', 'Middlegame', 'Tactics', 'Endgame'];

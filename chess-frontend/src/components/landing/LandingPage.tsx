@@ -36,9 +36,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onPlay }) => {
           </h1>
 
           <p className="hero-subtext">
-            {firstGame && preferences ? <>Your first step: play a game.<br />Then review a moment from your game<br />and practise the skill behind it.</> : <>Play your game. Let Chess Brain<br />
-            understand it. Turn your<br />
-            weaknesses into focused practice.</>}
+            {firstGame && preferences ? <>Play your first game.<br />Aura shows you what to fix.</> : <>Play a game.<br />See your mistakes.<br />Fix them.</>}
           </p>
 
           <div className="hero-tags">

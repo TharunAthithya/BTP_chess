@@ -5,6 +5,7 @@ from typing import List, Optional
 class AIMoveRequest(BaseModel):
     fen: str = Field(..., description="The current board FEN position.")
     user_id: Optional[str] = Field("default_user", description="The user ID.")
+    evaluate: bool = Field(False, description="Also score the position after the reply, for the live evaluation bar.")
 
 
 class AIMoveResponse(BaseModel):
@@ -12,6 +13,7 @@ class AIMoveResponse(BaseModel):
     search_duration_ms: int = Field(..., description="Engine search time in milliseconds.")
     fen: str = Field(..., description="The board FEN position.")
     bot_rating: int = Field(..., description="The adaptive opponent rating used by Stockfish.")
+    white_score: Optional[int] = Field(None, description="Score for White after the reply, in centipawns; only when requested.")
 
 
 class AnalyzeMoveRequest(BaseModel):

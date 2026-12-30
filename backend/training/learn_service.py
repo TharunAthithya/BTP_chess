@@ -52,13 +52,13 @@ def board_checked_advice(state):
     """Only suggest a move the current exercise would accept as skill relevant."""
     board = chess.Board(state['exercise']['fen'])
     if board.is_game_over():
-        return 'This position is over. Finish the attempt to see the result.'
+        return 'This board is finished. End it to see the result.'
     kind = state['skill']
     player = board.turn
     with base.managed_engine() as engine:
         infos = analyze(engine, board, 5)
         if not infos or not infos[0].get('pv'):
-            return 'I could not verify a skill-related move on this board. Try a fresh position.'
+            return 'I could not find a good move for this skill here. Try a new board.'
         best = infos[0]['score'].pov(player).score(mate_score=100000)
         candidates = []
         for info in infos:
@@ -82,15 +82,15 @@ def board_checked_advice(state):
                 move = candidate
                 break
     if move is None:
-        return 'I cannot verify a sound move that advances this skill from this board. Review the skill goal or try a fresh position; I will not suggest an unrelated move.'
+        return 'I cannot find a safe move for this skill here. Try a new board.'
     piece = board.piece_at(move.from_square)
     name = chess.piece_name(piece.piece_type).capitalize()
     san = board.san(move)
     origin = chess.square_name(move.from_square)
     destination = chess.square_name(move.to_square)
-    response = f'For {state["skill"]} practice on the current board, move your {name} from {origin} to {destination} ({san}). This is a verified skill-related move here.'
+    response = f'Move your {name.lower()} from {origin} to {destination} ({san}).'
     if state['skill'] == 'mate':
-        response += ' Check which squares the opposing king can escape to after the move.'
+        response += ' Then check where their king can run.'
     progress = curriculum.progress(state)
     if progress and not progress['ready']:
         response += ' ' + progress['detail']
@@ -116,7 +116,7 @@ def select_reply(engine, board, kind, horizon=10, challenge=0.):
         if loss > max(10,60-50*challenge): continue
         opportunity=line_opportunity(board,pv,kind,not board.turn,horizon)
         pool.append((100 if opportunity else 0, -loss, pv[0]))
-    if not pool: raise ValueError('A legal opponent reply could not be verified. Please retry.')
+    if not pool: raise ValueError('Aura could not find a reply. Please try again.')
     return max(pool,key=lambda item:item[:2])[2]
 
 
@@ -150,7 +150,7 @@ def generate_full_game(state):
     state['exercise']={
         'id':str(uuid.uuid4()),'fen':board.fen(),'initial_fen':board.fen(),
         'player_color':'w','attempts':0,'hints':0,'revealed':False,'plies':0,
-        'complete':False,'feedback':'Play a complete game. Aura will favour sound lines that test this skill.',
+        'complete':False,'feedback':'Play a full game. Use the skill when you get the chance.',
         'messages':[],'responses':{},'started_at':time.time(),'achieved':False,
         'opportunities':0,'skill_successes':0,'missed_opportunities':0,'mistakes':0,
         'demo_index':-1,'family':'full-game:'+state['skill'],'phase':'practice',
@@ -221,12 +221,12 @@ def generate(state):
                 exercise = state['exercise']
                 exercise['guided_start'] = True
                 exercise['rings'] = [chess.square_name(pv[0].from_square)]
-                exercise['feedback'] = 'Guided example. This board helps you learn the idea; independent tier credit begins on the next fresh board. '+base.CONCEPT_GUIDES[kind]['steps'][0]
+                exercise['feedback'] = 'This one is a warm-up. The next board counts. '+base.CONCEPT_GUIDES[kind]['steps'][0]
             if curriculum_key: state['exercise']['curriculum_key'] = curriculum_key
             first=pv[0]; shown=board.copy(); shown.push(first)
             answers=[chess.square_name(s) for s in shown.attacks(first.to_square) if shown.color_at(s)==shown.turn and shown.piece_type_at(s) in [chess.KING,chess.QUEEN,chess.ROOK]] if kind=='fork' else [chess.square_name(first.to_square)]
             state['exercise']['checkpoint']={'answers':answers,'found':[], 'passed':False,
-                'question':'Select two valuable pieces the knight attacks.' if kind=='fork' else 'Select the square where the first teaching move lands.'}
+                'question':'Click two big pieces the knight attacks.' if kind=='fork' else 'Click the square where the first move lands.'}
             line=[]; replay=board.copy()
             for m in pv[:6]:
                 if m not in replay.legal_moves: break
@@ -240,7 +240,7 @@ def generate(state):
                         f'structure family {family}' + (' (a new structure was required for stage variety)' if level in (2, 3) else '') + '.')},
                 session_id=state['id'], exercise_id=state['exercise']['id'])
             return
-    raise ValueError('No fresh position meeting this level’s skill and complexity checks was found. Retry to search again; your progress is saved.')
+    raise ValueError('Aura could not find a new board in time. Your progress is saved, so try again.')
 
 
 def public(state):
@@ -273,8 +273,8 @@ def public(state):
             count = conn.execute('SELECT COUNT(DISTINCT family) FROM learning_tier_evidence WHERE user_id=? AND skill=? AND tier=? AND independent=1', (state['user_id'], state['skill'], tier)).fetchone()[0]
         count = min(required, count)
         result['stage_progress'] = dict(ready=tiers[tier-1]['completed'], percent=round(100*count/required),
-            summary=f'{count} of {required} different positions solved independently.',
-            detail=('Guided examples and boards where Aura showed the move are practice. Questions and clues are free.' if ex.get('guided_start') or ex.get('hints') else 'Self-correction after a wrong move can still earn credit. Solve distinct positions without move help.'), items=[dict(key='structures',label='Position structures',completed=count,required=required)])
+            summary=f'{count} of {required} boards solved.',
+            detail=('This board is practice only. Questions and clues are free.' if ex.get('guided_start') or ex.get('hints') else f'Solve {required} different boards without help. Fixing your own mistake still counts.'), items=[dict(key='structures',label='Different boards',completed=count,required=required)])
     result['tiers'] = tiers
     result['tier'] = max(1, state['level'] - 1)
     return result
@@ -360,39 +360,39 @@ def finish(state,success):
     state['results'].append(record)
     state['challenge']=round(max(0.,min(1.,state.get('challenge',0.)+(.12 if independent else -.15))),2)
     if full_game:
-        ex['feedback']='Full game complete. Skill-transfer evidence has been saved.' if ex['opportunities'] else 'Full game complete. No verified skill opportunity appeared, so your skill score was not changed.'
+        ex['feedback']='Game finished. Your chances to use the skill were saved.' if ex['opportunities'] else 'Game finished. The skill never came up, so your score stays the same.'
     else:
-        ex['feedback']='Idea demonstrated. Your next position will adapt to this evidence.' if success else 'Let’s revisit this idea in a fresh position. This attempt needed support.'
+        ex['feedback']='Well done. Your next board is ready.' if success else 'Not yet. Try the idea on a new board.'
         if state.get('version') == 2:
             if independent:
-                ex['feedback'] = ('Self-corrected solve credited. You recovered without a move hint. ' if ex['mistakes'] else 'Independent solve credited for this tier. ') + 'Try a fresh position to build the required variety.'
+                ex['feedback'] = 'You fixed your own mistake. It counts!' if ex['mistakes'] else 'Solved on your own. It counts!'
             elif success and ex.get('guided_start'):
-                ex['feedback'] = 'Guided example complete. This board was marked as guided from the start; the next fresh board can earn independent credit.'
+                ex['feedback'] = 'Warm-up done. The next board counts.'
             elif success:
-                ex['feedback'] = 'Board completed after Aura showed the move. Try a fresh board and find the move yourself to earn credit; questions and clues stay free.'
+                ex['feedback'] = 'Done with help, so this one is practice. Find the next one yourself.'
             elif ex['opportunities']:
-                ex['feedback'] = 'This board did not meet the skill goal. No independent credit was earned; try a fresh position.'
+                ex['feedback'] = 'Not this time. Try a new board.'
             if state['level'] in (2, 3):
                 evidence = public(state)['stage_progress']
                 ex['feedback'] += ' ' + evidence['summary']
                 if evidence['ready']:
-                    ex['feedback'] += ' Tier complete; continue to the next step.'
+                    ex['feedback'] += ' Stage complete!'
         progress = curriculum.progress(state)
         if before_progress and progress:
             stage_mate = state.get('source') == 'learn' and state['skill'] == 'mate' and state['level'] == 2
             if success and (independent or stage_mate):
                 added = sum(item['completed'] for item in progress['items']) > sum(item['completed'] for item in before_progress['items'])
-                ex['feedback'] = ('Checkmate completed and counted.' if added and stage_mate else
-                                  'Correct. This example counts toward your stage.' if added else
-                                  'Checkmate completed, but this position or pattern was already counted.' if stage_mate else
-                                  'Correct. This pattern is already credited; your next example will cover a remaining requirement.')
+                ex['feedback'] = ('Checkmate! It counted.' if added and stage_mate else
+                                  'Correct. This one counted.' if added else
+                                  'Checkmate! But this pattern was already counted.' if stage_mate else
+                                  'Correct, but this pattern was already counted. The next board is different.')
             elif success:
-                ex['feedback'] = 'Correct with support. Because a hint or retry was used, this is practice; solve a fresh example independently to earn stage credit.'
+                ex['feedback'] = 'Correct, with help. Solve the next one alone to make it count.'
             else:
-                ex['feedback'] = ('No checkmate was completed, so this position did not add a credit. Your earlier credits are saved.' if stage_mate else
-                                  'This attempt is not complete independently yet. Your earlier stage credit is kept; try a fresh example.')
+                ex['feedback'] = ('No checkmate this time. Your earlier wins are saved.' if stage_mate else
+                                  'Not yet. Your earlier wins are saved, so try a new board.')
             ex['feedback'] += ' ' + progress['summary']
-            if progress['ready']: ex['feedback'] += ' Stage complete — you can continue.'
+            if progress['ready']: ex['feedback'] += ' Stage complete!'
 
 
 def finish_full_game(state, board, player):
@@ -410,7 +410,7 @@ def move_full_game(state, uci, fen, rid, active_seconds=None):
     ex=state['exercise']
     if rid in ex['responses']: return public(state)
     if ex['complete'] or ex.get('reflection') or fen!=ex['fen']:
-        raise ValueError('The game changed or coaching is active. Refresh before moving.')
+        raise ValueError('The board has changed. Refresh and try again.')
     board=chess.Board(fen); move=chess.Move.from_uci(uci); player=ex['player_color']=='w'
     if board.turn!=player or move not in board.legal_moves: raise ValueError('Choose a legal move for your side.')
     kind=state['skill']
@@ -431,8 +431,8 @@ def move_full_game(state, uci, fen, rid, active_seconds=None):
         if loss>150:
             ex['mistakes']+=1
             ex['reflection']={'san':notation,'preview_fen':after.fen(),'from':chess.square_name(move.from_square),
-                'to':chess.square_name(move.to_square),'reason':'The engine found a substantially stronger continuation. Explain your plan or retry the move.'}
-            ex['feedback']='Aura has paused while you reconsider this move.'
+                'to':chess.square_name(move.to_square),'reason':'There is a much stronger move. What was your plan?'}
+            ex['feedback']='Paused. Think again about this move.'
         else:
             ex['plies']+=1; ex['move_history'].append(notation)
             ex['last_move']={'from':chess.square_name(move.from_square),'to':chess.square_name(move.to_square)}
@@ -446,10 +446,10 @@ def move_full_game(state, uci, fen, rid, active_seconds=None):
             else:
                 configure_opponent_strength(engine,state['user_id'])
                 reply=select_reply(engine,after,kind,horizon=12,challenge=state.get('challenge',0.))
-                if reply is None or reply not in after.legal_moves: raise ValueError('Aura could not verify a legal reply. Retry your move.')
+                if reply is None or reply not in after.legal_moves: raise ValueError('Aura could not reply. Please play your move again.')
                 response=after.san(reply); after.push(reply); ex['move_history'].append(response)
                 ex['fen']=after.fen(); ex['last_move']={'from':chess.square_name(reply.from_square),'to':chess.square_name(reply.to_square)}
-                ex['feedback']=f'{notation}. Aura replies {response}. Continue the full game and watch for {SKILLS[kind]["name"].lower()}.'
+                ex['feedback']=f'{notation}. Aura plays {response}. Your turn.'
                 if after.is_game_over(): finish_full_game(state,after,player)
         ex['responses'][rid]=True
     base.save(state); return public(state)
@@ -460,7 +460,7 @@ def move(state,uci,fen,rid,active_seconds=None):
     if ex.get('mode')=='full_game':
         return move_full_game(state,uci,fen,rid,active_seconds)
     if rid in ex['responses']: return public(state)
-    if ex['complete'] or ex['phase']!='practice' or ex.get('reflection') or fen!=ex['fen']: raise ValueError('The position changed or coaching is active. Refresh before moving.')
+    if ex['complete'] or ex['phase']!='practice' or ex.get('reflection') or fen!=ex['fen']: raise ValueError('The board has changed. Refresh and try again.')
     b=chess.Board(fen); m=chess.Move.from_uci(uci)
     player=ex['player_color']=='w'
     if b.turn!=player or m not in b.legal_moves: raise ValueError('Choose a legal move for your side.')
@@ -486,7 +486,7 @@ def move(state,uci,fen,rid,active_seconds=None):
         if loss>100 or not relevant:
             ex['mistakes']+=1
             ex['reflection']={'san':notation,'preview_fen':after.fen(),'from':chess.square_name(m.from_square),'to':chess.square_name(m.to_square),
-                'reason':'The engine found a stronger reply.' if loss>100 else 'The checked continuation no longer contains the skill. Describe your plan or try another move.'}
+                'reason':'Your opponent has a strong answer to this.' if loss>100 else 'This move loses the chance to use the skill. Try another.'}
             ex['feedback']='What is the idea of this move?'
         else:
             from training.learn_explain import describe
@@ -504,7 +504,7 @@ def move(state,uci,fen,rid,active_seconds=None):
                 ex['line'].append(describe(after.copy(),reply,player))
                 response=after.san(reply); after.push(reply); ex['fen']=after.fen()
                 ex['last_move']={'from':chess.square_name(reply.from_square),'to':chess.square_name(reply.to_square)}
-                ex['feedback']=f'{notation}. Aura replies {response}. '+('Now secure the result.' if target else f'That sound move keeps a {SKILLS[kind]["name"].lower()} opportunity in reach. Reassess the board and continue your plan.')
+                ex['feedback']=f'{notation}. Aura plays {response}. '+('Now finish it.' if target else 'Good move. The chance is still there.')
                 if after.is_game_over(): finish(state,False)
                 elif ex['plies']>=20: finish(state,False)
         record_decision(state['user_id'], 'player_move', {
@@ -525,11 +525,11 @@ def tutor(state, question):
     from training.skill_tutor import respond
     tier = max(1, state['level'] - 1)
     standing = tier_progress.summary(state['user_id'], state['skill'])[tier - 1]
-    state['_progress'] = {'stage': ['Learn the idea', 'Practise with guidance', 'Apply independently'][tier - 1],
-                          'summary': f"{standing['solved']} of {standing['required']} {'games' if tier == 3 else 'positions'} credited in this stage.",
+    state['_progress'] = {'stage': ['Learn the idea', 'Practise', 'Use it in games'][tier - 1],
+                          'summary': f"{standing['solved']} of {standing['required']} {'games' if tier == 3 else 'positions'} solved in this stage.",
                           'clues_given_on_this_board': state['exercise'].get('nudges', 0),
                           'move_shown_on_this_board': bool(state['exercise'].get('hints')),
-                          'rule': 'Questions, clues and checking your own ideas are free. A board only stops earning credit if Aura shows you the move.'}
+                          'rule': 'Questions and clues are free. A board stops counting only if Aura shows you the move.'}
     try:
         with base.managed_engine() as engine:
             answer, effects, understood = respond(state, question, engine, analyze)
@@ -565,7 +565,7 @@ def action(state,action,exercise_id,answer=''):
             ex.update(lesson_index=0, lesson_passed=False, lesson_feedback='')
         elif action == 'lesson_answer':
             if index != 3: raise ValueError('Read the explanation before answering.')
-            if answer not in [c['id'] for c in teaching['choices']]: raise ValueError('Choose one of the lesson answers.')
+            if answer not in [c['id'] for c in teaching['choices']]: raise ValueError('Choose one of the answers.')
             ex['lesson_passed'] = answer == teaching['correct']
             ex['lesson_feedback'] = ('Exactly. Let’s find this idea on a fresh board.' if ex['lesson_passed'] else 'Let’s look at why: ' + teaching['steps'][2]['text'])
         else:
@@ -616,7 +616,7 @@ def action(state,action,exercise_id,answer=''):
         generate(state)
     elif action=='retry':
         if not ex.get('reflection'): raise ValueError('No move is awaiting reflection.')
-        ex.pop('reflection'); ex['feedback']='Position restored. Reconsider your plan.'
+        ex.pop('reflection'); ex['feedback']='The board is back. Try again.'
     elif action=='reflect':
         if not ex.get('reflection'): raise ValueError('No move is awaiting reflection.')
         if ex['reflection'].get('response'): return public(state)

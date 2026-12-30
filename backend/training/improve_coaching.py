@@ -5,14 +5,14 @@ import chess
 import chess.engine
 
 MISSIONS = {
-    'fork': 'Find a knight move that attacks two valuable enemy pieces. Check the reply before committing.',
-    'fork_defense': 'Protect a piece from the enemy knight and check its next threats.',
-    'pin': 'Use a rook, bishop or queen to restrict a piece shielding its king.',
-    'mate': 'Find a check that leaves the enemy king no legal escape.',
-    'safety': 'Save an attacked piece without leaving it vulnerable on its new square.',
-    'development': 'Bring an undeveloped knight or bishop into useful, safe play.',
-    'endgame': 'Compare active king and rook moves, then check the strongest reply.',
-    'tactics': 'Look at checks and captures, then calculate the opponent’s strongest reply.',
+    'fork': 'Find a knight move that attacks two big pieces.',
+    'fork_defense': 'Protect your piece from their knight.',
+    'pin': 'Pin a piece to its king with a rook, bishop or queen.',
+    'mate': 'Find the check that leaves their king no way out.',
+    'safety': 'Save the piece under attack.',
+    'development': 'Bring out a knight or bishop safely.',
+    'endgame': 'Help your pawn or king get further.',
+    'tactics': 'Look at checks and captures first.',
 }
 MOVEMENT = {
     chess.KNIGHT: 'A knight moves two squares in one direction and one sideways. It can jump over pieces.',
@@ -174,11 +174,11 @@ def guide(state, action, answer=''):
         if level >= 3:
             alternatives = sorted({chess.square_name(m.to_square) for m in board.legal_moves if m.from_square == move.from_square and m != move})[:2]
             coach['rings'] += sorted(alternatives + [destination])
-            coach['text'] = 'Compare the ringed destinations. Which one meets your mission? The rings are candidates, not all correct moves.'
+            coach['text'] = 'Look at the ringed squares. Only some are right. Which one?'
         if level >= 4:
             after, targets, attackers, explanation = facts(board, move)
             coach['rings'] += [chess.square_name(s) for s in targets]
-            coach['text'] = 'Look at the marked enemy targets. Compare which candidate reaches them. ' + concept_guide(state['weakness']['name'])['habit']
+            coach['text'] = 'Look at the marked targets. Which move reaches them? ' + concept_guide(state['weakness']['name'])['habit']
         if level >= 5:
             # This clue names the move; it is a solution exposure, not an independent solve.
             ex['revealed'] = True

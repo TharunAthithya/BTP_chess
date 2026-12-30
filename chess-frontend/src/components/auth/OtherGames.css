@@ -1,0 +1,32 @@
+.og{display:grid;gap:10px;min-width:0}
+.og p{margin:0;font-size:14px;line-height:1.5}
+.og small{font-size:12.5px;font-weight:400;opacity:.8}
+.og-row{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr) auto;gap:8px}
+.og select,.og input,.og-row button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(243,231,215,.24);background:rgba(14,10,8,.6);color:#F3E7D7;font:inherit;font-size:14px}
+.og option{color:#241912;background:#fffcf6}
+.og-row button{font-weight:600;cursor:pointer}
+.og-row button:disabled{opacity:.5;cursor:not-allowed}
+.og-link{padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.og :is(select,input,button):focus-visible{outline:2px solid #E7B467;outline-offset:2px}
+.og-found{text-transform:none}
+.og p.og-error{color:#F0A27E}
+.og-table{width:100%;max-width:640px;border-collapse:collapse;font-size:13.5px}
+.og-table caption{text-align:left;padding:6px 0;font-weight:600}
+.og-table :is(th,td){text-align:left;padding:8px 10px 8px 0;border-top:1px solid rgba(243,231,215,.1)}
+.og-table th{font-size:12px;font-weight:600;opacity:.7}
+/* on the light welcome card */
+.welcome-card .og select,.welcome-card .og input{padding:0 12px;border-color:#d9cbbe;background:#fffcf6;color:#241912}
+.welcome-card .og-row button{border-color:#241912;background:#241912;color:#fff6e8}
+.welcome-card .og p.og-error{color:#a03a16}
+@media (max-width:560px){.og-row{grid-template-columns:1fr}}
+.og-work{display:grid;gap:8px;padding:18px;border:1px solid rgba(231,180,103,.4);border-radius:14px;background:rgba(231,180,103,.07)}
+.og-work small{letter-spacing:.1em;font-weight:600;color:#E7B467;opacity:1}
+.og-work h3{margin:0;font-size:20px;line-height:1.25}
+.og-actions{display:flex;flex-wrap:wrap;gap:8px}
+.og-actions button{min-height:42px;padding:0 16px;border-radius:999px;border:1px solid rgba(243,231,215,.28);background:none;color:#F3E7D7;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.og-actions button:first-child{border-color:#F3E7D7;background:#F3E7D7;color:#241912}
+.og-fix{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(200px,1fr);gap:18px;align-items:center}
+.og-fix .improve-board{height:400px;width:100%;overflow:hidden;border-radius:12px;touch-action:none}
+.og-fix-text{display:grid;gap:12px}
+.og-fix-text p{font-size:16px}
+@media (max-width:760px){.og-fix{grid-template-columns:1fr}.og-fix .improve-board{height:320px}}

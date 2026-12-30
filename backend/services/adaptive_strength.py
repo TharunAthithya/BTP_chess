@@ -50,8 +50,14 @@ def get_strength_profile(user_id: str) -> Dict[str, Any]:
     result = dict(row)
     if result["games_analyzed"] == 0:
         from api.auth import preferences_for
+        from services.game_import import starting_rating
+        linked = starting_rating(user_id)
         preferences = preferences_for(user_id)
-        if preferences:
+        if linked:
+            initial = int(_clamp(linked, MIN_RATING, MAX_RATING))
+            result.update(estimated_rating=initial, bot_target_rating=initial,
+                          last_explanation="Your rating from the other site sets the first opponent.")
+        elif preferences:
             initial = {"new": 600, "casual": 900, "regular": 1200}[preferences["experience"]]
             result.update(estimated_rating=initial, bot_target_rating=initial,
                           last_explanation="Your experience sets the starting opponent. Completed games will refine it.")

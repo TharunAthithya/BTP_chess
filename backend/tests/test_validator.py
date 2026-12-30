@@ -83,7 +83,8 @@ class TestGroundingValidator(unittest.TestCase):
         degraded = GroundingValidator.degrade_explanation(self.sample_analysis, bad_coaching, report["issues"])
         self.assertEqual(degraded["move_assessment"], "best")
         self.assertIn("fallback", degraded["confidence_note"])
-        self.assertIn("classified as a best", degraded["summary"])
+        self.assertNotIn("checkmate", degraded["summary"])
+        self.assertIn("e4", degraded["summary"])
 
 if __name__ == "__main__":
     unittest.main()

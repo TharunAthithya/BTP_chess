@@ -13,7 +13,7 @@ try {
   });
   await page.addInitScript(user => localStorage.setItem('aura_user_id', user), `studio-test-${Date.now()}`);
   await page.goto('http://127.0.0.1:5183/#learn');
-  await page.getByRole('button', { name: /Absolute pins/ }).click();
+  await page.getByRole('button', { name: /Pins/ }).click();
   await page.getByRole('heading', { name: 'Meet the idea' }).waitFor();
   const board = await page.locator('.studio-board-area').boundingBox();
   const panel = await page.locator('.studio-panel').boundingBox();
@@ -52,7 +52,7 @@ try {
   await page.getByText('Type a move instead').click();
   await page.getByLabel('Your move').waitFor();
   await page.getByRole('button', { name: 'Give me a clue' }).click();
-  await page.getByRole('log').getByText('Trace rook, bishop, and queen lines toward the king or a valuable piece.', { exact: true }).waitFor();
+  await page.getByRole('log').getByText('Look along rook, bishop and queen lines.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'End attempt', exact: true }).click();
   await page.getByRole('button', { name: 'Try a fresh position' }).waitFor();
   assert.deepEqual(errors, []);

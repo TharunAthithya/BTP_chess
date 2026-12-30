@@ -177,11 +177,8 @@ def test_22_23_24_25_match_mode_silent_hypothesis_invariants(mock_decide):
 
 
 # 26, 27, 28, 29 & 30. REST API endpoints testing.
-def test_26_27_28_29_30_api_endpoints():
-    from fastapi.testclient import TestClient
-    from api.main import app
-
-    client = TestClient(app)
+def test_26_27_28_29_30_api_endpoints(research_client):
+    client = research_client
 
     for _ in range(3):
         OpportunityService.create_opportunity("p_api_hyp", "HANGING_PIECE", skill_id="piece_safety", outcome="MISSED")

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { authRequest } from '../../auth';
 import { improveRequest, type ImproveSummary } from '../../services/improve-api';
+import { OtherGames } from './OtherGames';
 import { PlayerJourneyContext, type WelcomePreferences } from './PlayerJourney';
 
 export function PlayerWelcome({ children }: { children: ReactNode }) {
@@ -47,7 +48,7 @@ export function PlayerWelcome({ children }: { children: ReactNode }) {
       {error && <><p role="alert">{error}</p><button className="auth-primary" onClick={() => { setError(''); setRetry(n => n + 1); }}>Try again</button></>}
     </> : <>
       <h1>Let's find your next move</h1>
-      <p>Tell us where you're starting. Your first game will help us choose what to practise.</p>
+      <p>Two quick questions, then you play.</p>
       <label htmlFor="welcome-experience">How much chess have you played?</label>
       <select id="welcome-experience" value={experience} onChange={e => setExperience(e.target.value)}>
         <option value="new">I'm learning the rules</option><option value="casual">I play occasionally</option><option value="regular">I play regularly</option>
@@ -56,7 +57,7 @@ export function PlayerWelcome({ children }: { children: ReactNode }) {
       <select id="welcome-goal" value={goal} onChange={e => setGoal(e.target.value)}>
         <option value="fundamentals">Build solid fundamentals</option><option value="mistakes">Make fewer mistakes</option><option value="strategy">Understand plans and strategy</option>
       </select>
-      <p>Choose Play Now to begin your first game. Afterwards, review it with Aura to find a skill to practise.</p>
+      <OtherGames compact />
       {error && <p role="alert">{error}</p>}
       <button className="auth-primary" disabled={busy} onClick={() => void start()}>{busy ? 'Saving…' : 'Continue to my first game'}</button>
     </>}

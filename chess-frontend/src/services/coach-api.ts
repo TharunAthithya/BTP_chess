@@ -18,17 +18,29 @@ export interface AIMoveResponse {
   search_duration_ms: number;
   fen: string;
   bot_rating: number;
+  white_score?: number | null;
 }
 
 export const CoachAPI = {
   // Keep gameplay independent of the slower coaching analysis, as in the old frontend.
-  async getAIMove(payload: Omit<MoveAnalysisPayload, 'move'>, signal?: AbortSignal): Promise<AIMoveResponse> {
-    const res = await fetch(`${API_BASE_URL}/api/ai/move`, {
+  // A busy server or a dropped connection gets two more tries before the player sees an error.
+  async getAIMove(payload: Omit<MoveAnalysisPayload, 'move'> & { evaluate?: true }, signal?: AbortSignal, retries = 2): Promise<AIMoveResponse> {
+    const again = async () => {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      signal?.throwIfAborted();
+      return CoachAPI.getAIMove(payload, signal, retries - 1);
+    };
+    let res: Response;
+    try { res = await fetch(`${API_BASE_URL}/api/ai/move`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
-    });
+    }); } catch (cause) {
+      if (retries > 0 && cause instanceof TypeError && !signal?.aborted) return again();   // TypeError: no connection
+      throw cause;
+    }
+    if (res.status === 503 && retries > 0) return again();
     if (!res.ok) {
       throw new Error(`AI move failed with status: ${res.status}`);
     }

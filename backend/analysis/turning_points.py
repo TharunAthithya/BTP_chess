@@ -1,8 +1,10 @@
 from typing import List, Dict, Any
-from coaching.gemini_coach import generate_coaching_explanation
+from coaching.gemini_coach import build_stockfish_fallback_explanation, generate_coaching_explanation
+
+MIN_LOSS = 60  # below this a move did not change the game
 
 
-def detect_turning_points(analysis_results: List[Dict[str, Any]], difficulty: str = "intermediate") -> List[Dict[str, Any]]:
+def detect_turning_points(analysis_results: List[Dict[str, Any]], difficulty: str = "intermediate", explain=None) -> List[Dict[str, Any]]:
     """
     Identifies the Top 3 most educational turning points in the game using a heuristic score
     based on evaluation swings, transitions, classifications, and tactical importance.
@@ -18,6 +20,8 @@ def detect_turning_points(analysis_results: List[Dict[str, Any]], difficulty: st
         eval_before = res["evaluation_before_cp"]
         eval_after = res["evaluation_after_cp"]
         cp_loss = res["centipawn_loss"]
+        if cp_loss < MIN_LOSS or res["player_move"] == res["best_move"]:
+            continue
         classification = res["classification"]
         player_color = res["player_color"]
 
@@ -63,14 +67,10 @@ def detect_turning_points(analysis_results: List[Dict[str, Any]], difficulty: st
     for score, idx, res in top_candidates:
         # Run grounded coaching pipeline for explanations
         try:
-            coaching = generate_coaching_explanation(res, difficulty=difficulty)
+            coaching = (explain or generate_coaching_explanation)(res, difficulty=difficulty)
         except Exception:
             # Fallback if coaching pipeline errors out
-            coaching = {
-                "why_played_move_is_weaker": f"The played move {res['player_move']} resulted in a centipawn loss of {res['centipawn_loss']}.",
-                "why_best_move_is_better": f"The best recommended move was {res['best_move']}.",
-                "practical_advice": "Ensure you calculate the immediate tactical consequences of your move."
-            }
+            coaching = build_stockfish_fallback_explanation(res)
 
         # Build turning point dictionary matching requested requirements
         turning_points.append({

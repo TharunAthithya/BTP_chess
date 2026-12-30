@@ -18,39 +18,39 @@ export function ImproveTimeline({ journey, session }: { journey: Journey; sessio
   items.push({ id: 'u', kind: 'stage', no: 1, state: understandState, label: `Understand, ${j.understand.done ? 'done' : 'in progress'}`,
     kicker: j.understand.skipped ? 'UNDERSTAND · SKIPPED' : j.understand.done ? 'UNDERSTAND · DONE' : 'UNDERSTAND · YOU ARE HERE',
     title: 'Understand the idea',
-    body: j.understand.skipped ? 'You already earned "Learn the idea" for this skill in Learn, so the lesson is skipped.'
-      : j.understand.done ? 'You passed the guided lesson.'
-      : `The same guided lesson as in Learn.${ex.phase === 'demo' && ex.lesson ? ` You are on step ${ex.lesson.index + 1} of 4.` : ''}`,
-    done: 'you finish the guided lesson (or have already learned this skill in Learn).' });
+    body: j.understand.skipped ? 'You already know this from Learn.'
+      : j.understand.done ? 'Lesson done.'
+      : `A short lesson.${ex.phase === 'demo' && ex.lesson ? ` You are on step ${ex.lesson.index + 1} of 4.` : ''}`,
+    done: 'you finish the short lesson.' });
 
   items.push({ id: 'p', kind: 'stage', no: 2, state: practiseDone ? 'done' : j.understand.done ? 'current' : 'locked',
     label: `Practise, ${practiseDone ? 'done' : j.understand.done ? 'in progress' : 'locked'}`,
     kicker: practiseDone ? 'PRACTISE · DONE' : j.understand.done ? 'PRACTISE · YOU ARE HERE' : 'PRACTISE · AFTER THE LESSON',
     title: 'Practise on fresh boards',
-    body: `${j.practise.solved} of ${j.practise.required} solved on your own${j.practise.assisted ? `, ${j.practise.assisted} with help` : ''} since this pattern was ${j.relapses ? 'last seen in a game' : 'found'}.`,
-    done: `you solve ${j.practise.required} fresh boards without Aura showing you the move. Questions and clues are free.` });
+    body: `${j.practise.solved} of ${j.practise.required} solved on your own${j.practise.assisted ? `, ${j.practise.assisted} with help` : ''}.`,
+    done: `you solve ${j.practise.required} new boards on your own. Clues are free.` });
   for (let k = 0; k < j.practise.required; k++) {
     const solved = practiseDone || k < j.practise.solved;
     const now = !practiseDone && j.understand.done && k === j.practise.solved && ex.phase === 'practice' && !ex.complete;
     items.push({ id: `p${k}`, kind: 'dot', state: solved ? 'done' : now ? 'now' : 'todo', label: `Practice board ${k + 1}: ${solved ? 'solved' : now ? 'current' : 'to come'}`,
       kicker: `BOARD ${k + 1} OF ${j.practise.required} · ${solved ? 'SOLVED ON YOUR OWN' : now ? 'ON THE BOARD' : 'TO COME'}`, title: 'Fresh practice board',
-      body: solved ? 'Solved on your own.' : now ? 'Find the move yourself to count it. Clues are free.' : 'A new engine-checked position with this pattern.' });
+      body: solved ? 'Solved on your own.' : now ? 'Find the move yourself. Clues are free.' : 'A new board with the same idea.' });
   }
 
   items.push({ id: 'g', kind: 'stage', no: 3, state: fixed ? 'done' : watching ? 'current' : 'locked', label: `Prove in your games, ${fixed ? 'done' : watching ? 'watching' : 'locked'}`,
     kicker: fixed ? 'PROVE · DONE' : watching ? 'PROVE · WATCHING YOUR GAMES' : 'PROVE · AFTER PRACTICE', title: 'Prove it in your games',
     body: watching || fixed ? `${j.prove.games_checked} game${j.prove.games_checked === 1 ? '' : 's'} checked since practice. The chance appeared ${j.prove.opportunities_seen} time${j.prove.opportunities_seen === 1 ? '' : 's'}.`
-      : 'Nothing special to play: Chess Brain checks your normal games once practice is done.',
-    done: `the chance appears in ${j.prove.required} of your games and you take it. Missing it after practice sends the pattern back to training.` });
+      : 'Just play. Aura checks your normal games.',
+    done: `you use it in ${j.prove.required} real games.` });
   for (let k = 0; k < j.prove.required; k++) {
     const taken = fixed || k < j.prove.taken;
     items.push({ id: `g${k}`, kind: 'dot', state: taken ? 'done' : 'todo', label: `Game ${k + 1}: ${taken ? 'chance taken' : 'waiting'}`,
       kicker: `GAME ${k + 1} OF ${j.prove.required} · ${taken ? 'CHANCE TAKEN' : 'WAITING'}`, title: 'A real game',
-      body: taken ? 'The pattern came up in your game and you played it.' : 'Waiting for the pattern to appear in one of your games.' });
+      body: taken ? 'The chance came and you took it.' : 'Waiting for the chance in a game.' });
   }
   items.push({ id: 'f', kind: 'finish', state: fixed ? 'done' : 'locked', label: fixed ? 'Fixed' : 'Fixed, not yet',
-    kicker: fixed ? 'FIXED' : 'THE FINISH LINE', title: 'Pattern fixed',
-    body: fixed ? 'Taken in your games after practice. It returns to your plan only if you miss it again.' : 'Practise, then take the chance in your real games.' });
+    kicker: fixed ? 'FIXED' : 'THE FINISH LINE', title: 'Mistake fixed',
+    body: fixed ? 'You did it in real games.' : 'Practise, then do it in real games.' });
 
   const pos = (i: number) => `${(i / (items.length - 1)) * 100}%`;
   const lastDone = items.reduce((acc, it, i) => it.state === 'done' ? i : acc, -1);

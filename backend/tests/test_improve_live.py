@@ -154,7 +154,7 @@ def test_new_exercise_requires_the_selected_skill(isolated_db, engine):
     result = service.attempt(s, 'e2e4', s['exercise']['fen'], 'off-theme')
     assert not result['exercise']['complete']
     assert result['exercise']['fen'] == s['exercise']['initial_fen']
-    assert 'does not address today' in result['exercise']['feedback']
+    assert 'does not use today' in result['exercise']['feedback']
 
 
 def test_concept_guide_explains_weakness_and_actions():

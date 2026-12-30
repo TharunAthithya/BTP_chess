@@ -27,9 +27,9 @@ def lesson(state):
     if kind == 'fork':
         targets = sorted(s for s in after.attacks(end) if after.color_at(s) == after.turn and after.piece_type_at(s) in (chess.KING, chess.QUEEN, chess.ROOK))
         target_names = ' and '.join(name(after, s) for s in targets)
-        intro = 'A knight fork is one knight attacking two valuable pieces at the same time. First, find the knight and the opposing king and rook or queen.'
-        effect = f'From {destination}, the knight attacks the {target_names}. Follow the two highlighted attack lines.'
-        why = 'The opponent must deal with both threats. If one target is the king, check must be answered first. Then look for a safe capture of the other target.'
+        intro = 'A fork is one knight attacking two big pieces at once. Find the knight and its targets.'
+        effect = f'From {destination}, the knight attacks the {target_names}.'
+        why = 'They can often save only one piece. If it is check, the king comes first.'
         question = 'What makes this a knight fork?'
         choices = [('double', 'The knight attacks two valuable pieces.'), ('jump', 'The knight moved over another piece.'), ('capture', 'The knight already captured both pieces.')]
         correct = 'double'
@@ -40,9 +40,9 @@ def lesson(state):
         # Prefer the pin created or strengthened by this teaching move.
         square = next((s for s in pinned if not before.is_pinned(after.turn, s) or len(after.attackers(piece.color, s)) > len(before.attackers(piece.color, s))), pinned[0])
         king = after.king(after.turn)
-        intro = 'An absolute pin ties a piece to its king. A rook, bishop, or queen attacks along a line, with another piece blocking the way to the king.'
-        effect = f'Look at the {name(after, square)} between the attacking line and the {name(after, king)}. It is pinned to its king.'
-        why = f'Imagine the {name(after, square)} leaving this line. The king would be exposed to check, so that move is illegal. A pinned piece may still move along the line if its king stays safe.'
+        intro = 'A pinned piece is stuck in front of its king. A rook, bishop or queen attacks along that line.'
+        effect = f'The {name(after, square)} is stuck in front of the {name(after, king)}.'
+        why = f'If the {name(after, square)} leaves the line, its king is in check. So that move is illegal.'
         question = 'Why can this pinned piece not leave the line?'
         choices = [('king', 'It would expose its own king to check.'), ('weak', 'Pinned pieces lose all their powers.'), ('turn', 'Only kings may move during a pin.')]
         correct = 'king'
@@ -50,44 +50,44 @@ def lesson(state):
         attackers = [s for s in after.attackers(piece.color, square) if after.piece_type_at(s) in (chess.ROOK, chess.BISHOP, chess.QUEEN) and s in after.pin(after.turn, square)]
         arrows = [[chess.square_name(s), chess.square_name(king)] for s in attackers]
     elif kind == 'mate':
-        intro = 'Checkmate means the king is attacked and there is no legal way to escape the check. Look for the opposing king and the pieces around it.'
-        effect = f'{move_text} The opposing king is now in check.'
-        why = 'This is checkmate: the king cannot move to safety, the checking piece cannot be captured, and the attack cannot be blocked. All three ways out fail.'
-        question = 'What makes this checkmate rather than just check?'
-        choices = [('escape', 'There is no legal way to escape the check.'), ('edge', 'The king is near the edge.'), ('queen', 'The attacker must be a queen.')]
+        intro = 'Checkmate means the king is attacked and cannot escape. Find their king first.'
+        effect = f'{move_text} Their king is in check.'
+        why = 'The king cannot run, and nothing can block or take. That is checkmate.'
+        question = 'Why is this checkmate, not just check?'
+        choices = [('escape', 'The king has no way out.'), ('edge', 'The king is near the edge.'), ('queen', 'The attacker must be a queen.')]
         correct = 'escape'
         king = after.king(after.turn)
         rings = [chess.square_name(king), destination]
         arrows = [[destination, chess.square_name(king)]]
     elif kind in ('conversion', 'tactics'):
-        intro = 'Look for checks and captures, then consider the strongest reply.'
+        intro = 'Look for checks and captures first.'
         effect = move_text
-        why = 'A forcing move is useful when the resulting position remains sound after the opponent responds.'
-        question = 'What should you calculate before playing this move?'
-        choices = [('reply', 'The strongest opposing reply.'), ('hope', 'Only the reply I hope to see.')]
+        why = 'A strong move must still be good after their best reply.'
+        question = 'What should you check before this move?'
+        choices = [('reply', 'Their best reply.'), ('hope', 'Only the reply I hope to see.')]
         correct = 'reply'
     elif kind == 'endgame':
-        intro = 'Find your passed pawn and check whether the opposing king can stop it.'
-        effect = f'{move_text} The pawn promotes.'
-        why = 'A safe promotion turns a pawn into a stronger piece. Check for an immediate capture or stalemate.'
-        question = 'What should you verify before promoting?'
-        choices = [('safe', 'The new piece survives and the opponent is not stalemated.'), ('speed', 'Always push immediately.')]
+        intro = 'Find your free pawn. Can their king stop it?'
+        effect = f'{move_text} It becomes a new piece.'
+        why = 'A pawn that reaches the end becomes a stronger piece. Make sure it cannot be taken.'
+        question = 'What should you check before promoting?'
+        choices = [('safe', 'The new piece is safe and it is not stalemate.'), ('speed', 'Always push immediately.')]
         correct = 'safe'
     elif kind == 'safety':
         threatened = [s for s, p in before.piece_map().items() if p.color == piece.color and p.piece_type != chess.KING and before.is_attacked_by(not piece.color, s)]
-        intro = 'Before moving, look for your pieces that an opponent could capture. A piece may need to move, be defended, or have its attacker removed.'
-        effect = f'{move_text} On this square, it is not attacked by an opposing piece.'
-        why = 'A destination that looks active can still lose a piece. Before committing to a move, check what the opponent could capture next.'
-        question = 'What should you check before committing to a move?'
-        choices = [('capture', 'What the opponent can capture afterward.'), ('forward', 'Whether the piece moved forward.'), ('speed', 'Whether it was the fastest move to play.')]
+        intro = 'Look for your pieces that can be taken. Move them, guard them, or take the attacker.'
+        effect = f'{move_text} Nothing attacks it here.'
+        why = 'A nice-looking square can still lose a piece. Check what they can take next.'
+        question = 'What should you check before every move?'
+        choices = [('capture', 'What they can take next.'), ('forward', 'If the piece moved forward.'), ('speed', 'If it was the fastest move.')]
         correct = 'capture'
         rings = [chess.square_name(s) for s in threatened]
     else:
-        intro = 'Development means bringing knights and bishops from their starting squares into useful play. Find the minor piece that is still on its back rank.'
-        effect = f'{move_text} It has left the back rank and can take part in the game.'
-        why = 'Developing pieces helps control useful squares and prepares king safety. Aim to bring several pieces into play instead of moving the same one repeatedly without a reason.'
-        question = 'What is the purpose of development?'
-        choices = [('active', 'Bring pieces into useful play.'), ('queen', 'Move the queen as often as possible.'), ('capture', 'Capture something on every move.')]
+        intro = 'Development means bringing out your knights and bishops. Find one that is still at home.'
+        effect = f'{move_text} Now it is in the game.'
+        why = 'More pieces out means more control and a safer king. Try not to move the same piece twice.'
+        question = 'Why do we develop pieces?'
+        choices = [('active', 'To bring pieces into the game.'), ('queen', 'To move the queen a lot.'), ('capture', 'To capture on every move.')]
         correct = 'active'
         rings += [chess.square_name(s) for s in after.attacks(end)]
         arrows = [[destination, s] for s in rings[1:]]
@@ -122,26 +122,26 @@ def applied_lesson(state):
         motif = own and base.theme_matches(board, move, skill)
         san = board.san(move)
         board.push(move)
-        title = 'Execute the skill' if motif else 'Prepare the opportunity' if own else 'Notice the reply'
-        text = (f'{san}: the {name} opportunity is now available.' if motif else
-                f'{san}: a sound preparatory move can involve any piece. Keep the {name} goal in mind.' if own else
-                f'{san}: the opponent responds. Reassess what is possible before choosing your next move.')
+        title = 'Use the skill' if motif else 'Get ready' if own else 'Notice the reply'
+        text = (f'{san}: here is the {name}.' if motif else
+                f'{san}: a useful move that helps set it up.' if own else
+                f'{san}: they reply. Look at the board again.')
         examples.append({'title': title, 'text': text, 'fen': board.fen(), 'rings': frame.get('rings', []),
                          'arrows': [[frame['move']['from'], frame['move']['to']]], 'move': frame['move']})
         if motif:
             break
     if not examples:
         return None
-    steps = [{'title': 'Build the plan', 'text': f'In Applied practice, the {name} opportunity is not immediate. Use any of your pieces to prepare it over several sound moves, then execute it when it appears. There is no required move sequence.',
+    steps = [{'title': 'Build the plan', 'text': f'The {name} is not ready yet. Use any of your pieces to set it up first.',
               'fen': ex['initial_fen'], 'rings': [], 'arrows': []}]
-    preparation = next((item for item in examples if item['title'] == 'Prepare the opportunity'), examples[0])
+    preparation = next((item for item in examples if item['title'] == 'Get ready'), examples[0])
     response = next((item for item in examples if item['title'] == 'Notice the reply'), preparation)
-    finish = next((item for item in examples if item['title'] == 'Execute the skill'), examples[-1])
+    finish = next((item for item in examples if item['title'] == 'Use the skill'), examples[-1])
     steps.extend((preparation, response, finish))
-    steps[3] = {**steps[3], 'title': 'Check the plan', 'text': 'What should you do when the skill is not immediately available?'}
+    steps[3] = {**steps[3], 'title': 'Check the plan', 'text': 'The skill is not ready yet. What should you do?'}
     return {'steps': steps, 'choices': [
-        {'id': 'prepare', 'text': 'Use sound moves to create the right conditions, then execute the skill.'},
-        {'id': 'force', 'text': 'Move the same piece immediately, even if the opportunity is not ready.'},
-        {'id': 'copy', 'text': 'Memorise this exact sequence for the next board.'}],
+        {'id': 'prepare', 'text': 'Play good moves that set it up.'},
+        {'id': 'force', 'text': 'Try it right now anyway.'},
+        {'id': 'copy', 'text': 'Memorise these exact moves.'}],
         'correct': 'prepare', 'index': min(3, max(0, ex.get('lesson_index', 0))),
         'passed': ex.get('lesson_passed', False), 'feedback': ex.get('lesson_feedback', '')}

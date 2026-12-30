@@ -2,17 +2,17 @@ import chess
 
 PACKS = {
     'fork': {'name': 'Knight forks', 'category': 'Tactics', 'tagline': 'One knight. Two targets.'},
-    'pin': {'name': 'Absolute pins', 'category': 'Tactics', 'tagline': 'See the piece that cannot move.'},
-    'mate': {'name': 'Mating patterns', 'category': 'Tactics', 'tagline': 'Count the escapes. Find the finish.'},
+    'pin': {'name': 'Pins', 'category': 'Tactics', 'tagline': 'See the piece that cannot move.'},
+    'mate': {'name': 'Checkmates', 'category': 'Tactics', 'tagline': 'Count the escapes. Find the finish.'},
     'safety': {'name': 'Piece safety', 'category': 'Foundations', 'tagline': 'Spot the danger before you move.'},
     'development': {'name': 'Development', 'category': 'Foundations', 'tagline': 'Give your pieces a purpose.'},
 }
 
 
 
-PACKS['endgame'] = dict(name='Pawn promotion', tagline='Create a safe route to promotion.')
-PACKS['tactics'] = dict(name='Forcing move calculation', tagline='Compare checks and captures before choosing a move.')
-PACKS['conversion'] = dict(name='Winning material', tagline='Convert a tactical opportunity into material you can keep.')
+PACKS['endgame'] = dict(name='Pawn promotion', tagline='Walk your pawn home safely.')
+PACKS['tactics'] = dict(name='Checks and captures', tagline='Look at checks and captures first.')
+PACKS['conversion'] = dict(name='Winning material', tagline='Win a piece and keep it.')
 AREAS = {
     'tactics': ('Calculation & Decision-Making', ['Universal']),
     'conversion': ('Practical Play & Conversion', ['Universal', 'Conversion']),

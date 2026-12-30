@@ -1,3 +1,4 @@
+import hashlib
 import io
 import math
 import chess
@@ -10,6 +11,11 @@ from analysis.move_analyzer import STOCKFISH_PATH, classify_move
 from services.engine_cache import get_or_analyze_position, managed_engine
 from analysis.evaluation import PositionEvaluation, calculate_cpl, calculate_accuracy
 from coaching.gemini_coach import generate_coaching_explanation
+
+
+def review_hash(user_id: str, player_color: str, moves: List[str]) -> str:
+    """Identifies one player's game, so it is never reviewed or saved twice."""
+    return hashlib.sha256(f"{user_id.strip()}_{player_color.strip()}_{','.join(moves)}".encode("utf-8")).hexdigest()
 
 
 def parse_pgn_or_moves(pgn_str: str = None, moves_list: List[str] = None) -> List[str]:
@@ -134,7 +140,8 @@ def compute_game_metrics(analysis_results: List[Dict[str, Any]], player_color: s
         # Only compute CP loss and accuracy for the target player
         cp_loss = res["centipawn_loss"]
         if res["player_color"] == player_color:
-            total_cp_loss += cp_loss
+            # A missed mate scores thousands; capped so one move cannot turn a good game into 0%.
+            total_cp_loss += min(cp_loss, 1000)
             player_moves_count += 1
 
         # Find worst move (highest centipawn loss) for the player
@@ -150,7 +157,7 @@ def compute_game_metrics(analysis_results: List[Dict[str, Any]], player_color: s
             }
 
         # Find best move played (classification 'best' or 'excellent', maximizing evaluation or simply 0 cp loss)
-        if res["classification"] in ["best", "excellent"]:
+        if res["player_color"] == player_color and res["classification"] in ["best", "excellent"]:
             # Evaluate how good the move was based on final eval
             eval_after = res["evaluation_after_cp"]
             if eval_after > best_eval_gain:

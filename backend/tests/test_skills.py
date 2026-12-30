@@ -7,7 +7,6 @@ and full coverage of acceptance criteria.
 
 import pytest
 import sqlite3
-from fastapi.testclient import TestClient
 from analysis.chess_interpreter import ChessEvent, EventType, Severity, EventTheme
 from skills.models import (
     SkillStatus, SkillCategory, SkillDefinition, PlayerSkillState,
@@ -26,9 +25,7 @@ from skills.service import (
     init_player_skills, get_player_skill_states, get_skill_state,
     update_skill_state, process_chess_event, get_primary_skill, get_coaching_journey
 )
-from api.main import app
 
-client = TestClient(app)
 
 
 # =============================================================================
@@ -349,8 +346,8 @@ def test_get_coaching_journey_structure(isolated_db):
 # 8. API INTEGRATION TESTS
 # =============================================================================
 
-def test_api_get_skills():
-    response = client.get("/api/skills")
+def test_api_get_skills(research_client):
+    response = research_client.get("/api/skills")
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 5
@@ -358,8 +355,8 @@ def test_api_get_skills():
     assert "piece_safety" in skill_ids
 
 
-def test_api_get_player_skills(isolated_db):
-    player_id = "api_user_1"
+def test_api_get_player_skills(signed_in):
+    client, player_id = signed_in()
     response = client.get(f"/api/players/{player_id}/skills")
     assert response.status_code == 200
     data = response.json()
@@ -367,8 +364,8 @@ def test_api_get_player_skills(isolated_db):
     assert len(data["skills"]) == 5
 
 
-def test_api_get_primary_skill(isolated_db):
-    player_id = "api_user_2"
+def test_api_get_primary_skill(signed_in):
+    client, player_id = signed_in()
     response = client.get(f"/api/players/{player_id}/skills/primary")
     assert response.status_code == 200
     data = response.json()
@@ -376,8 +373,8 @@ def test_api_get_primary_skill(isolated_db):
     assert data["reason"] == "INSUFFICIENT_EVIDENCE"
 
 
-def test_api_get_coaching_journey(isolated_db):
-    player_id = "api_user_3"
+def test_api_get_coaching_journey(signed_in):
+    client, player_id = signed_in()
     response = client.get(f"/api/players/{player_id}/coaching-journey")
     assert response.status_code == 200
     data = response.json()

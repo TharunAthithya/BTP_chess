@@ -1,19 +1,21 @@
+import { plainName } from '../improve/improveModel';
 import { useEffect, useState } from 'react';
 import { fetchProfile, type MapSkill, type Profile, type SkillStatus } from '../../services/profile-api';
 import { LearnNav } from '../learn/LearnNav';
 import { Arrow } from '../learn/LearnHome';
+import { OtherGames } from '../auth/OtherGames';
 import '../learn/LearnHome.css';
 import './ProfilePage.css';
 
 const STATUS: Record<SkillStatus, { label: string; tone: string }> = {
-  demonstrated: { label: 'Demonstrated', tone: 'good' },
-  attention: { label: 'Needs attention', tone: 'bad' },
-  mixed: { label: 'Mixed', tone: 'mid' },
-  practice_only: { label: 'Shown in practice', tone: 'mid' },
-  insufficient: { label: 'Not enough evidence yet', tone: 'none' },
+  demonstrated: { label: 'Good', tone: 'good' },
+  attention: { label: 'Needs work', tone: 'bad' },
+  mixed: { label: 'Getting there', tone: 'mid' },
+  practice_only: { label: 'Good in practice', tone: 'mid' },
+  insufficient: { label: 'Too early to tell', tone: 'none' },
 };
 const KIND_LABEL = { review: 'REVIEW', improve: 'IMPROVE', learn: 'LEARN', play: 'PLAY', start: 'GET STARTED' } as const;
-const RECORD_LABEL = { independent: 'Independent', self_corrected: 'Self-corrected', assisted: 'Assisted', solution_reviewed: 'Solution reviewed', not_solved: 'Not solved' } as const;
+const RECORD_LABEL = { independent: 'Solved alone', self_corrected: 'Fixed own mistake', assisted: 'Warm-up boards', solution_reviewed: 'Move shown', not_solved: 'Not solved' } as const;
 
 function when(ts: number | null | undefined): string {
   if (!ts) return 'never';
@@ -33,12 +35,7 @@ function SkillRow({ skill }: { skill: MapSkill }) {
       <span className={`pf-status is-${s.tone}`}>{s.label}</span>
     </div>
     <p>{skill.summary}</p>
-    <div className="pf-skill-meta">
-      <span>{skill.evidence_count} observation{skill.evidence_count === 1 ? '' : 's'}</span>
-      <span>last seen {when(skill.last_seen)}</span>
-      {skill.basis && <span>based on {skill.basis}</span>}
-      {skill.on_improve_plan && <span className="pf-tag">On your Improve plan</span>}
-    </div>
+    {skill.on_improve_plan && <div className="pf-skill-meta"><span className="pf-tag">On your Improve plan</span></div>}
   </li>;
 }
 
@@ -47,7 +44,7 @@ export function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-  const [whyOpen, setWhyOpen] = useState(true);
+  const [whyOpen, setWhyOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -58,6 +55,8 @@ export function ProfilePage() {
 
   const p = profile;
   const go = (page: string) => { window.location.hash = `#${page}`; };
+  const judged = (p?.skill_map.areas ?? []).map(area => ({ ...area, skills: area.skills.filter(s => s.status !== 'insufficient') })).filter(area => area.skills.length);
+  const early = (p?.skill_map.areas ?? []).flatMap(area => area.skills).filter(s => s.status === 'insufficient');
 
   return <div className="lx-page pf-page">
     <LearnNav user={user} busy={!p && !error} active="profile" />
@@ -66,7 +65,6 @@ export function ProfilePage() {
         <div className="lx-hero-copy">
           <span className="lx-eyebrow">YOUR PROFILE</span>
           <h1 className="lx-display">{localStorage.getItem('aura_username') || 'Your progress'}</h1>
-          <p>Where you stand, built only from your analysed games and recorded practice. When there is too little evidence, it says so.</p>
         </div>
         {p && <div className="lx-stats">
           <div><strong>{p.player.games_analysed}</strong><span>ANALYSED GAMES</span></div>
@@ -83,31 +81,34 @@ export function ProfilePage() {
         <article className="pf-next">
           <div className="pf-next-main">
             <span className="lx-kicker lx-kicker-amber">YOUR NEXT MOVE · {KIND_LABEL[p.next_move.kind]}</span>
-            <h2 className="lx-display lx-display-lg">{p.next_move.title}</h2>
+            <h2 className="lx-display lx-display-lg">{plainName(p.next_move.title)}</h2>
             <p>{p.next_move.reason}</p>
             <div className="lx-row">
               <button className="lx-btn lx-btn-white lx-btn-lg" onClick={() => go(p.next_move.action.page)}>Begin <Arrow /></button>
-              <button className="lx-link" aria-expanded={whyOpen} onClick={() => setWhyOpen(v => !v)}>{whyOpen ? 'Hide' : 'Why Aura suggested this'}</button>
+              <button className="lx-link" aria-expanded={whyOpen} onClick={() => setWhyOpen(v => !v)}>{whyOpen ? 'Hide' : 'Why?'}</button>
             </div>
           </div>
           {whyOpen && <aside className="pf-why" aria-label="Why Aura suggested this">
             <span className="lx-eyebrow">WHY AURA SUGGESTED THIS</span>
             <ul>{p.next_move.evidence.map(line => <li key={line}>{line}</li>)}</ul>
-            <p className="pf-rule"><strong>Rule:</strong> {p.next_move.rule}</p>
           </aside>}
         </article>
+
+        <section className="pf-card" aria-labelledby="pf-other">
+          <span className="lx-eyebrow" id="pf-other">CHESS.COM / LICHESS GAMES</span>
+          <OtherGames />
+        </section>
 
         {/* Skill map */}
         <section className="pf-section" aria-labelledby="pf-map">
           <div className="lx-cat-head">
-            <div><span className="lx-eyebrow">SKILL MAP</span><h2 className="lx-display lx-display-md" id="pf-map">What your evidence shows</h2></div>
-            <span className="lx-meta pf-rules">{p.skill_map.rules.source_order} A status needs at least {p.skill_map.rules.minimum_observations} observations.</span>
+            <div><span className="lx-eyebrow">SKILL MAP</span><h2 className="lx-display lx-display-md" id="pf-map">How your skills look</h2></div>
           </div>
-          <div className="pf-areas">{p.skill_map.areas.map(area => <div key={area.area} className="pf-area">
+          {judged.length ? <div className="pf-areas">{judged.map(area => <div key={area.area} className="pf-area">
             <h3>{area.area}</h3>
             <ul>{area.skills.map(s => <SkillRow key={s.key} skill={s} />)}</ul>
-          </div>)}</div>
-          <p className="pf-foot"><strong>Demonstrated:</strong> {p.skill_map.rules.demonstrated} <strong>Needs attention:</strong> {p.skill_map.rules.attention} These are observations, not a claim of mastery.</p>
+          </div>)}</div> : <p className="lx-muted">Play a few games to see your skills here.</p>}
+          {early.length > 0 && <p className="pf-foot">Too early to tell: {early.map(s => s.name).join(', ')}.</p>}
         </section>
 
         <div className="pf-two">
@@ -119,7 +120,7 @@ export function ProfilePage() {
               <strong>{p.journey.current.name}</strong>
               <span>Stage {p.journey.current.stage} of 3 · {p.journey.current.stage_title}</span>
               <span className="lx-bar"><span style={{ width: `${Math.round(100 * p.journey.current.solved / p.journey.current.required)}%` }} /></span>
-              <small>{p.journey.current.solved} of {p.journey.current.required} credited · last activity {when(p.journey.current.updated_at)}</small>
+              <small>{p.journey.current.solved} of {p.journey.current.required} solved · last played {when(p.journey.current.updated_at)}</small>
             </div> : <p className="lx-muted">No Learn skill in progress.</p>}
             <div className="pf-list">
               <span className="lx-meta">Reviews due ({p.journey.reviews_due.length})</span>
@@ -138,9 +139,8 @@ export function ProfilePage() {
             <span className="lx-eyebrow" id="pf-record">PRACTICE RECORD</span>
             {p.practice_record.total ? <dl className="pf-record">{(Object.keys(RECORD_LABEL) as (keyof typeof RECORD_LABEL)[]).map(k => <div key={k}>
               <dt><strong>{p.practice_record.counts[k]}</strong>{RECORD_LABEL[k]}</dt>
-              <dd>{p.practice_record.definitions[k]}</dd>
             </div>)}</dl> : <p className="lx-muted">No practice boards recorded yet.</p>}
-            {p.practice_record.legacy_assisted > 0 && <p className="pf-foot">{p.practice_record.legacy_assisted} earlier assisted boards were recorded before help types were separated; they may include clues as well as guided examples.</p>}
+            {p.practice_record.legacy_assisted > 0 && <p className="pf-foot">{p.practice_record.legacy_assisted} older boards were solved with some help.</p>}
           </section>
         </div>
 
@@ -157,16 +157,20 @@ export function ProfilePage() {
             </div>)}
           </div>
           {p.games.recent.length ? <div className="pf-table-wrap"><table className="pf-table">
-            <thead><tr><th>Played</th><th>Colour</th><th>Your moves</th><th>Sound moves</th><th>Mistakes</th><th>Blunders</th></tr></thead>
+            <thead><tr><th>Played</th><th>Colour</th><th>Your moves</th><th>Good moves</th><th>Mistakes</th><th>Blunders</th></tr></thead>
             <tbody>{p.games.recent.map(g => <tr key={g.id}><td>{gameDate(g.played_at)}</td><td>{g.color}</td><td>{g.moves}</td><td>{g.sound_move_rate}%</td><td>{g.mistakes}</td><td>{g.blunders}</td></tr>)}</tbody>
           </table></div> : <p className="lx-muted">No analysed games yet. Play a game and Aura will review it.</p>}
-          <p className="pf-foot">Sound moves = your moves rated best, excellent or good by the engine review.</p>
         </section>
 
-        <section className="pf-limits" aria-label="Limitations">
-          <span className="lx-eyebrow">WHAT THIS PAGE DOES NOT CLAIM</span>
-          <ul>{p.limitations.map(l => <li key={l}>{l}</li>)}</ul>
-        </section>
+        <details className="pf-limits"><summary>How this works</summary>
+          <ul>
+            <li>Good: {p.skill_map.rules.demonstrated}</li>
+            <li>Needs work: {p.skill_map.rules.attention}</li>
+            <li>{p.skill_map.rules.source_order} We need {p.skill_map.rules.minimum_observations} tries to judge a skill.</li>
+            <li>Good moves are moves Aura rated good or better.</li>
+            {p.limitations.map(l => <li key={l}>{l}</li>)}
+          </ul>
+        </details>
       </>}
     </main>
   </div>;

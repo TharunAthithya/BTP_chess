@@ -6,7 +6,7 @@ import { LearnPage } from '../learn/LearnPage';
 import { LearnNav } from '../learn/LearnNav';
 import { MiniBoard } from '../learn/MiniBoard';
 import { Arrow } from '../learn/LearnHome';
-import { PHASES, PRIORITY_TONE, STATUS_LABEL, actionLabel, moveSquares, nextStepText, phaseFill, phaseIndex, shortDate } from './improveModel';
+import { PHASES, PRIORITY_TONE, STATUS_LABEL, actionLabel, moveSquares, nextStepText, plainName, phaseFill, phaseIndex, shortDate } from './improveModel';
 import '../learn/LearnHome.css';
 import './ImproveHome.css';
 
@@ -32,7 +32,7 @@ function Evidence({ weakness }: { weakness: Weakness }) {
   const [view, setView] = useState<'best' | 'played'>('best');
   const e = weakness.evidence;
   if (!e) return <figure className="lx-board-frame ix-evidence-empty">
-    <div className="ix-noboard"><span className="lx-glyph" aria-hidden="true">{'♞︎'}</span><p>No single game position is linked to this pattern yet. It was detected from your overall game analysis.</p></div>
+    <div className="ix-noboard"><span className="lx-glyph" aria-hidden="true">{'♞︎'}</span><p>Aura found this across your games, not in one position.</p></div>
   </figure>;
   const best = moveSquares(e.fen, e.best_move);
   const played = moveSquares(e.fen, e.player_move);
@@ -46,7 +46,7 @@ function Evidence({ weakness }: { weakness: Weakness }) {
       label={view === 'best' ? `Position from your game. Stronger was ${e.best_move}.` : `Position from your game. You played ${e.player_move}.`} />
     <figcaption>
       <span>FROM YOUR GAME{e.played_at ? ` · ${shortDate(e.played_at).toUpperCase()}` : ''}{e.move_number ? ` · MOVE ${e.move_number}` : ''}</span>
-      {view === 'best' ? `${e.best_move} was the stronger move here.` : `You played ${e.player_move}${e.best_move ? `; ${e.best_move} was stronger` : ''}.`}
+      {view === 'best' ? `${e.best_move} was stronger.` : `You played ${e.player_move}.`}
     </figcaption>
   </figure>;
 }
@@ -59,7 +59,7 @@ function GameTrail({ weakness }: { weakness: Weakness }) {
     <ul>{games.slice(0, 4).map(g => <li key={`${g.game_id}-${g.move_number}`} className={`is-${g.result}`}>
       <i aria-hidden="true">{g.result === 'taken' ? '✓' : '×'}</i>
       <span><strong>{g.result === 'taken' ? `Found ${g.played}` : `Missed ${g.best}`}</strong>
-        <small>{shortDate(g.played_at)} · move {g.move_number}{g.result === 'missed' ? ` · you played ${g.played}` : ''}</small></span>
+        <small>{shortDate(g.played_at)} · move {g.move_number}</small></span>
     </li>)}</ul>
   </div>;
 }
@@ -72,10 +72,9 @@ function Focus({ weakness, busy, onStart }: { weakness: Weakness; busy: boolean;
       <div className="ix-focus-tags">
         <span className="lx-kicker lx-kicker-amber">{j?.status === 'watching' ? 'BEING WATCHED' : j?.status === 'fixed' ? 'FIXED' : 'TODAY’S FOCUS'}</span>
         <span className={`ix-priority is-${tone}`}>{weakness.priority.toUpperCase()}</span>
-        {j && j.games_with_pattern > 0 && <span className="lx-meta">Missed in {j.games_missed} of {j.games_with_pattern} games where it came up</span>}
       </div>
       <div className="lx-continue-copy">
-        <h2 className="lx-display lx-display-lg">{weakness.name}</h2>
+        <h2 className="lx-display lx-display-lg">{plainName(weakness.name)}</h2>
         <p>{weakness.meaning || weakness.description}</p>
       </div>
       {j ? <>
@@ -86,11 +85,11 @@ function Focus({ weakness, busy, onStart }: { weakness: Weakness; busy: boolean;
             <small>{j.prove.games_checked} game{j.prove.games_checked === 1 ? '' : 's'} checked since practice · chance appeared {j.prove.opportunities_seen} time{j.prove.opportunities_seen === 1 ? '' : 's'} · taken {j.prove.taken} of {j.prove.required}</small></div>
           {j.status === 'watching' && <a className="lx-btn lx-btn-light" href="#play">Play a game</a>}
         </div>}
-        {j.relapses > 0 && j.status !== 'fixed' && <p className="ix-relapse">It came back in a game after practice{j.relapses > 1 ? ` (${j.relapses} times)` : ''}. That game is now the evidence.</p>}
-      </> : <p className="lx-muted">Practice for this pattern is not available yet. It stays on your plan.</p>}
+        {j.relapses > 0 && j.status !== 'fixed' && <p className="ix-relapse">It came back in a game after practice{j.relapses > 1 ? ` (${j.relapses} times)` : ''}.</p>}
+      </> : <p className="lx-muted">Practice for this is coming soon.</p>}
       <div className="lx-row">
         <button className="lx-btn lx-btn-white lx-btn-lg" disabled={busy || !weakness.supported} onClick={onStart}>{actionLabel(j)} <Arrow /></button>
-        {j && <span className="lx-continue-meta">{nextStepText(j)}</span>}
+        {j && (j.status === 'watching' || j.status === 'relapsed') && <span className="lx-continue-meta">{nextStepText(j)}</span>}
       </div>
     </div>
     <div className="lx-continue-board"><Evidence key={weakness.key} weakness={weakness} /></div>
@@ -159,11 +158,12 @@ export function ImprovePage() {
         <div className="lx-hero-copy">
           <span className="lx-eyebrow">IMPROVE · BUILT FROM YOUR GAMES</span>
           <h1 className="lx-display">Know what<br />to fix.</h1>
-          <p>Chess Brain reviews every game you finish and ranks the patterns that cost you most. Fix one at a time on fresh boards, then prove it in your games.</p>
+          <p>Fix your biggest mistakes, one at a time.</p>
+          <a className="lx-link" href="#profile">Add your Chess.com or Lichess games</a>
         </div>
         {summary && summary.games_reviewed > 0 && <div className="lx-stats">
           <div><strong>{summary.games_reviewed}</strong><span>GAMES REVIEWED</span></div>
-          <div><strong>{summary.patterns}</strong><span>PATTERNS FOUND</span></div>
+          <div><strong>{summary.patterns}</strong><span>MISTAKES FOUND</span></div>
           <div className={summary.fixed ? 'ix-stat-fixed' : ''}><strong>{summary.fixed}</strong><span>FIXED</span></div>
         </div>}
       </section>
@@ -174,7 +174,7 @@ export function ImprovePage() {
       {loaded && !error && weaknesses.length === 0 && <section className="ix-empty">
         <span className="lx-glyph" aria-hidden="true">{'♟︎'}</span>
         <h2 className="lx-display lx-display-md">Your plan starts with a game</h2>
-        <p>No patterns have been found for {user} yet. Play a game with this profile; once Chess Brain reviews it, your plan appears here.</p>
+        <p>Play one game and Aura builds your plan.</p>
         <a className="lx-btn lx-btn-white lx-btn-lg" href="#play">Play a game <Arrow /></a>
       </section>}
 
@@ -186,14 +186,13 @@ export function ImprovePage() {
           <ol>{chosen.steps.map((step, i) => <li key={step}><span>{String(i + 1).padStart(2, '0')}</span><p>{step}</p></li>)}</ol>
           <GameTrail weakness={chosen} />
         </div>
-        {chosen.habit && <div className="ix-habit"><span className="lx-kicker lx-kicker-amber">YOUR BOARD HABIT</span><p>{chosen.habit}</p>
-          <small>Ask it before every move in your next games. Chess Brain checks whether the chance was taken.</small></div>}
+        {chosen.habit && <div className="ix-habit"><span className="lx-kicker lx-kicker-amber">YOUR BOARD HABIT</span><p>{chosen.habit}</p></div>}
       </section>}
 
       {weaknesses.length > 0 && <section className="ix-rank" aria-labelledby="ix-rank-h">
         <div className="lx-cat-head">
-          <div><span className="lx-eyebrow">YOUR PATTERNS, RANKED</span><h2 className="lx-display lx-display-md" id="ix-rank-h">One at a time works best</h2></div>
-          <span className="lx-meta">{active.length} to work on · ranked by frequency, cost and recency</span>
+          <div><span className="lx-eyebrow">YOUR MISTAKES, RANKED</span><h2 className="lx-display lx-display-md" id="ix-rank-h">One at a time works best</h2></div>
+          <span className="lx-meta">{active.length} to work on</span>
         </div>
         <ol>{weaknesses.map((w, i) => {
           const j = w.journey;
@@ -202,14 +201,13 @@ export function ImprovePage() {
             <button className={`ix-row${chosen?.key === w.key ? ' is-on' : ''}`} aria-pressed={chosen?.key === w.key}
               onClick={() => { setFocus(w.key); document.querySelector('.ix-page')?.scrollTo({ top: 0, behavior: 'smooth' }); }}>
               <span className="ix-rank-no">{String(i + 1).padStart(2, '0')}</span>
-              <span className="ix-row-name"><strong>{w.name}</strong><small>{j && j.games_with_pattern ? `Missed in ${j.games_missed} of ${j.games_with_pattern} games where it came up` : w.skill}</small></span>
+              <span className="ix-row-name"><strong>{plainName(w.name)}</strong><small>{j && j.games_with_pattern ? `Missed in ${j.games_missed} of ${j.games_with_pattern} games` : w.skill}</small></span>
               <span className={`ix-priority is-${PRIORITY_TONE(w.priority)}`}>{w.priority.replace(' priority', '').toUpperCase()}</span>
               <span className="ix-row-bars" aria-hidden="true">{fills.map((f, k) => <span key={k}><span style={{ width: `${f}%` }} className={j?.status === 'fixed' ? 'is-fixed' : ''} /></span>)}</span>
               <span className={`ix-status is-${j?.status ?? 'unsupported'}`}>{j ? STATUS_LABEL[j.status] : 'Coming soon'}</span>
             </button>
           </li>;
         })}</ol>
-        <p className="lx-meta">New patterns appear automatically after Chess Brain reviews your next game.</p>
       </section>}
     </main>
   </div>;

@@ -9,11 +9,13 @@ export interface PlaySettings {
   legalMoves: boolean;       // dots on squares the selected piece can reach
   lastMove: boolean;         // tint the from/to squares of the last move
   autoQueen: boolean;        // promote to a queen without the picker
+  premove: boolean;          // choose the next moves while Aura is thinking
+  evalBar: boolean;          // show who is ahead during a game
   confirmActions: boolean;   // confirm Resign, Leave and New game during a game
 }
 
 const DEFAULTS: PlaySettings = {
-  sound: true, moveSounds: true, view: '3d', coordinates: true, legalMoves: true, lastMove: true, autoQueen: false, confirmActions: true,
+  sound: true, moveSounds: true, view: '3d', coordinates: true, legalMoves: true, lastMove: true, autoQueen: false, premove: true, evalBar: false, confirmActions: true,
 };
 const KEY = 'aura:play-settings';
 

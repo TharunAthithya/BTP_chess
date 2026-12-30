@@ -187,10 +187,8 @@ def test_22_to_25_isolation_and_evidence():
 
 
 # 26 - 30. API endpoint behavior & backward compatibility
-def test_26_to_30_api_endpoints():
-    from fastapi.testclient import TestClient
-    from api.main import app
-    client = TestClient(app)
+def test_26_to_30_api_endpoints(research_client):
+    client = research_client
 
     # API Execute
     res = client.post("/api/coaching/execute", json={

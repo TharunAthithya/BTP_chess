@@ -972,3 +972,77 @@ The active `chess-frontend` has a private `#owner` page. Railway must set `AURA_
 The page now mirrors the Developer Lab tabs in read-only form with an `All users`/username dropdown. All users combines additive measurements from registered accounts and gives a descriptive mean for skill scores. A selected user shows that player's analysed games, practice board traces, skill states, source observations, practice readiness, experimental DNA, and account activity. Shared cache entries, server operational health, and maintenance audit are sitewide; authenticated cache lookups and Stockfish calls can be attributed to an account after the respective telemetry migrations. Chat/tutor traces, passwords, tokens, cache maintenance, and exports are excluded. Engine positions and game move evidence are visible to the owner. Legacy and test IDs in the local development database can still affect sitewide totals but are not listed as registered accounts. Railway remains the source for actual machine resource metrics and usage cost. No Railway variables or deployment were changed by this code update.
 
 Attribution audit: cache entry tables have no account ID. `mentor_measurements` and `lab_engine_requests` gain nullable `user_id` columns at startup; the authenticated API boundary puts the verified account ID in request context, and cache/engine instrumentation records it. Old rows retain NULL and are never assigned to a user. A selected username's Caches tab shows only that account's retained lookup hits, misses, errors, and latency, never shared entry counts. Its Engine tab shows only new attributed Stockfish calls; detail requests enforce the same selected account ID. Audit remains sitewide-only. The live coaching pipeline deliberately bypasses Level 3 `personalized_cache` to prevent cross-player content leaks, so its per-user lookup metrics normally remain zero. The selected user's health tab still filters records by account ID. Tests prove that two users can hit the same shared engine cache entry while their lookup counts stay separate, and that an old unattributed engine call stays out of both user views.
+
+
+## 2026-12-29 - Local engine setup, review and personalization fixes
+
+- **Objective / status:** Completed. Restore Stockfish on a second development machine and fix two reproduced defects.
+- **Engine:** `stockfish.exe` is ignored by Git, so a fresh clone has no engine. The official Stockfish 18 Windows AVX2 build was downloaded, matched to its published SHA-256, stored outside the repository and selected through `STOCKFISH_PATH` in the ignored `backend/.env`.
+- **Review best move:** `analysis/game_review.py` could report the opponent's move as the player's best move. Selection is now limited to the player's colour.
+- **Personalized advice:** `services/personalization.py` passed the general explanation to the Gemini adapter, which returned it unchanged without an API key and discarded the rule-based advice. The adapter now starts from the rule-based result. A missing logger in `coaching/gemini_coach.py` was added. The active frontend does not call this route yet.
+- **Verification:** Added `tests/test_review_and_personalization_fixes.py` (2 tests). Backend suite: 412 passed, 18 failed (previously 383 passed, 45 failed without an engine). Seventeen failures are tests that predate login and the beta route restrictions; one is an intermittent Applied knight-fork generation timeout. Signup, bot move, game review and a Learn session passed over HTTP on a temporary database.
+- **Applied generation measurement:** Three attempts per skill, eight skills run in parallel, 45-second limit. Pawn promotion succeeded twice (2 s, 42 s) and timed out once. Forks took 2-12 s, mating patterns 6-8 s, pins 1-13 s, and the other four 1-3 s. This is a small sample.
+- **Remaining:** Make pawn-promotion and fork generation reliable, update the pre-login tests, and decide whether to connect the Coach Brain to the active frontend.
+
+
+## 2026-12-29 - Reliable Applied positions and login-aware tests
+
+- **Objective / status:** Completed. Remove slow or failed board creation in the Applied stage and restore a fully passing backend suite.
+- **Root cause:** Applied boards came mainly from random legal playouts, each costing an engine search. Usable fork and mate positions were too rare for the 45-second budget (118 mate candidates in 20 seconds produced none). Pawn promotion tried up to 360 playouts before reaching its constructed endgames.
+- **Implementation:** `training/skill_positions.py` now stores 5 fork, 4 pin and 8 mate starting positions. They were found by the same playout search and engine checks, and each passed repeated analysis. Mirroring by colour and by side gives four variants of each, followed by random variations. Fork variations are pre-filtered by knight geometry before an engine search. `training/improve_service.py` sends harder endgames directly to constructed pawn races. Every served position still passes the live engine and motif checks; no solution is stored.
+- **Results:** Ten consecutive boards per skill for one player, eight skills in parallel: 80 of 80 succeeded. Seventy-nine took 1-4 seconds and one (forcing-move calculation) took 10 seconds.
+- **Tests:** Seventeen tests that predated login now use real accounts on temporary databases. Routes blocked in the beta are tested through a separate test-only app; the production restrictions are unchanged. Added `tests/test_applied_positions.py`. Backend suite: 435 passed, 0 failed.
+- **Trade-offs / limitations:** Seeds come from random play and can look unlike master games. A player who completes many boards in one skill will see related structures, so more seeds or curated positions remain future work.
+
+## 2026-12-29 - User feedback: evaluation bar, plain wording and game import
+
+- **Objective / status:** Completed. Act on three pieces of beta feedback: no evaluation bar, text that is too long and technical, and no knowledge of a player's experience on other chess sites.
+- **Evaluation bar:** `EvaluationBar.tsx` and `chess/evaluation.ts` show who is ahead beside the board while replaying a reviewed game, using scores the review already stored. The player's colour is at the bottom and "+" always means good for the player. During play it is off by default, because it can give away that a move was a mistake; a Settings switch turns it on. The bot-move endpoint then returns `white_score` from the same engine process.
+- **Plain wording:** Reviews, lessons, skill guides, feedback, Improve, Profile and Learn text were rewritten to about two short sentences without engine terms. `coaching/plain_language.py` holds the shared style rules, the wording for what a move cost, and `shorten`, which enforces the limit on Gemini output. The general explanation cache version is now v2 so older text is not reused. Reviews saved earlier keep their old wording.
+- **Review errors found and fixed:** Missed mates were shown as "lost 199.9 pawns"; the opponent's moves were described as "your move"; a best move could be listed as a key moment with itself as the improvement. Only moves losing at least 0.6 pawns that differ from the best move are now listed. One missed mate could reduce a game's accuracy to 0%, so each move's loss is capped at 10 pawns in averages.
+- **Game import:** `services/game_import.py` reads a player's public Chess.com or Lichess rating, up to 60 recent standard games and opening results. The rating sets the first opponent until the player has a reviewed game here; Lichess ratings are lowered by 200 as a rough scale adjustment. The ten newest suitable games are checked in the background and saved with their original dates, so Improve and Profile use them. No password or language model is used.
+- **Literature inspiration:** OpeningTree (openingtree.com) shows a player's openings and results from the same sites. No OpeningTree code is used. OpeningTree shows what a player plays; Aura identifies why games are lost and trains it.
+- **Sharing the engine:** The import analyses one position at a time, stores it in the position cache, and waits until nobody has used the engine for three seconds. It resumes after a restart. The engine queue limit was raised from 1 to 3 seconds so a player's move waits for that position instead of failing.
+- **Measurements (one development laptop, small samples):** Bot moves took 0.65-0.95 s; with the live score 0.78-0.83 s; when landing on an import step 0.72-1.45 s. Linking a real Lichess account took 6.5 s.
+- **Tests:** Added `test_plain_language.py`, `test_game_import.py`, `test_live_score.py` and `evaluation-bar.test.mjs`. Import tests use recorded answers and never contact the sites. Backend suite: 464 passed, 0 failed. Frontend: 18 passed, with type-check and build passing. Browser checks covered both review colours, the live bar, the changed pages and a real Lichess import on temporary data.
+- **Limitations:** Account ownership is not verified, so a player can enter any public username. The Lichess adjustment and opening grouping are approximate. Imported games are not yet replayable in the interface. On phones the review panel covers the board, as before. `test_real_engine_fresh_fork` uses random positions and a timed search and failed once in about sixteen runs. Live Gemini output was not tested.
+
+## 2026-12-29 - Less text on every page
+
+- **Objective / status:** Completed. Sentences were already short, but pages still held too much text.
+- **Changes:** Profile lists only skills with enough evidence, names the rest in one line, keeps "Why?" closed and moves definitions and limitations into a closed "How this works" section. Learn stages are "Learn the idea", "Practise" and "Use it in games". Repeated text was removed from Improve, the lesson board and the home page. Skill names are simpler (Pins, Checkmates, Checks and captures). Long weakness names are shortened for display by `plainName`; the stored names are keys and are unchanged. Improve now links to the Chess.com/Lichess card in Profile.
+- **Words on page, same test account:** Profile 499 to 253, Learn 285 to 256, Improve 277 to 238, home 33 to 27. Most remaining Learn words are the skill catalogue. The lesson screens have 67-74 words.
+- **Tests:** Backend 464 passed, 0 failed. Frontend 18 passed, with type-check and build passing. Desktop browser check of home, Learn, a skill path, the four lesson steps, Improve and Profile.
+- **Limitations:** Practice boards after the lesson and phone layouts were not checked in the browser for this change.
+
+## 2026-12-29 - "Work on" opening card and pre-moves
+
+- **Objective / status:** Completed. Turn the imported openings table into something a player can act on, and let players choose a move while Aura thinks.
+- **Work on card:** `game_import.weakest_opening` picks the opening and colour with the lowest score below 50%; small samples are pulled towards 50%. `work_on` returns the player's first mistake or blunder up to move 20 in each checked game of it. `OpeningFix.tsx` lets the player find the better move on a board. Linking an account now queues at least three games of that opening when they exist, in addition to the ten newest.
+- **Opening moves are respected:** A browser check first showed 2.f4 as a mistake in the King's Gambit. The first three moves now count only when they lose two pawns or more.
+- **Pre-moves:** `chess/premove.ts` and `gameStore.ts`. One move can be chosen by click or drag while Aura thinks. It is shown in blue, can be cancelled, and is played when Aura answers if it is legal; otherwise it is dropped. Dragging onto an own piece plans a recapture. Undo, resigning, a new game or a failed answer clears it. A Settings switch turns it off.
+- **Tests:** Added `premove.test.mjs` (9 tests) and two import tests. Real mouse clicks and drags were checked in a desktop browser, with Aura's reply delayed on purpose for the pre-move check.
+- **Limitations:** A low score in an opening does not prove that the opening caused the losses. Phones were not checked.
+
+## 2026-12-31 - Fair grading in the "Work on" card
+
+- **Objective / status:** Completed. The card compared a try only with the one stored best move, so good alternatives were rejected.
+- **Implementation:** `POST /api/profile/check-move` (`game_import.check_move`) grades a try as best, good (within 0.3 pawns of the best move, or also a forced win), better than the game move, or wrong. It accepts only the player's own work-on positions, uses the shared analysis slot like other live requests, and reuses the stored analysis when the move is already scored there. The best move is recognised in the browser without a request.
+- **Measurement (one laptop, one position):** Grading 36 legal moves took a median of 1.2 s and at most 1.6 s each. One was graded best, two good, two better and 31 wrong.
+- **Tests:** Two new tests in `test_game_import.py`, plus a desktop browser check of a wrong move and a good alternative.
+- **Limitations:** Searches last 0.3 s, so a move close to a limit can be graded differently from a deeper search.
+
+## 2026-12-31 - Any number of pre-moves
+
+- **Objective / status:** Completed. Players can queue as many pre-moves as they want while Aura thinks; before, only one was kept.
+- **Implementation:** `gameStore.ts` keeps an ordered `premoves` list. `withPremoves` in `chess/premove.ts` shows the board as it will look, so the same piece can be moved several times. One pre-move is played after each Aura move. If one is not legal, all remaining ones are dropped and the real board returns. Cancel, a click on an empty square, undo, resigning, a new game or a failed answer clears the list.
+- **Tests:** Five new tests in `premove.test.mjs`, and a desktop browser check with three queued moves made by click and drag.
+- **Limitations:** Aura can take advantage of queued moves, as on other chess sites. Phones were not checked.
+
+## 2026-12-31 - "Aura's move failed" during other engine work
+
+- **Objective / status:** Completed. A player saw "Aura's move failed" with a Retry button during a game.
+- **Root cause:** All engine requests shared one slot and a second request was refused at once. Reproduced on a test server: during a 10.8-second game review every bot move returned 503 in about 10 ms, and of two simultaneous bot moves one was refused. Starting a new game while the last one is reviewed, or lessons and other players on the same server, could trigger it.
+- **Fix:** Bot moves no longer use the shared analysis slot. They have their own engine lane (`PLAY_SLOTS`), one at a time, waiting up to 8 seconds. The frontend retries a busy server or a dropped connection twice, one second apart, before showing the error.
+- **Result:** The same test now gives 0.9-1.2 s bot moves during a review, and both simultaneous moves succeed (1.0 s and 2.1 s).
+- **Trade-offs / limitations:** Up to two Stockfish processes can run together, which needs more memory on a small server. Learn, Improve and review requests still refuse a second request while one is running.

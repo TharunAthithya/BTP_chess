@@ -58,6 +58,8 @@ const LAST_MAT = new THREE.MeshStandardMaterial({
   transparent: true,
   opacity: 0.6,
 });
+// Moves chosen in advance; cool blue so it never looks like a played move
+const PREMOVE_MAT = new THREE.MeshStandardMaterial({ color: '#4f7f9e', roughness: 0.5 });
 // Check highlight — vivid red tint
 const CHECK_MAT = new THREE.MeshStandardMaterial({
   color: '#cc2222',
@@ -111,6 +113,7 @@ interface ChessBoard3DProps {
   selectedSquare?: string | null;
   legalTargets?: string[];
   lastMove?: { from: string; to: string } | null;
+  premoves?: { from: string; to: string }[];
   onSquareClick?: (square: string) => void;
   /** Draw a–h / 1–8 on the frame (Play setting). */
   showCoordinates?: boolean;
@@ -123,6 +126,7 @@ export const ChessBoard3D: React.FC<ChessBoard3DProps> = ({
   selectedSquare,
   legalTargets = [],
   lastMove,
+  premoves = [],
   onSquareClick,
   showCoordinates = true,
 }) => {
@@ -179,6 +183,7 @@ export const ChessBoard3D: React.FC<ChessBoard3DProps> = ({
       let mat: THREE.Material = isLight ? LIGHT_MAT : DARK_MAT;
       if (isChecked)                     mat = CHECK_MAT;
       else if (isSelected)               mat = SEL_MAT;
+      else if (premoves.some(m => m.from === label || m.to === label)) mat = PREMOVE_MAT;
       else if (isLegal)                  mat = LEGAL_MAT;
       else if (isLastFrom || isLastTo)   mat = LAST_MAT;
 

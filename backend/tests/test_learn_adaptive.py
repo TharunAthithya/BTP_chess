@@ -128,7 +128,7 @@ def test_move_request_without_a_verified_skill_move_declines(isolated, engine):
     s['exercise'].update(fen=board.fen(), initial_fen=board.fen())
     response = service.action(s, 'chat', 'exercise', 'Which move should I play?')
     answer = response['exercise']['messages'][-1]['content']
-    assert 'cannot verify a sound move' in answer
+    assert 'cannot find a safe move' in answer
     assert not s['exercise']['revealed'] and s['exercise']['hints'] == 0
 
 
@@ -143,7 +143,7 @@ def test_chat_declines_when_no_sound_skill_move_exists(isolated, engine, monkeyp
     s = state()
     monkeypatch.setattr(base, 'theme_matches', lambda *args: False)
     answer = service.action(s, 'chat', 'exercise', 'What move should I play?')['exercise']['messages'][-1]['content']
-    assert 'cannot verify a sound move' in answer
+    assert 'cannot find a safe move' in answer
     assert not s['exercise']['revealed']
 
 def test_no_opportunity_not_scored_and_deduplicated(isolated):

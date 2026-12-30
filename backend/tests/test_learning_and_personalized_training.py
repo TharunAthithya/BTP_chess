@@ -1,14 +1,14 @@
 import unittest
-from fastapi.testclient import TestClient
 import chess
+import pytest
 
-from api.main import app
 from analysis.training_coach import explain_all_candidate_moves, select_stochastic_coach_move
 from services.player_profile import get_player_profile
 
 class TestLearningAndPersonalizedTraining(unittest.TestCase):
-    def setUp(self):
-        self.client = TestClient(app)
+    @pytest.fixture(autouse=True)
+    def account(self, signed_in):
+        self.client, self.user_id = signed_in()
 
     def test_explain_all_candidate_moves(self):
         start_fen = chess.STARTING_FEN
@@ -33,7 +33,7 @@ class TestLearningAndPersonalizedTraining(unittest.TestCase):
             json={
                 "fen": start_fen,
                 "difficulty": "intermediate",
-                "user_id": "test_user"
+                "user_id": self.user_id
             }
         )
         self.assertEqual(response.status_code, 200)
@@ -70,7 +70,7 @@ class TestLearningAndPersonalizedTraining(unittest.TestCase):
                 "message": "Hello coach, what move should I play?",
                 "history": [],
                 "difficulty": "intermediate",
-                "user_id": "test_user"
+                "user_id": self.user_id
             }
         )
         self.assertEqual(response.status_code, 200)

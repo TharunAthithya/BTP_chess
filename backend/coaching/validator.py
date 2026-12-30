@@ -175,14 +175,10 @@ class GroundingValidator:
         degraded["move_assessment"] = analysis.get("classification", "inaccuracy")
 
         # Create a safe fallback explanation
-        player_move = analysis.get("player_move", "")
-        best_move = analysis.get("best_move", "")
-        classification = analysis.get("classification", "inaccuracy")
-        cp_loss = analysis.get("centipawn_loss", 0)
-
-        fallback_summary = f"The played move {player_move} is classified as a {classification} by the engine."
-        fallback_weaker = f"The engine reports a centipawn loss of {cp_loss} for {player_move}. The best continuation suggested is {best_move}."
-        fallback_better = f"The recommended move {best_move} keeps the position optimal according to engine calculations."
+        from coaching.plain_language import better_move, move_cost
+        fallback_summary = move_cost(analysis)
+        fallback_weaker = move_cost(analysis)
+        fallback_better = better_move(analysis) or "You found the best move."
 
         # Replace fields if validation failed on claims
         for issue in issues:

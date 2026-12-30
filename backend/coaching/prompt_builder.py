@@ -1,5 +1,7 @@
 import json
 
+from coaching.plain_language import PLAIN_STYLE
+
 
 def build_coaching_prompt(
     analysis: dict,
@@ -107,6 +109,8 @@ Here is the structured Stockfish analysis evidence for the current move:
 ```
 
 Please explain the move assessment, the difference between the moves, and the key concepts based on the rules above.
+
+{PLAIN_STYLE}
 """
     if feedback:
         prompt += f"\n\nCRITICAL: The previous explanation failed grounding validation check with the following issues:\n{feedback}\nPlease generate a new explanation correcting these issues completely."

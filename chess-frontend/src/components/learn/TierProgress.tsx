@@ -29,7 +29,7 @@ export function TierProgress({ session, busy, onAction }: { session: LearnSessio
       </li>;
     })}</ol>
     {review !== null && <section role="group" aria-labelledby="tier-review-title" className="tier-review-panel">
-      <div className="tier-review-copy"><span className="tier-review-eyebrow">TIER {review} · {journey[review - 1].name}</span><h2 id="tier-review-title">Refresh this skill</h2><p>Choose a quick check or practise the full tier again. Your progress and current session are saved.</p></div>
+      <div className="tier-review-copy"><span className="tier-review-eyebrow">TIER {review} · {journey[review - 1].name}</span><h2 id="tier-review-title">Refresh this skill</h2><p>Do a quick check or the whole stage again. Your progress is safe.</p></div>
       <div className="tier-review-actions">
         <button type="button" className="tier-review-primary" disabled={!!busy} onClick={() => { onAction('quick_review', String(review)); setReview(null); }}>Quick refresh <span aria-hidden="true">→</span></button>
         <button type="button" className="tier-review-secondary" disabled={!!busy} onClick={() => { onAction('review', String(review)); setReview(null); }}>Full practice</button>

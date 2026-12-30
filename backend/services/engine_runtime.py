@@ -28,14 +28,35 @@ SEARCH_SECONDS = positive_number("STOCKFISH_SEARCH_SECONDS", .3)
 CONTEXT_SECONDS = positive_number("STOCKFISH_CONTEXT_SECONDS", 90)
 MAX_MULTIPV = positive_number("STOCKFISH_MULTIPV", 5, int)
 SLOTS = positive_number("STOCKFISH_CONCURRENCY", 1, int)
-QUEUE_SECONDS = positive_number("STOCKFISH_QUEUE_SECONDS", 1)
+QUEUE_SECONDS = positive_number("STOCKFISH_QUEUE_SECONDS", 3)
 ENGINE_SLOTS = threading.BoundedSemaphore(SLOTS)
+# Aura's replies have their own lane, so a game never stops because another game is being reviewed.
+PLAY_SLOTS = threading.BoundedSemaphore(1)
+PLAY_QUEUE_SECONDS = 8   # the app waits 15 seconds for a reply
 if STOCKFISH_PATH.is_file():
     with STOCKFISH_PATH.open("rb") as binary:
         engine_digest = hashlib.file_digest(binary, "sha256").hexdigest()
 else:
     engine_digest = "unavailable"
 CACHE_VERSION = f"bounded-v1:{SEARCH_SECONDS}:{THREADS}:{HASH_MB}:{MAX_MULTIPV}:{engine_digest}"
+
+
+_live_lock = threading.Lock()
+_live_count = 0
+_live_last = float("-inf")
+
+
+def live_use(started):
+    """Requests from people using the site; background work waits for them."""
+    global _live_count, _live_last
+    with _live_lock:
+        _live_count += 1 if started else -1
+        _live_last = time.monotonic()
+
+
+def seconds_since_live_use():
+    with _live_lock:
+        return 0 if _live_count else time.monotonic() - _live_last
 
 
 class EngineUnavailable(RuntimeError):

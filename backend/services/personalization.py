@@ -50,26 +50,26 @@ def apply_rule_based_personalization(
     aggression = profile.get("aggression_score", 0.5)
     if aggression > 0.7:
         custom_notes.append(
-            "⚠️ **Aggression Warning**: Your aggression score is high. Ensure all attacking pieces are adequately supported before launching attacks."
+            "⚠️ **Aggression Warning**: You like to attack. Bring more pieces before you start."
         )
 
     piece_safety = profile.get("piece_safety", 0.5)
     if piece_safety < 0.6:
         custom_notes.append(
-            "🛡️ **Piece Safety Focus**: Check for undefended pieces and double-check tactical threats before finalizing your move."
+            "🛡️ **Piece Safety Focus**: Look for loose pieces before you move."
         )
 
     queen_safety = profile.get("queen_safety", 0.5)
     if queen_safety < 0.6:
         custom_notes.append(
-            "👑 **Queen Discipline**: Avoid bringing your queen out too early or placing it on vulnerable squares where it can be attacked with tempo."
+            "👑 **Queen Discipline**: Do not bring your queen out too early."
         )
 
     opening_acc = profile.get("opening_accuracy", 100.0)
     opening_rat = profile.get("opening_rating", 1200)
     if opening_acc < 60.0 or opening_rat < 1100:
         custom_notes.append(
-            "♟️ **Opening Recommendation**: Focus on rapid piece development, control of the central squares, and early castling."
+            "♟️ **Opening Recommendation**: Bring out your pieces and castle early."
         )
 
     # 2. Inject Active Coaching Goal (Model 4) & Coach Memories
@@ -80,7 +80,7 @@ def apply_rule_based_personalization(
         active_goal = get_active_coaching_goal(user_id, games_played)
         if active_goal:
             custom_notes.append(
-                f"🎯 **Active Focus**: {active_goal.get('goal_text', 'Process execution')} (Target Exit: {active_goal.get('exit_condition', '5-game window')})"
+                f"🎯 **Active Focus**: {active_goal.get('goal_text', 'Process execution')}"
             )
     except Exception:
         pass
@@ -158,7 +158,8 @@ def personalize_coaching(
     if gemini_personalizer_func is not None:
         try:
             personalized_response = gemini_personalizer_func(
-                general_explanation=general_explanation,
+                # Start from the rule-based result so it survives when Gemini is unavailable.
+                general_explanation=personalized_response,
                 profile=profile,
                 memories=memories,
                 difficulty=difficulty

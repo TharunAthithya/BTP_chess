@@ -18,7 +18,8 @@ const settle = async () => {
   assert.equal(store.getState().aiThinking, false);
 };
 
-beforeEach(() => store.getState().resetGame());
+const { usePlaySettings } = await server.ssrLoadModule('/src/store/playSettings.ts');
+beforeEach(() => { usePlaySettings.setState({ evalBar: false }); store.getState().resetGame(); });
 after(async () => {
   store.getState().resetGame();
   globalThis.fetch = originalFetch;
@@ -95,4 +96,54 @@ test('failed requests from a previous game do not affect the new game', async ()
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(store.getState().engineError, false);
   assert.deepEqual(store.getState().moveHistory, []);
+});
+
+test('live score is requested only when the evaluation bar is switched on, and undo clears it', async () => {
+  assert.equal(usePlaySettings.getInitialState().evalBar, false);
+  const bodies = [];
+  globalThis.fetch = async (_url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return new Response(JSON.stringify({ coach_move: 'e5', bot_rating: 1200, white_score: 35 }), { status: 200 });
+  };
+  usePlaySettings.setState({ evalBar: true });
+  try {
+    store.getState().startMatch(config);
+    store.getState().submitMove({ from: 'e2', to: 'e4' });
+    await settle();
+    assert.equal(bodies[0].evaluate, true);
+    assert.equal(store.getState().liveScore, 35);
+    store.getState().undo();
+    assert.equal(store.getState().liveScore, null);
+  } finally { usePlaySettings.setState({ evalBar: false }); }
+});
+
+test('a busy server and a dropped connection are retried before an error is shown', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) return new Response('{}', { status: 503 });
+    if (calls === 2) throw new TypeError('Failed to fetch');
+    return response('e5');
+  };
+  store.getState().startMatch(config);
+  store.getState().submitMove({ from: 'e2', to: 'e4' });
+  await new Promise(resolve => setTimeout(resolve, 2300));
+  assert.equal(calls, 3);
+  assert.equal(store.getState().engineError, false);
+  assert.deepEqual(store.getState().moveHistory, ['e4', 'e5']);
+});
+
+test('a server that stays busy shows the error, and a cancelled request is not retried', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response('{}', { status: 503 }); };
+  store.getState().startMatch(config);
+  store.getState().submitMove({ from: 'e2', to: 'e4' });
+  await new Promise(resolve => setTimeout(resolve, 2300));
+  assert.deepEqual([calls, store.getState().engineError], [3, true]);
+  calls = 0;
+  store.getState().startMatch(config);
+  store.getState().submitMove({ from: 'e2', to: 'e4' });
+  store.getState().undo();
+  await new Promise(resolve => setTimeout(resolve, 1200));
+  assert.equal(calls, 1);
 });

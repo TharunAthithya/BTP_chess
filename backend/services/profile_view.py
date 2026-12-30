@@ -19,11 +19,11 @@ ERRORS = ('mistake', 'blunder')
 AREA_OF_CATEGORY = {'TACTICS': 'Tactics', 'PIECE_SAFETY': 'Fundamentals', 'CALCULATION': 'Middlegame', 'OPENING': 'Opening', 'ENDGAME': 'Endgame'}
 
 DEFINITIONS = {
-    'independent': 'Solved a fresh board with no wrong move and without Aura showing the move.',
-    'self_corrected': 'Solved without Aura showing the move, after at least one wrong attempt that you corrected.',
-    'assisted': 'Solved on a guided example board, where the first move is highlighted to teach the idea.',
-    'solution_reviewed': 'Aura showed you the move on this board because you asked for it.',
-    'not_solved': 'The board ended without the skill goal being met.',
+    'independent': 'Solved with no wrong moves and no help.',
+    'self_corrected': 'You made a mistake, then fixed it yourself.',
+    'assisted': 'Solved on a warm-up board.',
+    'solution_reviewed': 'You asked Aura to show the move.',
+    'not_solved': 'The board ended before you solved it.',
 }
 
 
@@ -72,10 +72,10 @@ def growth(games):
     exceeds twice its standard error (roughly a 95% band); otherwise it is called no clear change."""
     need = 2 * GROWTH_WINDOW
     if len(games) < need:
-        return {'available': False, 'reason': f'Growth needs at least {need} analysed games; you have {len(games)}.', 'metrics': []}
+        return {'available': False, 'reason': f'Play {need} games to see your growth. You have {len(games)}.', 'metrics': []}
     earlier, recent = games[-need:-GROWTH_WINDOW], games[-GROWTH_WINDOW:]
     out = []
-    for key, label, better in (('sound_move_rate', 'Sound-move rate', 'higher'), ('errors', 'Mistakes and blunders per game', 'lower')):
+    for key, label, better in (('sound_move_rate', 'Good moves', 'higher'), ('errors', 'Mistakes and blunders per game', 'lower')):
         a, b = [g[key] for g in earlier], [g[key] for g in recent]
         diff = statistics.mean(b) - statistics.mean(a)
         se = math.sqrt(statistics.variance(a) / len(a) + statistics.variance(b) / len(b))
@@ -84,9 +84,9 @@ def growth(games):
         out.append({'metric': key, 'label': label, 'earlier': round(statistics.mean(a), 2), 'recent': round(statistics.mean(b), 2),
                     'n_each': GROWTH_WINDOW, 'difference': round(diff, 2), 'clear': clear,
                     'statement': (f"{'Improved' if improved else 'Worse'}: {label.lower()} {'rose' if diff > 0 else 'fell'} from "
-                                  f"{round(statistics.mean(a), 1)} to {round(statistics.mean(b), 1)}, a larger change than normal game-to-game variation."
-                                  if clear else f'No clear change in {label.lower()} yet; the difference is within normal game-to-game variation.')})
-    return {'available': True, 'reason': f'Your last {GROWTH_WINDOW} analysed games compared with the {GROWTH_WINDOW} before.', 'metrics': out}
+                                  f"{round(statistics.mean(a), 1)} to {round(statistics.mean(b), 1)}. This is a real change."
+                                  if clear else f'{label}: no clear change yet.')})
+    return {'available': True, 'reason': f'Your last {GROWTH_WINDOW} games against the {GROWTH_WINDOW} before.', 'metrics': out}
 
 
 # ── Practice ──────────────────────────────────────────────────────────────────────────────────
@@ -184,15 +184,15 @@ def skill_map(user, practice_by_skill, weaknesses):
         last_practice = max([t for t in (tier_rows.get(key), practice.get('last_at')) if t], default=None)
         summary = []
         if events:
-            summary.append(f'Found {found} of {len(events)} times it came up in your games')
+            summary.append(f'{found} of {len(events)} in games')
         if attempts:
-            summary.append(f'{solo} of {attempts} practice boards solved on your own' + (f" (plus {practice['assisted']} guided)" if practice['assisted'] else ''))
+            summary.append(f'{solo} of {attempts} in practice')
         areas[pack['group']].append({
             'key': key, 'name': pack['name'], 'status': status, 'basis': basis, 'on_improve_plan': key in on_plan,
             'games': {'opportunities': len(events), 'found': found, 'missed': missed, 'last_at': last_game},
             'practice': {**{k: practice[k] for k in DEFINITIONS}, 'solved_on_own': solo, 'attempts': attempts, 'last_at': last_practice},
             'evidence_count': len(events) + attempts, 'last_seen': max([t for t in (last_game, last_practice) if t], default=None),
-            'summary': '; '.join(summary) + ('.' if summary else '') if summary else 'No recorded games or practice for this skill yet.'})
+            'summary': ' · '.join(summary) or 'Nothing yet'})
     # Live coaching observations use their own taxonomy; they are shown as recorded, never re-mapped.
     if _table('skill_evidence'):
         from skills.taxonomy import FOUNDATION_SKILLS
@@ -206,17 +206,17 @@ def skill_map(user, practice_by_skill, weaknesses):
                 'key': 'coaching:' + r['skill_id'], 'name': definition.name, 'status': status, 'basis': 'coaching' if status != 'insufficient' else None,
                 'on_improve_plan': False, 'coaching': {'positive': r['pos'] or 0, 'negative': r['n'] - (r['pos'] or 0), 'last_at': epoch(r['last'])},
                 'evidence_count': r['n'], 'last_seen': epoch(r['last']),
-                'summary': f"{r['pos'] or 0} positive and {r['n'] - (r['pos'] or 0)} negative observations during coached play."})
+                'summary': f"{r['pos'] or 0} positive and {r['n'] - (r['pos'] or 0)} negative during coached play."})
     return {'areas': [{'area': a, 'skills': s} for a, s in areas.items() if s],
             'rules': {'minimum_observations': MIN_OBSERVATIONS,
-                      'demonstrated': f'At least {MIN_OBSERVATIONS} observations and found or solved {int(DEMONSTRATED * 100)}% of the time or more.',
-                      'attention': f'At least {MIN_OBSERVATIONS} observations and found or solved {int(ATTENTION * 100)}% of the time or less.',
-                      'source_order': 'Real games decide the status when there are enough; otherwise practice; otherwise not enough evidence yet.'}}
+                      'demonstrated': f'you got it right {int(DEMONSTRATED * 100)}% of the time or more.',
+                      'attention': f'you got it right {int(ATTENTION * 100)}% of the time or less.',
+                      'source_order': 'Real games count first, then practice.'}}
 
 
 # ── Learning journey ──────────────────────────────────────────────────────────────────────────
 
-STAGE_TITLES = ['Learn the idea', 'Practise with guidance', 'Apply independently']
+STAGE_TITLES = ['Learn the idea', 'Practise', 'Use it in games']
 
 
 def journey(user):
@@ -264,63 +264,63 @@ def next_move(games, journey_data, weaknesses, catalog, practice_total):
 
     def weakness_evidence(w):
         j, ev = w['journey'], w.get('evidence') or {}
-        lines = [f"Missed in {j['games_missed']} of {j['games_with_pattern']} analysed games where the pattern came up (your analysed games)."]
+        lines = [f"Missed in {j['games_missed']} of {j['games_with_pattern']} games where it came up."]
         if ev.get('move_number'):
             lines.append(f"Most recent: move {ev['move_number']} on {_date(epoch(ev.get('played_at')))}, you played {ev.get('player_move') or 'another move'}; "
-                         f"{ev.get('best_move')} was stronger (engine review of that game).")
-        lines.append(f"Practice since it was found: {j['practise']['solved']} of {j['practise']['required']} boards solved on your own (your practice record).")
+                         f"{ev.get('best_move')} was stronger.")
+        lines.append(f"Practice since it was found: {j['practise']['solved']} of {j['practise']['required']} boards solved on your own.")
         return lines
 
     if relapsed:
         w = relapsed[0]
         return {'kind': 'improve', 'title': f"Sharpen {w['name']} again", 'action': {'page': 'improve', 'key': w['key']},
-                'reason': 'It came back in a real game after you had practised it.', 'rule': 'A pattern that relapsed in a real game comes first.',
+                'reason': 'It came back in one of your games.', 'rule': 'Mistakes that come back go first.',
                 'evidence': weakness_evidence(w)}
     if journey_data['reviews_due']:
         r = journey_data['reviews_due'][0]
         return {'kind': 'review', 'title': f"Review {r['name']}", 'action': {'page': 'learn', 'key': r['skill']},
-                'reason': f"You completed {r['stage_title']} and it is due for a refresh.", 'rule': 'Reviews come before new work so finished stages do not fade.',
-                'evidence': [f"Stage completed and marked '{r['reason']}' (your practice record).",
+                'reason': f"You completed {r['stage_title']} a while ago. Time for a quick refresh.", 'rule': 'Refresh old skills before new ones.',
+                'evidence': [f"Stage completed and marked '{r['reason']}'.",
                              f"Last practised on {_date(r['last_practised'])}; a refresh is due after 3 days."]}
     if active:
         w = active[0]
         return {'kind': 'improve', 'title': f"Fix {w['name']}", 'action': {'page': 'improve', 'key': w['key']},
-                'reason': 'It is the highest-ranked pattern costing you in your own games.',
-                'rule': 'Patterns from your real games come before new Learn skills; the top-ranked one is chosen.',
-                'evidence': weakness_evidence(w) + [f"Ranked by frequency, severity, recency and practice need: {w['priority']}."]}
+                'reason': 'This costs you the most in your games.',
+                'rule': 'Fix your own mistakes before new skills.',
+                'evidence': weakness_evidence(w) + [f"{w['priority']}."]}
     current = journey_data['current']
     if current:
         return {'kind': 'learn', 'title': f"Continue {current['name']}", 'action': {'page': 'learn', 'key': current['skill']},
-                'reason': f"You are on {current['stage_title']} and have not finished it.", 'rule': 'Otherwise, continue the Learn skill you used most recently.',
-                'evidence': [f"Stage {current['stage']}: {current['solved']} of {current['required']} credited (your practice record).",
-                             f"Last activity on {_date(current['updated_at'])} (your last session)."]}
+                'reason': f"You are part-way through {current['stage_title']}.", 'rule': 'Finish what you started.',
+                'evidence': [f"Stage {current['stage']}: {current['solved']} of {current['required']} credited.",
+                             f"Last activity on {_date(current['updated_at'])}."]}
     if unproven:
         w = unproven[0]
         return {'kind': 'improve', 'title': f"Check {w['name']}", 'action': {'page': 'improve', 'key': w['key']},
-                'reason': 'An earlier analysis flagged it, but none of your analysed games shows it being missed yet.',
-                'rule': 'Flagged patterns without a missed game rank after real-game misses and unfinished Learn work.',
+                'reason': 'Aura spotted this earlier. It is worth a check.',
+                'rule': 'This comes after mistakes seen in your games.',
                 'evidence': [f"On your Improve list from {w.get('skill') or 'game analysis'} ({w['priority']}).",
                              f"Came up in {w['journey']['games_with_pattern']} analysed games; missed in 0 (your analysed games)."]}
     if watching:
         w = watching[0]
         return {'kind': 'play', 'title': 'Play a game', 'action': {'page': 'play'},
                 'reason': f"Your practice on {w['name']} is done; Aura now checks whether you use it in real games.",
-                'rule': 'When practice is complete, the next evidence has to come from a real game.',
+                'rule': 'After practice, prove it in a real game.',
                 'evidence': [f"{w['journey']['practise']['solved']} practice boards solved on your own since the pattern was found.",
                              f"{w['journey']['prove']['taken']} of {w['journey']['prove']['required']} real games with the chance taken so far."]}
     if not games:
         return {'kind': 'play' if practice_total else 'start', 'title': 'Play a game' if practice_total else 'Play your first game',
-                'action': {'page': 'play'}, 'reason': 'Aura has no analysed games for you yet, so it cannot tell what to work on.',
-                'rule': 'Recommendations about your play need at least one analysed game.',
+                'action': {'page': 'play'}, 'reason': 'Play one game so Aura can see how you play.',
+                'rule': 'Aura needs at least one game.',
                 'evidence': ['You have no analysed games yet.'] + ([f'{practice_total} practice boards recorded.'] if practice_total else [])}
     starter = next((s for s in catalog if not s['session_id']), None)
     if starter:
         return {'kind': 'learn', 'title': f"Start {starter['name']}", 'action': {'page': 'learn', 'key': starter['key']},
-                'reason': 'No pattern in your games needs work right now, so the next new skill is suggested.',
-                'rule': 'With nothing to fix or continue, the next unstarted Learn skill is offered.',
-                'evidence': [f'{len(games)} analysed games with no active pattern on your Improve plan.']}
-    return {'kind': 'play', 'title': 'Play a game', 'action': {'page': 'play'}, 'reason': 'Everything started is complete; new games give Aura fresh evidence.',
-            'rule': 'Fallback when nothing else applies.', 'evidence': [f'{len(games)} analysed games.']}
+                'reason': 'Nothing to fix right now. Learn something new.',
+                'rule': 'Nothing to fix, so try a new skill.',
+                'evidence': [f'{len(games)} games reviewed, nothing on your Improve plan.']}
+    return {'kind': 'play', 'title': 'Play a game', 'action': {'page': 'play'}, 'reason': 'You are all caught up. Play another game.',
+            'rule': 'Nothing else is waiting.', 'evidence': [f'{len(games)} analysed games.']}
 
 
 def _remember(user, move):
@@ -354,9 +354,8 @@ def build(user):
         'games': {'recent': list(reversed(games[-8:])), 'growth': growth(games), 'total': len(games)},
         'generated_ms': round((time.perf_counter() - started) * 1000),
         'limitations': [
-            'Statuses describe recorded evidence, not mastery. A skill shown in practice may still be missed in games.',
-            'Game skills count only positions where the engine’s best move used the skill; quieter uses are not detected.',
-            'Stored game accuracy is not shown: it is averaged from centipawn loss, and mate scores distort it.',
-            'Player DNA is experimental and is not used on this page.',
+            'Good practice does not always mean you will spot it in a game.',
+            'Aura only counts a skill when it was the best move.',
+            'There is no accuracy score, because one missed checkmate would distort it.',
         ],
     }

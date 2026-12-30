@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { FINISHED, type ChessMove, type GameStatus, type PieceInfo, type PlayerColor } from '../types/chess.types';
 import { usePlaySettings } from './playSettings';
 import { GameState } from '../chess/gameState';
+import { premoveTargets, reachesLastRank, withPremoves, type Premove } from '../chess/premove';
 import { STARTING_PIECES } from '../chess/pieces';
 import { CoachAPI } from '../services/coach-api';
 import { playIllegalMoveSound, playMoveOutcome, playGameEndSound } from '../services/soundEffects';
@@ -37,10 +38,14 @@ interface GameStore {
   aiThinking: boolean;
   engineError: boolean;
   promotionMove: ChessMove | null;
+  premoves: Premove[]; // chosen while Aura thinks; one is played after each of its moves
   viewIndex: number | null; // For post-game move review
 
   // Engine request tracking (stale-response protection)
   botRequestId: number;
+
+  // White's score after Aura's last move; only filled when the live evaluation bar is on
+  liveScore: number | null;
 
   // Take-backs: plies removed by Undo, newest last, replayed by Redo
   redoStack: string[];
@@ -53,6 +58,8 @@ interface GameStore {
   startMatch: (config: Omit<MatchConfig, 'actualPlayerColor'>) => void;
   selectSquare: (square: string) => void;
   clearSelection: () => void;
+  addPremove: (from: string, to: string) => void;
+  clearPremoves: () => void;
   resetGame: () => void;
   syncFromEngine: () => void;
   submitMove: (move: ChessMove) => void;
@@ -72,7 +79,7 @@ interface GameStore {
 export interface GameReview {
   game_id?: number;
   opening_summary: string; middlegame_summary: string; endgame_summary: string; overall_advice: string;
-  moves_analysis: { move_number: number; player_color: string; player_move: string; best_move: string; classification: string; centipawn_loss: number }[];
+  moves_analysis: { move_number: number; player_color: string; player_move: string; best_move: string; classification: string; centipawn_loss: number; evaluation_before_cp: number; evaluation_after_cp: number }[];
   turning_points: { move_number: number; played_move: string; best_move: string; centipawn_loss: number; why_it_changed_the_game: string; better_continuation: string; practical_lesson: string }[];
   already_processed?: boolean;
 }
@@ -90,6 +97,42 @@ export const useGameStore = create<GameStore>((set, get) => {
   // Single authoritative chess engine instance — reset via engine.reset()
   const engine = new GameState();
   let botController: AbortController | null = null;
+
+  /** The real position with the waiting pre-moves shown on top. */
+  const boardWith = (premoves: Premove[]) => withPremoves(engine.getBoardPieces(), premoves, get().matchConfig?.actualPlayerColor ?? 'w');
+  const shownOwnPiece = (square: string) => get().pieces.find(p => p.square === square && p.color === get().matchConfig?.actualPlayerColor);
+  const dropPremoves = () => set({ premoves: [], pieces: boardWith([]), selectedSquare: null, legalTargets: [] });
+
+  const ownPiece = (square: string) => get().engine.getBoardPieces().find(
+    p => p.square === square && p.color === get().matchConfig?.actualPlayerColor);
+
+  /** Play a legal move, asking for the promotion piece when one is needed. */
+  const playOrPromote = (from: string, to: string) => {
+    const promotes = reachesLastRank(ownPiece(from), to);
+    if (promotes && !usePlaySettings.getState().autoQueen) {
+      set({ promotionMove: { from, to }, selectedSquare: null, legalTargets: [] });
+      return;
+    }
+    get().submitMove(promotes ? { from, to, promotion: 'q' } : { from, to });
+  };
+
+  /** Aura has just answered: play the next pre-move if it is still legal (otherwise drop them all), or turn a half-made choice into a normal one. */
+  const finishPremove = () => {
+    const { premoves, selectedSquare, matchActive, engineError, engine } = get();
+    if (!matchActive || engineError) { dropPremoves(); return; }
+    if (premoves.length) {
+      const [next, ...rest] = premoves;
+      if (!engine.legalMovesFrom(next.from).includes(next.to)) { dropPremoves(); playIllegalMoveSound(); return; }
+      set({ premoves: rest });
+      playOrPromote(next.from, next.to);
+      // A piece the player had just picked up stays picked up for the following pre-move.
+      const held = selectedSquare && get().aiThinking ? shownOwnPiece(selectedSquare) : undefined;
+      if (held) set({ selectedSquare, legalTargets: premoveTargets(held, engine.fen) });
+    } else if (selectedSquare) {
+      const still = ownPiece(selectedSquare);
+      set({ selectedSquare: still ? selectedSquare : null, legalTargets: still ? engine.legalMovesFrom(selectedSquare) : [] });
+    }
+  };
 
   return {
     matchActive: false,
@@ -112,9 +155,11 @@ export const useGameStore = create<GameStore>((set, get) => {
     aiThinking: false,
     engineError: false,
     promotionMove: null,
+    premoves: [],
     viewIndex: null,
     botRequestId: 0,
     redoStack: [],
+    liveScore: null,
     result: null,
     review: NO_REVIEW,
 
@@ -156,9 +201,11 @@ export const useGameStore = create<GameStore>((set, get) => {
         aiThinking: false,
         engineError: false,
         promotionMove: null,
+        premoves: [],
         viewIndex: null,
         botRequestId: get().botRequestId + 1, // Invalidate any pending bot requests
         redoStack: [],
+        liveScore: null,
         result: null,
         review: NO_REVIEW,
       });
@@ -172,7 +219,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     syncFromEngine: () => {
       const { engine } = get();
       set({
-        pieces: engine.getBoardPieces(),
+        pieces: boardWith(get().premoves),
         currentTurn: engine.turn,
         status: engine.status(),
         moveHistory: engine.moveHistory.map((m) => m.san),
@@ -260,9 +307,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       
       // Interaction guards
       if (!matchActive || FINISHED.includes(status)) return;
-      if (aiThinking) return;
       if (viewIndex !== null) return;
       if (promotionMove !== null) return;
+      if (aiThinking) {
+        if (!usePlaySettings.getState().premove) return;
+        const own = shownOwnPiece(square);   // pieces are picked up from where the pre-moves put them
+        if (own && square !== selectedSquare) set({ selectedSquare: square, legalTargets: premoveTargets(own, engine.fen) });
+        else if (selectedSquare && !own && get().legalTargets.includes(square)) get().addPremove(selectedSquare, square);
+        else if (selectedSquare) set({ selectedSquare: null, legalTargets: [] });
+        else dropPremoves();   // a click on an empty square cancels
+        return;
+      }
       if (matchConfig?.actualPlayerColor !== engine.turn) return;
 
       if (!selectedSquare) {
@@ -284,24 +339,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       const targets = get().legalTargets;
       if (targets.includes(square)) {
-        const move: ChessMove = { from: selectedSquare, to: square };
-        const movingPiece = engine.getBoardPieces().find((p) => p.square === selectedSquare);
-        
-        // Promotion check
-        if (movingPiece?.type === 'p') {
-          const rank = square[1];
-          if ((movingPiece.color === 'w' && rank === '8') || (movingPiece.color === 'b' && rank === '1')) {
-            if (usePlaySettings.getState().autoQueen) {
-              set({ selectedSquare: null, legalTargets: [] });
-              get().submitMove({ ...move, promotion: 'q' });
-              return;
-            }
-            set({ promotionMove: move, selectedSquare: null, legalTargets: [] });
-            return;
-          }
-        }
-        
-        get().submitMove(move);
+        playOrPromote(selectedSquare, square);
       } else {
         // Try to select a different piece
         const piece = engine.getBoardPieces().find(
@@ -317,6 +355,18 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     clearSelection: () => set({ selectedSquare: null, legalTargets: [] }),
+
+    addPremove: (from, to) => {
+      const { aiThinking, matchActive, engine } = get();
+      const piece = shownOwnPiece(from);
+      if (!aiThinking || !matchActive || !usePlaySettings.getState().premove || !piece) return;
+      set({ selectedSquare: null, legalTargets: [] });
+      if (!premoveTargets(piece, engine.fen).includes(to)) { playIllegalMoveSound(); return; }
+      const premoves = [...get().premoves, { from, to }];
+      set({ premoves, pieces: boardWith(premoves) });
+    },
+
+    clearPremoves: dropPremoves,
 
     resetGame: () => {
       botController?.abort();
@@ -340,8 +390,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         engineError: false,
         viewIndex: null,
         promotionMove: null,
+        premoves: [],
         botRequestId: get().botRequestId + 1,
         redoStack: [],
+        liveScore: null,
         result: null,
         review: NO_REVIEW,
       });
@@ -363,7 +415,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       for (const san of history.slice(0, history.length - remove)) eng.makeMove(san);
       const last = eng.moveHistory.at(-1);
       set({ redoStack: [...get().redoStack, ...removed.reverse()], lastMove: last ? { from: last.from, to: last.to } : null,
-            selectedSquare: null, legalTargets: [], promotionMove: null, aiThinking: false, engineError: false,
+            selectedSquare: null, legalTargets: [], promotionMove: null, premoves: [], aiThinking: false, engineError: false, liveScore: null,
             botRequestId: get().botRequestId + 1, turnStartedAt: Date.now() });
       get().syncFromEngine();
     },
@@ -438,6 +490,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         whiteTime: finalWhite,
         blackTime: finalBlack,
         result,
+        premoves: [],
+        pieces: eng.getBoardPieces(),
         redoStack: [],
       });
 
@@ -495,9 +549,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       try {
         // The old frontend requests every bot move from the current position.
         // Coaching analysis is separate and does not guarantee a reply move.
-        const { coach_move: coachMoveSan, bot_rating: botRating } = await CoachAPI.getAIMove({
+        const { coach_move: coachMoveSan, bot_rating: botRating, white_score: whiteScore } = await CoachAPI.getAIMove({
           fen: requestFen,
           user_id: localStorage.getItem('aura_user_id') || 'default_user',
+          ...(usePlaySettings.getState().evalBar ? { evaluate: true as const } : {}),
         }, controller.signal);
         
         // ── STALE RESPONSE PROTECTION ──
@@ -532,6 +587,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             set({ 
               lastMove: { from: aiMoveObj.from, to: aiMoveObj.to },
               turnStartedAt: Date.now(), // Player's turn starts now
+              liveScore: whiteScore ?? null,
             });
             get().syncFromEngine();
             playMoveOutcome(aiMoveObj, get().status);
@@ -554,6 +610,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       } finally {
         if (get().botRequestId === requestId) {
           set({ aiThinking: false });
+          finishPremove();
         }
       }
     },

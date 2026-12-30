@@ -11,7 +11,7 @@ import database
 from services.mentor_telemetry import measured
 from analysis.evaluation import PositionEvaluation, compute_win_probability
 from services.engine_runtime import (
-    STOCKFISH_PATH, CACHE_VERSION, ENGINE_SLOTS, QUEUE_SECONDS,
+    STOCKFISH_PATH, CACHE_VERSION, ENGINE_SLOTS, PLAY_QUEUE_SECONDS, PLAY_SLOTS, QUEUE_SECONDS,
     BoundedEngine, EngineBusy, start_engine,
 )
 
@@ -38,12 +38,13 @@ def generate_engine_hash_key(
 
 
 @contextmanager
-def managed_engine():
+def managed_engine(playing=False):
     """
     Context manager to safely create and clean up a Stockfish engine instance. 
     Can be used across a sequence of moves to avoid per-ply process spawning.
     """
-    if not ENGINE_SLOTS.acquire(timeout=QUEUE_SECONDS):
+    slots, patience = (PLAY_SLOTS, PLAY_QUEUE_SECONDS) if playing else (ENGINE_SLOTS, QUEUE_SECONDS)
+    if not slots.acquire(timeout=patience):
         raise EngineBusy("Stockfish is busy. Please retry shortly.")
     engine = None
     try:
@@ -60,7 +61,7 @@ def managed_engine():
                 finally:
                     engine.close()
         finally:
-            ENGINE_SLOTS.release()
+            slots.release()
 
 
 @measured("engine_cache", cache=True)

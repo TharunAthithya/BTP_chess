@@ -1,14 +1,8 @@
-import pytest
-import uuid
 import database
-from fastapi.testclient import TestClient
-from api.main import app
 from services.player_profile import get_player_profile
 
-client = TestClient(app)
-
-def test_review_game_saves_correct_user_id():
-    user_id = "test_api_user_" + str(uuid.uuid4())[:8]
+def test_review_game_saves_correct_user_id(signed_in):
+    client, user_id = signed_in()
     response = client.post("/api/review-game", json={
         "pgn": "1. e4 e5 2. Nf3 Nc6",
         "difficulty": "intermediate",
@@ -19,8 +13,8 @@ def test_review_game_saves_correct_user_id():
     assert len(rows) == 1
     assert rows[0]["user_id"] == user_id
 
-def test_review_game_increments_games_played():
-    user_id = "test_api_user_" + str(uuid.uuid4())[:8]
+def test_review_game_increments_games_played(signed_in):
+    client, user_id = signed_in()
     
     client.post("/api/review-game", json={
         "pgn": "1. e4 e5", 

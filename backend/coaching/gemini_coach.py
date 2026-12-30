@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 from pathlib import Path
 from dotenv import load_dotenv
 from google import genai
@@ -8,6 +9,9 @@ from google.genai import types
 from coaching.schemas import CoachingExplanation
 from coaching.game_review_schemas import GameReviewSummaries
 from coaching.prompt_builder import build_coaching_prompt
+from coaching.plain_language import PLAIN_STYLE, better_move, habit_for, move_cost, shorten_fields
+
+logger = logging.getLogger("chess_coach_gemini")
 
 # Resolve the path to the backend/.env file and load it
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -15,24 +19,18 @@ load_dotenv(dotenv_path=BACKEND_DIR / ".env")
 
 
 def build_stockfish_fallback_explanation(analysis: dict, difficulty: str = "intermediate", note: str = "") -> dict:
-    player_move = analysis.get("player_move", "")
-    best_move = analysis.get("best_move", "")
-    cls = analysis.get("classification", "good")
-    loss = analysis.get("centipawn_loss", 0)
-    
-    why_weaker = f"Your move {player_move} resulted in a centipawn loss of {loss} cp." if player_move != best_move else ""
-    why_better = f"The engine recommendation {best_move} offers a stronger position based on tactical evaluation."
-    
-    default_note = note or "Calculated directly using Stockfish 16. (Set your GEMINI_API_KEY in backend/.env for AI narrative coaching)."
-
+    """Plain wording straight from the engine result. `note` is a technical reason, kept in the log only."""
+    if note:
+        logger.info("Using engine wording: %s", note)
+    better = better_move(analysis)
     return {
-        "move_assessment": cls,
-        "summary": f"Move {player_move} played (classified as {cls}). Best move was {best_move}.",
-        "why_played_move_is_weaker": why_weaker,
-        "why_best_move_is_better": why_better,
-        "key_concept": "Calculation & Piece Activity",
-        "practical_advice": "Check piece safety and candidate moves before deciding on your move.",
-        "confidence_note": default_note
+        "move_assessment": analysis.get("classification", "good"),
+        "summary": move_cost(analysis),
+        "why_played_move_is_weaker": move_cost(analysis),
+        "why_best_move_is_better": better or "You found the best move.",
+        "key_concept": "Look before you move",
+        "practical_advice": habit_for(analysis),
+        "confidence_note": "Checked by the Stockfish chess engine."
     }
 
 
@@ -121,6 +119,7 @@ def raw_generate_coaching_explanation(analysis: dict, difficulty: str = "interme
         # Grounding validation check
         validation_report = GroundingValidator.validate(analysis, coaching_dict)
         if validation_report["is_valid"]:
+            coaching_dict = shorten_fields(coaching_dict)
             # Optionally add a validation metadata flag to response
             coaching_dict["validation_passed"] = True
             coaching_dict["validation_attempts"] = attempt + 1
@@ -183,6 +182,8 @@ Base Explanation:
 {json.dumps(general_explanation, indent=2)}
 
 Tailor the 'practical_advice' to emphasize the student's weaknesses ({weaknesses}). Return the complete updated JSON.
+
+{PLAIN_STYLE}
 """
 
     try:
@@ -198,7 +199,7 @@ Tailor the 'practical_advice' to emphasize the student's weaknesses ({weaknesses
         if response and response.text:
             data = json.loads(response.text)
             validated = CoachingExplanation(**data)
-            return validated.model_dump()
+            return shorten_fields(validated.model_dump())
     except Exception as e:
         logger.warning(f"Gemini personalizer adaptation fallback: {e}")
 
@@ -233,42 +234,35 @@ def get_personalized_coaching_explanation(
 
 
 
+def _phase_words(moves: list) -> str:
+    """How the player did in one part of the game. One missed mate should not drown out the rest."""
+    if not moves:
+        return ""
+    if any(m.get("classification") == "blunder" for m in moves):
+        return "One or more moves here cost you a lot."
+    average = sum(min(m.get("centipawn_loss", 0), 1000) for m in moves) / len(moves)
+    return "You played this part well." if average <= 40 else "You made a few small slips here."
+
+
 def build_stockfish_fallback_game_review(analysis_results: list, metrics: dict) -> dict:
-    acc = metrics.get("overall_accuracy", 80.0)
-    cpl = metrics.get("average_centipawn_loss", 30.0)
-    worst = metrics.get("worst_move")
-    
-    opening_moves = [m for m in analysis_results if m.get("move_number", 0) <= 10]
-    opening_cpl = (sum(m.get("centipawn_loss", 0) for m in opening_moves) / len(opening_moves)) if opening_moves else cpl
-    
-    mid_moves = [m for m in analysis_results if 11 <= m.get("move_number", 0) <= 30]
-    mid_cpl = (sum(m.get("centipawn_loss", 0) for m in mid_moves) / len(mid_moves)) if mid_moves else cpl
+    worst = metrics.get("worst_move") or {}
+    player = (worst or metrics.get("best_move") or {}).get("player_color")
+    own = [m for m in analysis_results if not player or m.get("player_color") == player]
+    opening = [m for m in own if m.get("move_number", 0) <= 10]
+    middle = [m for m in own if 11 <= m.get("move_number", 0) <= 30]
+    end = [m for m in own if m.get("move_number", 0) > 30]
 
-    end_moves = [m for m in analysis_results if m.get("move_number", 0) > 30]
-
-    opening_data = metrics.get("opening")
-    if opening_data:
-        op_name = opening_data.get("name", "Standard Opening")
-        op_eco = opening_data.get("eco", "")
-        op_desc = f"Opening Identified: {op_name} ({op_eco}). {opening_data.get('description', '')} Evaluated with average centipawn loss of {opening_cpl:.1f} cp."
+    name = (metrics.get("opening") or {}).get("name")
+    opening_text = f"This was the {name}. " if name else ""
+    if worst.get("played_move") and worst.get("centipawn_loss", 0) > 60 and worst.get("best_move") != worst["played_move"]:
+        advice = f"Look again at move {worst['move_number']}, {worst['played_move']}. {worst['best_move']} was stronger."
     else:
-        op_desc = f"Opening phase was evaluated with an average centipawn loss of {opening_cpl:.1f} cp. Focus on early piece development and king safety."
-    mid_desc = f"Middlegame phase recorded an average centipawn loss of {mid_cpl:.1f} cp. Maintain piece coordination and watch for tactical blunders."
-    
-    if end_moves:
-        end_cpl = sum(m.get("centipawn_loss", 0) for m in end_moves) / len(end_moves)
-        end_desc = f"Endgame phase showed an average centipawn loss of {end_cpl:.1f} cp. Focus on king activity and passed pawn advancement."
-    else:
-        end_desc = "Game concluded in the middlegame before an endgame phase was reached."
-
-    advice = f"Overall game accuracy was {acc:.1f}% (average CPL: {cpl:.1f} cp)."
-    if worst and worst.get("played_move"):
-        advice += f" Revisit turning point move #{worst['move_number']} ({worst['played_move']}) to improve tactical calculation."
+        advice = "Well played. You made no big mistakes."
 
     return {
-        "opening_summary": op_desc,
-        "middlegame_summary": mid_desc,
-        "endgame_summary": end_desc,
+        "opening_summary": opening_text + (_phase_words(opening) or "Bring out your pieces and castle early."),
+        "middlegame_summary": _phase_words(middle) or "The game ended before the middlegame.",
+        "endgame_summary": _phase_words(end) or "The game ended before the endgame.",
         "overall_advice": advice
     }
 
@@ -316,6 +310,8 @@ Provide:
 4. Overall Advice: Tailor actionable strategic/tactical advice for the player to help them improve.
 
 Your response must follow the specified JSON schema. Do not make up chess facts or state moves that didn't occur.
+
+{PLAIN_STYLE}
 """
 
     try:
@@ -353,7 +349,7 @@ Your response must follow the specified JSON schema. Do not make up chess facts 
     try:
         review_data = json.loads(response.text)
         validated_review = GameReviewSummaries(**review_data)
-        return validated_review.model_dump()
+        return shorten_fields(validated_review.model_dump())
     except Exception:
         return build_stockfish_fallback_game_review(analysis_results, metrics)
 

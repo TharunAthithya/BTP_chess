@@ -24,7 +24,7 @@ def test_explain_replays_played_moves_then_engine_line():
     assert frames[0]['key'] and 'with check' in frames[0]['note'] and 'knight forks idea' in frames[0]['note']
     assert 'capturing the rook' in frames[2]['note']
     assert result['start_fen'] == start.fen()
-    assert '5 points of material ahead' in result['summary'] and '+5.2' in result['summary']
+    assert result['summary'] == 'You win 5 points worth of pieces. You are ahead by about 5.2 pawns.'
 
 
 def test_explain_reports_mate_and_forced_replies():
@@ -32,6 +32,6 @@ def test_explain_reports_mate_and_forced_replies():
     played = [describe(board.copy(), chess.Move.from_uci('a1a8'), chess.WHITE, 'Mating patterns')]
     result = explain(None, fake_analyze([]), board.fen(), played, played[0]['fen'], chess.WHITE)
     assert len(result['frames']) == 1 and result['frames'][0]['note'].startswith('You play Ra8#. Checkmate.')
-    assert result['summary'] == 'The line ends in checkmate.'
+    assert result['summary'] == 'It ends in checkmate.'
     forced = chess.Board('7k/8/6K1/8/8/8/8/R7 b - - 0 1')
     assert 'the only legal move' in describe(forced, chess.Move.from_uci('h8g8'), chess.WHITE)['note']

@@ -163,10 +163,8 @@ def test_29_no_gemini_imports_or_calls():
 
 
 # 30 - 32. API & regression check
-def test_30_to_32_api_behavior():
-    from fastapi.testclient import TestClient
-    from api.main import app
-    client = TestClient(app)
+def test_30_to_32_api_behavior(research_client):
+    client = research_client
 
     res = client.post("/api/coaching/plan", json={"player_id": "p_api", "game_mode": "MATCH"})
     assert res.status_code == 200

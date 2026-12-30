@@ -30,6 +30,7 @@ export const ChessEnvironment = forwardRef<THREE.Group, ChessEnvironmentProps>(
     const lastMove = showLastMove ? rawLastMove : null;
     
     const matchConfig = useGameStore(s => s.matchConfig);
+    const premoves = useGameStore(s => s.premoves);
     const isBlackPerspective = matchConfig?.actualPlayerColor === 'b';
 
     const boardVisible  = isStateAfter(state, CinematicState.WORLD_TRANSITION);
@@ -85,6 +86,7 @@ export const ChessEnvironment = forwardRef<THREE.Group, ChessEnvironmentProps>(
               selectedSquare={selectedSquare}
               legalTargets={legalTargets}
               lastMove={lastMove}
+              premoves={premoves}
               onSquareClick={isInteractive ? handleSquareClick : undefined}
               showCoordinates={coordinates}
             />

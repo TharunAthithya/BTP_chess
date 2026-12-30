@@ -60,6 +60,9 @@ app.include_router(lab_router)
 from api.owner_endpoints import router as owner_router
 app.include_router(owner_router)
 
+from services import engine_runtime, game_import
+app.router.add_event_handler("startup", game_import.resume)
+
 import re
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -148,17 +151,22 @@ async def security_boundary_middleware(request: Request, call_next):
                 body.update(user_id=player_id, player_id=player_id)
                 import json
                 request._body = json.dumps(body).encode()
-    needs_slot = request.method == "POST" and path.startswith((
+    uses_engine = request.method == "POST" and path.startswith((
         '/api/ai/', '/api/analyze-move', '/api/review-game',
-        '/api/learning/', '/api/learn/', '/api/improve/', '/api/training/'))
+        '/api/learning/', '/api/learn/', '/api/improve/', '/api/training/', '/api/profile/check-move'))
+    needs_slot = uses_engine and path != '/api/ai/move'   # replies queue in their own engine lane
     if needs_slot and not analysis_slot.acquire(blocking=False):
         return JSONResponse(status_code=503, content={"detail": "Analysis is busy. Please retry shortly."},
                             headers={"Retry-After": "2"})
     identity_context = current_player_id.set(player_id)
+    if uses_engine:
+        engine_runtime.live_use(True)
     try:
         return await call_next(request)
     finally:
         current_player_id.reset(identity_context)
+        if uses_engine:
+            engine_runtime.live_use(False)
         if needs_slot:
             analysis_slot.release()
 
@@ -186,7 +194,8 @@ def get_ai_move_endpoint(request: AIMoveRequest):
     try:
         result = calculate_ai_move(
             fen=request.fen,
-            user_id=request.user_id or "default_user"
+            user_id=request.user_id or "default_user",
+            evaluate=request.evaluate,
         )
         return result
     except EngineUnavailable as error:
@@ -428,12 +437,10 @@ def review_game(request: GameReviewRequest):
 
     # 1.5. Idempotency Check
     user_id = getattr(request, "user_id", "default_user") or "default_user"
-    import hashlib
     import database
     import json
-    
-    raw_hash = f"{user_id.strip()}_{request.player_color.strip()}_{','.join(moves)}"
-    game_hash = hashlib.sha256(raw_hash.encode("utf-8")).hexdigest()
+    from analysis.game_review import review_hash
+    game_hash = review_hash(user_id, request.player_color, moves)
     
     existing_game = database.query_one("SELECT id, review_response FROM game_history WHERE user_id = ? AND game_hash = ?", (user_id, game_hash))
     if existing_game and existing_game.get("review_response"):

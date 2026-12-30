@@ -1,3 +1,4 @@
+import { plainName } from '../improve/improveModel';
 import { useEffect, useState } from 'react';
 import { improveRequest, type Weakness } from '../../services/improve-api';
 import { learnRequest, type LearnSession } from '../../services/learn-api';
@@ -18,7 +19,7 @@ export function FirstGameLesson({ gameId }: { gameId?: number }) {
     setWeakness(null);
     if (!gameId) {
       setLoading(false);
-      setError('This review has not been saved yet. Reopen the game review before choosing practice.');
+      setError('This review is not saved yet. Open it again.');
       return;
     }
     improveRequest<Recommendation | null>(user, `/games/${gameId}/recommendation`).then(recommendation => {
@@ -39,11 +40,10 @@ export function FirstGameLesson({ gameId }: { gameId?: number }) {
   }
   return <section className="ph-advice" aria-label="Your next skill">
     {loading ? <p role="status">Finding a skill from this game…</p> : weakness?.evidence ? <>
-      <h3>{weakness.name}</h3>
-      <p>On move {weakness.evidence.move_number}, you played {weakness.evidence.player_move}. The stronger move was {weakness.evidence.best_move}.</p>
-      <p>{weakness.meaning}</p>
+      <h3>{plainName(weakness.name)}</h3>
+      <p>On move {weakness.evidence.move_number}, you played {weakness.evidence.player_move}. {weakness.evidence.best_move} was stronger.</p>
       <button className="ph-btn" disabled={busy} onClick={() => void practise()}>{busy ? 'Opening your lesson…' : 'Start Beginner practice →'}</button>
-    </> : !error && <p>There isn't enough linked evidence to recommend a supported skill from this game yet. Play another game to build your plan.</p>}
+    </> : !error && <p>No skill to practise from this game. Play another one!</p>}
     {error && <p role="alert">{error} <button onClick={() => { setError(''); setRetry(n => n + 1); }}>Retry recommendation</button></p>}
   </section>;
 }

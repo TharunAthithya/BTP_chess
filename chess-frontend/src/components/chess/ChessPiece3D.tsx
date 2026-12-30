@@ -7,6 +7,7 @@ import { labelTo3D, getClosestSquare } from '../../chess/board';
 import { boardTheme } from '../../theme';
 import { playIllegalMoveSound } from '../../services/soundEffects';
 import { useGameStore } from '../../store/gameStore';
+import { usePlaySettings } from '../../store/playSettings';
 
 // ── Material factory ──────────────────────────────────────────
 function makeMat(color: string, sel: boolean): THREE.MeshPhysicalMaterial {
@@ -313,11 +314,14 @@ export const ChessPiece3D = forwardRef<THREE.Group, ChessPiece3DProps>(
     const matchActive = useGameStore(s => s.matchActive);
     const promotionMove = useGameStore(s => s.promotionMove);
     const viewIndex = useGameStore(s => s.viewIndex);
+    const premoves = usePlaySettings(s => s.premove);
 
-    // Guard: piece is draggable only iff it is the player's piece AND it is player's turn
+    // Guard: piece is draggable only iff it is the player's piece AND it is player's turn,
+    // or Aura is thinking and the player may choose a pre-move
     const isDraggable = interactive && (playerColor
       ? piece.color === playerColor && !!playerTurn
-      : matchActive && !promotionMove && viewIndex === null && !aiThinking && !!matchConfig && piece.color === matchConfig.actualPlayerColor && currentTurn === matchConfig.actualPlayerColor);
+      : matchActive && !promotionMove && viewIndex === null && !!matchConfig && piece.color === matchConfig.actualPlayerColor
+        && (aiThinking ? premoves : currentTurn === matchConfig.actualPlayerColor));
 
     useFrame(({ clock }, delta) => {
       if (!innerRef.current) return;
@@ -401,7 +405,10 @@ export const ChessPiece3D = forwardRef<THREE.Group, ChessPiece3DProps>(
           // untouched, so the render loop smoothly returns the piece home.
           if (target && target !== piece.square) {
             const game = useGameStore.getState();
-            if (playerColor || game.engine.legalMovesFrom(piece.square).includes(target)) {
+            if (!playerColor && game.aiThinking) {
+              // Dropping on one of your own pieces is allowed: it is how you plan to take back.
+              game.addPremove(piece.square, target);
+            } else if (playerColor || game.engine.legalMovesFrom(piece.square).includes(target)) {
               onClick?.(target);
             } else {
               game.clearSelection();

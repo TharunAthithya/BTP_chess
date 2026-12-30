@@ -26,8 +26,8 @@ export function StudioTimeline({ session }: { session: LearnSession }) {
       label: `Stage ${t.tier}, ${stage.title}, ${t.completed ? 'completed' : isCurrent ? 'in progress' : 'locked'}`,
       tipKicker: `STAGE ${t.tier} · ${t.completed ? 'COMPLETED' : isCurrent ? 'YOU ARE HERE' : t.unlocked ? 'UNLOCKED' : 'LOCKED'}`,
       tipTitle: `${stage.title} · ${t.name}`,
-      tipBody: `${t.solved} of ${t.required} ${t.tier === 3 ? 'games' : 'positions'} credited.${lesson}${t.completed && t.retention !== 'Not assessed' ? ` ${t.retention}.` : ''}`,
-      tipDone: stage.done,
+      tipBody: `${t.solved} of ${t.required} ${t.tier === 3 ? 'games' : 'boards'} solved.${lesson}${t.completed && t.retention !== 'Not assessed' ? ` ${t.retention}.` : ''}`,
+      tipDone: '',
     });
     for (let k = 0; k < t.required; k++) {
       const solved = t.completed || k < t.solved;
@@ -35,17 +35,17 @@ export function StudioTimeline({ session }: { session: LearnSession }) {
       const noun = t.tier === 3 ? 'Game' : 'Position';
       items.push({
         id: `s${t.tier}-${k}`, kind: 'dot', state: solved ? 'done' : now ? 'now' : 'todo',
-        label: `Stage ${t.tier}, ${noun.toLowerCase()} ${k + 1}: ${solved ? 'credited' : now ? 'current' : 'to come'}`,
-        tipKicker: `${noun.toUpperCase()} ${k + 1} OF ${t.required} · ${solved ? 'CREDITED' : now ? 'ON THE BOARD' : 'TO COME'}`,
+        label: `Stage ${t.tier}, ${noun.toLowerCase()} ${k + 1}: ${solved ? 'solved' : now ? 'current' : 'to come'}`,
+        tipKicker: `${noun.toUpperCase()} ${k + 1} OF ${t.required} · ${solved ? 'SOLVED' : now ? 'ON THE BOARD' : 'TO COME'}`,
         tipTitle: stage.title,
-        tipBody: solved ? 'Solved independently on a fresh board.' : now ? (ex.guided_start ? 'This board is a guided example. Credit starts on the next fresh board.' : 'Solve this board without move help to earn credit.') : 'A fresh position with a different structure.',
+        tipBody: solved ? 'Solved on your own.' : now ? (ex.guided_start ? 'This is a warm-up. The next board counts.' : 'Solve it on your own to make it count.') : 'A new, different board.',
       });
     }
   });
   const mastered = tiers.length > 0 && tiers.every(t => t.completed);
   items.push({ id: 'finish', kind: 'finish', state: mastered ? 'done' : 'locked', label: mastered ? 'Skill mastered' : 'Mastery, not yet reached',
     tipKicker: mastered ? 'MASTERED' : 'THE FINISH LINE', tipTitle: `${session.definition.name} mastered`,
-    tipBody: mastered ? 'All three stages are complete. The skill now comes back for spaced review.' : 'Complete all three stages to master this skill. It then joins your review schedule.' });
+    tipBody: mastered ? 'All three stages done. Aura will remind you to refresh it.' : 'Finish all three stages to master this skill.' });
 
   const pos = (i: number) => `${(i / (items.length - 1)) * 100}%`;
   const lastDone = items.reduce((acc, it, i) => it.state === 'done' ? i : acc, -1);

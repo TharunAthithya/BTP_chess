@@ -13,7 +13,7 @@ logger = logging.getLogger("chess_coach_general_cache")
 
 # TTL Configuration
 GENERAL_CACHE_TTL_DAYS = 365
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"  # v2: short, plain wording; older cached text is ignored
 
 
 def generate_general_hash_key(

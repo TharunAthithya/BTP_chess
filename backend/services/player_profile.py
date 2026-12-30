@@ -163,7 +163,7 @@ def update_player_profile_from_game(user_id: str, analysis_results: List[Dict[st
     def calc_phase_acc(moves_subset: list) -> float:
         if not moves_subset:
             return game_acc
-        total_cp = sum(m.get("centipawn_loss", 0) for m in moves_subset)
+        total_cp = sum(min(m.get("centipawn_loss", 0), 1000) for m in moves_subset)
         avg_cp = total_cp / len(moves_subset)
         return round(100.0 * math.exp(-0.0055 * avg_cp), 2)
 

@@ -57,3 +57,29 @@ def _offline_tutor(monkeypatch):
     """Tests never call the live language model; individual tests stub `_generate` when they need replies."""
     from training import skill_tutor
     monkeypatch.setattr(skill_tutor, '_generate', lambda *args, **kwargs: None)
+
+
+@pytest.fixture()
+def signed_in(isolated_db, tmp_path, monkeypatch):
+    """Factory: signed_in('Name') -> (client, user_id) for a real account on temporary databases."""
+    from fastapi.testclient import TestClient
+    from api import auth, main
+    monkeypatch.setattr(auth, "DB_PATH", tmp_path / "accounts.db")
+    monkeypatch.delenv("AURA_INVITE_CODE", raising=False)
+
+    def make(username="TestPlayer"):
+        account = auth.signup(auth.SignupCredentials(username=username, password="testpassword123"))
+        client = TestClient(main.app, headers={"Authorization": "Bearer " + account["token"]})
+        return client, account["user_id"]
+    return make
+
+
+@pytest.fixture()
+def research_client(isolated_db):
+    """Research routes the beta blocks (404), mounted without the account boundary to test the handlers."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from api import main
+    app = FastAPI()
+    app.router.routes.extend(main.app.router.routes)
+    return TestClient(app)

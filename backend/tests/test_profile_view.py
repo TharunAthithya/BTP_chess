@@ -41,7 +41,7 @@ def test_identical_windows_never_claim_a_change(db):
     _insert('p', [['blunder', 'mistake', 'best']] * 5 + [['best', 'best', 'good']] * 5)
     errors = next(m for m in P.growth(P.analysed_games('p'))['metrics'] if m['metric'] == 'errors')
     assert (errors['earlier'], errors['recent']) == (2, 0)
-    assert not errors['clear'] and 'No clear change' in errors['statement']
+    assert not errors['clear'] and 'no clear change' in errors['statement']
 
 
 def test_clear_improvement_is_reported(db):

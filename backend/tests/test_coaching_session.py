@@ -152,10 +152,8 @@ def test_28_to_31_integrations():
 
 
 # 32 - 40. API endpoints & safety invariants
-def test_32_to_40_api_endpoints():
-    from fastapi.testclient import TestClient
-    from api.main import app
-    client = TestClient(app)
+def test_32_to_40_api_endpoints(research_client):
+    client = research_client
 
     # Create
     res = client.post("/api/coaching/sessions", json={"player_id": "p_api", "session_id": "s_api_13"})

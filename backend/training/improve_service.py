@@ -17,61 +17,59 @@ STAGES = ['LEARN', 'RECOGNIZE', 'CALCULATE', 'APPLY', 'PROVE']
 
 CONCEPT_GUIDES = {
     'fork': {
-        'meaning': 'A knight fork attacks two valuable pieces at the same time. The weakness is not the fork itself; it is missing the landing square or failing to check whether the knight can safely use it.',
-        'impact': 'You miss chances to win material even when the position already contains the tactical opportunity.',
-        'steps': ['Scan every legal knight jump before choosing a move.', 'Look for two valuable targets: king, queen, rook, or an undefended piece.', 'Check that the landing square is safe or that the fork wins more than the knight costs.'],
-        'habit': 'Before moving, ask: “Does either knight have a safe double attack?”',
+        'meaning': 'A knight fork attacks two valuable pieces at the same time.',
+        'impact': 'You miss chances to win a piece.',
+        'steps': ['Look at every knight jump first.', 'Find two big targets: king, queen or rook.', 'Make sure the knight is safe there.'],
+        'habit': 'Ask: “Can my knight attack two pieces at once?”',
     },
     'fork_defense': {
-        'meaning': 'An enemy knight can sometimes jump to one square and attack two of your important pieces. This weakness means the danger is noticed only after the fork lands.',
-        'impact': 'One ordinary-looking knight move can force you to lose material because both targets cannot be saved.',
-        'steps': ['Map the opponent knight’s legal landing squares.', 'Notice when your king and a major piece can be attacked together.', 'Move a target, defend the landing square, or remove the knight before the fork arrives.'],
-        'habit': 'After every opponent move, ask: “What can their knights attack next?”',
+        'meaning': 'Their knight can jump and attack two of your pieces.',
+        'impact': 'You can often save only one of them.',
+        'steps': ['See where their knights can jump.', 'Watch your king and queen together.', 'Move one, guard the square, or take the knight.'],
+        'habit': 'Ask: “Where can their knights go next?”',
     },
     'pin': {
-        'meaning': 'A pinned piece cannot move freely because something more valuable behind it would be exposed. This weakness means the restriction is not being recognized or increased.',
-        'impact': 'You overlook pieces that are effectively immobile and miss chances to add pressure or win material.',
-        'steps': ['Trace rook, bishop, and queen lines toward the king or a valuable piece.', 'Identify the piece standing in the line.', 'Add pressure only after checking captures, defenders, and tactical counterplay.'],
-        'habit': 'Scan every open file, rank, and diagonal for a valuable piece hidden behind another piece.',
+        'meaning': 'A pinned piece is stuck, because its king is behind it.',
+        'impact': 'You miss pieces that are stuck and easy to attack.',
+        'steps': ['Look along rook, bishop and queen lines.', 'Find the piece stuck in the line.', 'Attack it again, if that is safe.'],
+        'habit': 'Ask: “Is a piece stuck in front of their king?”',
     },
     'mate': {
-        'meaning': 'Back-rank and king-safety patterns appear when the king has too few escape squares and forcing checks become decisive.',
-        'impact': 'A winning or equal position can end immediately when the king’s escape squares and defensive resources are not counted.',
-        'steps': ['Count the king’s legal escape squares.', 'List forcing checks before quieter moves.', 'Check whether a defender can capture, block, or create an escape square.'],
-        'habit': 'Before every move, check both kings for forcing checks and escape squares.',
+        'meaning': 'A king with nowhere to run is easy to checkmate.',
+        'impact': 'One missed check can end the game.',
+        'steps': ['Count the squares their king can run to.', 'Look at every check first.', 'See if they can block or take.'],
+        'habit': 'Ask: “Where can each king run?”',
     },
     'safety': {
-        'meaning': 'Piece safety is the habit of noticing attacked, loose, or insufficiently defended pieces before committing a move.',
-        'impact': 'Material is lost in one move because the opponent’s checks, captures, and threats were not fully scanned.',
-        'steps': ['Identify every attacked piece on your side.', 'Compare attackers and defenders on the destination square.', 'After choosing a move, perform one final checks–captures–threats scan for the opponent.'],
-        'habit': 'Use a final blunder check: “What can my opponent capture after this move?”',
+        'meaning': 'A loose piece is one your opponent can take for free.',
+        'impact': 'You lose pieces in one move.',
+        'steps': ['Find your pieces that are under attack.', 'Count attackers and guards.', 'Look at their best capture before you move.'],
+        'habit': 'Ask: “What can they take after this move?”',
     },
     'development': {
-        'meaning': 'Development means bringing minor pieces into useful play while controlling the center and preparing king safety.',
-        'impact': 'Repeated moves or early attacks can leave pieces inactive and the king exposed while the opponent completes development.',
-        'steps': ['Develop knights and bishops toward active squares.', 'Avoid moving the same piece repeatedly without a concrete reason.', 'Connect development to central control and castling.'],
-        'habit': 'In the opening, ask which undeveloped piece can improve safely with tempo.',
+        'meaning': 'Development means bringing out your pieces and keeping your king safe.',
+        'impact': 'Your pieces stay home while theirs attack.',
+        'steps': ['Bring out knights and bishops.', 'Try not to move the same piece twice.', 'Fight for the centre, then castle.'],
+        'habit': 'Ask: “Which piece is still at home?”',
     },
     'endgame': {
-        'meaning': 'Endgames reward accurate king activity, pawn calculation, and careful exchanges more than short-term threats.',
-        'impact': 'Small inaccuracies become decisive because there are fewer pieces available to repair the position.',
-        'steps': ['Activate the king when it is safe.', 'Calculate pawn races square by square.', 'Before trading, compare the resulting king and pawn activity.'],
-        'habit': 'Before an endgame trade, visualize the position after the exchange and compare king activity.',
+        'meaning': 'In the endgame your king and pawns do the work.',
+        'impact': 'Small mistakes matter more with few pieces left.',
+        'steps': ['Bring your king closer.', 'Count pawn races move by move.', 'Think before you trade pieces.'],
+        'habit': 'Before a trade, picture the board after it.',
     },
     'tactics': {
-        'meaning': 'Tactical oversight means choosing a move before fully checking forcing moves and the opponent’s strongest response.',
-        'impact': 'Good strategic plans are spoiled by a short sequence of checks, captures, or threats.',
-        'steps': ['List checks, captures, and direct threats for both sides.', 'Calculate the opponent’s strongest reply, not the reply you hope for.', 'Recheck the final square before committing the move.'],
-        'habit': 'Use the same order every turn: checks, captures, threats, then quiet moves.',
+        'meaning': 'You moved before checking their best reply.',
+        'impact': 'One quick trick spoils a good plan.',
+        'steps': ['Look for checks, captures and threats.', 'Find their best reply, not the one you hope for.', 'Check your square once more.'],
+        'habit': 'Every turn: checks, captures, threats.',
     },
-}
-
-
-CONCEPT_GUIDES['conversion'] = {
-    'meaning': 'Capture exposed material without allowing a stronger reply.',
-    'impact': 'A sound capture turns a temporary opportunity into a lasting advantage.',
-    'steps': ['Find loose targets.', 'Check possible recaptures.', 'Check forcing replies before capturing.'],
-    'habit': 'Look one reply beyond the capture.',
+    'conversion': {
+        'meaning': 'You can win a piece, if the capture is safe.',
+        'impact': 'A safe capture gives you a lasting lead.',
+        'steps': ['Find loose pieces.', 'Check if they can take back.', 'Look for their checks before you capture.'],
+        'habit': 'Look one move past the capture.',
+    },
 }
 
 
@@ -130,7 +128,7 @@ def profile(user_id):
     if p and p.get('games_played', 0):
         for name in json.loads(p.get('weaknesses') or '[]'):
             if name not in [w['name'] for w in items]:
-                items.append({'key': 'profile:' + name, 'name': name, 'skill': 'Game analysis', 'status': 'DETECTED', 'severity': None, 'description': 'Detected by your existing completed-game analysis.'})
+                items.append({'key': 'profile:' + name, 'name': name, 'skill': 'Game analysis', 'status': 'DETECTED', 'severity': None, 'description': 'Found in your games.'})
     from skills.taxonomy import FOUNDATION_SKILLS
     for sid, definition in FOUNDATION_SKILLS.items():
         evidence = database.query_one('SELECT COUNT(*) AS total, SUM(CASE WHEN is_positive=0 THEN 1 ELSE 0 END) AS negative FROM skill_evidence WHERE player_id=? AND skill_id=?', (user_id, sid))
@@ -138,7 +136,7 @@ def profile(user_id):
             items.append({'key': 'skill:' + sid, 'name': definition.name, 'skill': definition.category.value, 'status': 'DETECTED', 'severity': None, 'description': definition.description})
     histories = database.query_all('SELECT state FROM improve_sessions WHERE user_id=?', (user_id,))
     sessions = [json.loads(r['state']) for r in histories if json.loads(r['state']).get('source') != 'learn']
-    games = database.query_all('SELECT id, played_at, review_response FROM game_history WHERE user_id=? ORDER BY id DESC LIMIT 30', (user_id,))
+    games = database.query_all('SELECT id, played_at, review_response FROM game_history WHERE user_id=? ORDER BY played_at DESC, id DESC LIMIT 30', (user_id,))
     for item in items:
         own = [s for s in sessions if s['weakness']['key'] == item['key']]
         results = [r for s in own for r in s.get('results', [])]
@@ -160,7 +158,7 @@ def profile(user_id):
         item.update(priority_score=score, priority='High priority' if score >= .75 else 'Medium priority' if score >= .5 else 'Low priority', occurrences=len(negative) if evidence else None,
                     practice_count=len(results), independent_solves=independent, assisted_solves=sum(r['outcome']=='assisted' for r in results),
                     supported=family(item['name']) is not None, stage=own[-1].get('stage', 'LEARN') if own else 'LEARN',
-                    priority_reason='Based on recorded mistake evidence, severity, recency and practice. Cross-game consistency is unavailable in legacy records.')
+                    priority_reason='Ranked by how often, how costly and how recent your mistakes are.')
         item.update(concept_guide(item['name']))
         if own and own[-1].get('source') == 'improve_adaptive':
             item['stage']={1:'DEMONSTRATE',2:'RECOGNIZE',3:'CALCULATE',4:'PROVE'}[own[-1]['level']]
@@ -242,7 +240,9 @@ def candidates(kind, difficulty):
     # Levels 2 and 3 begin from legal game histories. This produces denser,
     # increasingly realistic positions while the engine still decides whether
     # the requested concept is genuinely present.
-    if difficulty >= 2:
+    # Random play almost never reaches a promotion race, so endgames skip
+    # straight to the constructed positions below.
+    if difficulty >= 2 and kind != 'endgame':
         attempts = 220 if difficulty == 2 else 360
         low, high = (8, 20) if difficulty == 2 else (18, 40)
         for _ in range(attempts):
@@ -313,7 +313,7 @@ def theme_matches(board, move, kind):
 
 def new_exercise(state):
     kind = family(state['weakness']['name'])
-    if not kind: raise ValueError('Validated practice for this skill is not available yet. Your detected weakness is preserved.')
+    if not kind: raise ValueError('Practice for this skill is not ready yet. It stays on your plan.')
     used = set(state.get('seen', []))
     for row in database.query_all('SELECT state FROM improve_sessions WHERE user_id=?', (state['user_id'],)):
         used.update(json.loads(row['state']).get('seen', []))
@@ -343,7 +343,7 @@ def new_exercise(state):
             state['seen']=state.get('seen',[])+[digest]
             state['exercise']={'id':str(uuid.uuid4()),'fen':board.fen(),'initial_fen':board.fen(),'player_color':'w' if board.turn else 'b','attempts':0,'hints':0,'revealed':False,'plies':0,'complete':False,'feedback':'','messages':[],'responses':{},'requires_target_skill':True}
             return
-    raise ValueError('No suitable validated position was found in time. Please try again; no unrelated puzzle has been substituted.')
+    raise ValueError('Aura could not find a good board in time. Please try again.')
 
 
 def new_prove_game(state):
@@ -355,13 +355,13 @@ def new_prove_game(state):
         'id': str(uuid.uuid4()), 'fen': board.fen(), 'initial_fen': board.fen(),
         'player_color': 'w', 'attempts': 0, 'hints': 0, 'revealed': False,
         'plies': 0, 'complete': False, 'feedback':
-        'Play the complete game. Aura will favour sound lines that test this skill.',
+        'Play a full game. Use the skill when you get the chance.',
         'messages': [], 'responses': {}, 'requires_target_skill': False,
         'mode': 'full_game', 'bot_rating': rating, 'move_history': [],
         'game_result': None, 'opportunities': 0, 'skill_successes': 0,
         'missed_opportunities': 0, 'mistakes': 0, 'achieved': False,
         'coaching': {'phase': 'practice', 'level': 0, 'rings': [], 'arrows': [],
-                     'text': 'Play naturally. The opportunity will not be announced.',
+                     'text': 'Play normally. Aura will not tell you when the chance comes.',
                      'needs_demo': False, 'started_at': time.time()},
     }
 
@@ -374,15 +374,14 @@ def public(state):
     initialize(state)
     weakness = {**state['weakness'], **concept_guide(state['weakness']['name'])}
     exercise = {k:v for k,v in state['exercise'].items() if k not in ['responses', 'bot_rating']}
-    mission = ('Play a complete game from the normal starting position. Aura will quietly favour sound lines that test '
-               + weakness['name'] + '.' if exercise.get('mode') == 'full_game'
+    mission = ('Play a full game. Watch for ' + weakness['name'].lower() + '.' if exercise.get('mode') == 'full_game'
                else MISSIONS.get(family(weakness['name']), MISSIONS['tactics']))
     return {k:v for k,v in state.items() if k not in ['seen','user_id','weakness']} | {'weakness': weakness, 'learning': learning(state), 'mission': mission, 'exercise': exercise, 'suggestions': suggestions(state)}
 
 
 def start(user_id, key):
     weakness=next((w for w in profile(user_id) if w['key']==key),None)
-    if not weakness: raise ValueError('This weakness was not found in your recorded game evidence.')
+    if not weakness: raise ValueError('This pattern was not found in your games.')
     setup()
     rows=database.query_all('SELECT state FROM improve_sessions WHERE user_id=? AND weakness_key=? ORDER BY updated_at DESC',(user_id,key))
     from training.improve_journey import LEARN_SKILL
@@ -424,7 +423,7 @@ def start_remediation(user_id, weakness):
     from training.improve_journey import LEARN_SKILL
     skill = LEARN_SKILL.get(family(weakness['name']))
     if skill not in learn_service.SKILLS:
-        raise ValueError('Validated practice for this skill is not available yet. Your detected weakness is preserved.')
+        raise ValueError('Practice for this skill is not ready yet. It stays on your plan.')
     shared = learn_service.start(user_id, skill)
     tiers = tier_progress.summary(user_id, skill)
     if not tiers[0]['completed']:
@@ -465,9 +464,9 @@ def attempt(state, move_uci, expected_fen, request_id):
     if ex.get('mode') == 'full_game':
         return attempt_prove_game(state, move_uci, expected_fen, request_id)
     if request_id in ex['responses']: return public(state)
-    if ex.get('reflection'): raise ValueError('Reflect on this move or undo it before continuing.')
-    if ex.get('coaching', {}).get('phase') in ['intro', 'demo', 'basics']: raise ValueError('Finish the coaching step before playing.')
-    if ex['complete'] or expected_fen!=ex['fen']: raise ValueError('The position has changed. Reload the current exercise before moving.')
+    if ex.get('reflection'): raise ValueError('Explain this move or take it back first.')
+    if ex.get('coaching', {}).get('phase') in ['intro', 'demo', 'basics']: raise ValueError('Finish this step before you play.')
+    if ex['complete'] or expected_fen!=ex['fen']: raise ValueError('The board has changed. Refresh and try again.')
     board=chess.Board(ex['fen'])
     if ('w' if board.turn else 'b') != ex['player_color']: raise ValueError('Wait for your turn.')
     move=chess.Move.from_uci(move_uci)
@@ -487,9 +486,9 @@ def attempt(state, move_uci, expected_fen, request_id):
         demonstrates_skill = not ex.get('requires_target_skill', False) or ex['plies'] > 0 or theme_matches(board, move, kind)
         if not demonstrates_skill:
             guide = concept_guide(state['weakness']['name'])
-            ex['feedback'] = 'That move may be playable, but it does not address today’s skill. ' + guide['habit']
+            ex['feedback'] = 'Not a bad move, but it does not use today’s skill. ' + guide['habit']
         elif loss>100:
-            ex['feedback']='That move gives the opponent a stronger reply. The position is restored: check their checks, captures and threats, then try again.'
+            ex['feedback']='Your opponent has a strong answer to that. Try another move.'
         else:
             ex['plies']+=1
             ex['last_move']={'from':chess.square_name(move.from_square),'to':chess.square_name(move.to_square)}
@@ -497,14 +496,14 @@ def attempt(state, move_uci, expected_fen, request_id):
             if not after.is_game_over() and ex['plies']<target:
                 from training.learn_service import select_reply
                 reply=select_reply(engine,after,kind)
-                if reply is None or reply not in after.legal_moves: raise ValueError('The engine could not produce a legal reply. Retry your move.')
+                if reply is None or reply not in after.legal_moves: raise ValueError('Aura could not reply. Please play your move again.')
                 reply_san=after.san(reply);after.push(reply)
-                ex['feedback']=f'{san} is a sound continuation. The opponent played {reply_san}. Find your follow-up.'
+                ex['feedback']=f'{san} is a good move. Aura plays {reply_san}. What next?'
                 ex['last_move']={'from':chess.square_name(reply.from_square),'to':chess.square_name(reply.to_square)}
             else:
                 ex['complete']=True
                 outcome='reviewed' if ex['revealed'] else 'independent' if ex['hints']==0 and ex['attempts']==ex['plies'] else 'assisted'
-                ex['feedback']='You demonstrated the target skill and found a sound continuation against the engine’s defense. '+concept_guide(state['weakness']['name'])['habit']
+                ex['feedback']='You used the skill well. '+concept_guide(state['weakness']['name'])['habit']
                 state['results'].append({'completed_at': datetime.now(timezone.utc).isoformat(), 'exercise_id':ex['id'],'outcome':outcome,'hints':ex['hints'],'attempts':ex['attempts'],'stage':state['stage'],'difficulty':state['difficulty'],
                     'first_move_seconds':ex.get('first_move_seconds'), 'illegal_attempts':ex.get('illegal_attempts',0), 'help_depth':ex.get('coaching',{}).get('level',0)})
                 from training import skill_mastery
@@ -529,7 +528,7 @@ def attempt(state, move_uci, expected_fen, request_id):
                 'from': chess.square_name(move.from_square), 'to': chess.square_name(move.to_square),
                 'kind': 'off_skill' if not demonstrates_skill else 'execution',
                 'reply': after.san(reply) if reply in after.legal_moves else None}
-            ex['feedback'] = 'Your move is on the board. The opponent is waiting while we examine your idea.'
+            ex['feedback'] = 'Your move is on the board. What is your idea?'
         elif 'coaching' in ex:
             ex['coaching'].update(level=0, rings=[], arrows=[], preview_fen=None)
     ex['responses'][request_id]=True
@@ -557,8 +556,8 @@ def finish_prove_game(state, board, player):
              'planning': recognition, 'conversion': float(success),
              'independence': float(independent)}, independent,
             'full-game:' + family(state['weakness']['name']), None)
-    ex['feedback'] = ('Full game complete. Skill-transfer evidence has been saved.' if ex['opportunities']
-                      else 'Full game complete. No verified skill opportunity appeared, so your skill score was not changed.')
+    ex['feedback'] = ('Game finished. Your chances to use the skill were saved.' if ex['opportunities']
+                      else 'Game finished. The skill never came up, so your score stays the same.')
 
 
 def attempt_prove_game(state, move_uci, expected_fen, request_id):
@@ -566,7 +565,7 @@ def attempt_prove_game(state, move_uci, expected_fen, request_id):
     ex = state['exercise']
     if request_id in ex['responses']: return public(state)
     if ex['complete'] or ex.get('reflection') or expected_fen != ex['fen']:
-        raise ValueError('The game changed or coaching is active. Refresh before moving.')
+        raise ValueError('The board has changed. Refresh and try again.')
     board = chess.Board(ex['fen']); move = chess.Move.from_uci(move_uci)
     player = ex['player_color'] == 'w'
     if board.turn != player or move not in board.legal_moves:
@@ -591,7 +590,7 @@ def attempt_prove_game(state, move_uci, expected_fen, request_id):
                 'preview_fen': after.fen(), 'from': chess.square_name(move.from_square),
                 'to': chess.square_name(move.to_square), 'kind': 'execution',
                 'reply': after.san(infos[0]['pv'][0]) if infos and infos[0].get('pv') and infos[0]['pv'][0] in after.legal_moves else None}
-            ex['feedback'] = 'Aura has paused while you reconsider this move.'
+            ex['feedback'] = 'Paused. Think again about this move.'
         else:
             ex['plies'] += 1; ex['move_history'].append(notation)
             ex['last_move'] = {'from': chess.square_name(move.from_square), 'to': chess.square_name(move.to_square)}
@@ -606,11 +605,11 @@ def attempt_prove_game(state, move_uci, expected_fen, request_id):
                 configure_opponent_strength(engine, state['user_id'])
                 reply = select_reply(engine, after, kind, horizon=12)
                 if reply is None or reply not in after.legal_moves:
-                    raise ValueError('Aura could not verify a legal reply. Retry your move.')
+                    raise ValueError('Aura could not reply. Please play your move again.')
                 response = after.san(reply); after.push(reply); ex['move_history'].append(response)
                 ex['fen'] = after.fen()
                 ex['last_move'] = {'from': chess.square_name(reply.from_square), 'to': chess.square_name(reply.to_square)}
-                ex['feedback'] = f'{notation}. Aura replies {response}. Continue the full game.'
+                ex['feedback'] = f'{notation}. Aura plays {response}. Your turn.'
                 if after.is_game_over(): finish_prove_game(state, after, player)
         ex['responses'][request_id] = True
     save(state); return public(state)
@@ -620,9 +619,9 @@ def chat(state, message, reveal=False):
     if state.get('source') == 'improve_adaptive':
         from training.learn_service import action
         return action(state,'chat',state['exercise']['id'],message)
-    if state['exercise'].get('reflection'): raise ValueError('Use the move reflection panel before asking another question.')
+    if state['exercise'].get('reflection'): raise ValueError('Answer the question about your move first.')
     ex=state['exercise']; board=chess.Board(ex['fen']);kind=family(state['weakness']['name'])
-    if ex['complete']: answer='This exercise is complete. Try a new position to check the skill independently. '+ex['feedback']
+    if ex['complete']: answer='This board is done. Try a new one. '+ex['feedback']
     elif reveal:
         with managed_engine() as engine:
             info=engine.analyse(board,chess.engine.Limit(time=.5,depth=16))
@@ -630,15 +629,15 @@ def chat(state, message, reveal=False):
         ex['revealed']=True;ex['hints']+=1
     else:
         ex['hints']+=1
-        clues={'fork':'Look for a knight landing square that attacks two valuable targets. Check whether the knight can be captured.', 'fork_defense':'Map the opponent knight’s next landing squares, then remove or defend a target.', 'safety':'Identify your attacked pieces. Compare moving, defending, or capturing the attacker; check the destination too.', 'pin':'Look for an enemy piece shielding its king or a more valuable piece. Can a sliding piece increase pressure?', 'mate':'Count the king’s escape squares and look for a forcing check.', 'development':'Look for an undeveloped minor piece that can enter play safely.', 'endgame':'Compare king activity and forcing rook moves. Check the opponent’s reply before trading.'}
-        answer=clues.get(kind,'Compare checks, captures and threats, then calculate the opponent’s strongest reply.')
+        clues={'fork':'Find a knight jump that attacks two big pieces. Is the knight safe there?', 'fork_defense':'See where their knight can jump next. Move or guard a target.', 'safety':'Which of your pieces is under attack? Move it, guard it, or take the attacker.', 'pin':'Find a piece stuck in front of their king. Can you attack it?', 'mate':'Count where their king can run. Then look for a check.', 'development':'Find a knight or bishop still at home. Bring it out safely.', 'endgame':'Bring your king closer. Check their reply before you trade.'}
+        answer=clues.get(kind,'Look at checks, captures and threats. Then find their best reply.')
         # Ground an explicit what-if move in the engine; never mutate the exercise board.
         from analysis.training_coach import extract_move_from_message
         hypothetical=extract_move_from_message(message,board)
         if hypothetical:
             from analysis.training_coach import run_what_if_analysis
             data=run_what_if_analysis(board.fen(),hypothetical)
-            answer=f'{hypothetical} '+('keeps a sound continuation. ' if data['centipawn_loss']<=100 else 'allows a stronger reply from the opponent. ')+answer
+            answer=f'{hypothetical} '+('is a good move. ' if data['centipawn_loss']<=100 else 'gives your opponent a strong reply. ')+answer
         elif ex['hints']>=2:
             with managed_engine() as engine:
                 info=engine.analyse(board,chess.engine.Limit(time=.3,depth=14));best=info['pv'][0]
@@ -649,9 +648,10 @@ def chat(state, message, reveal=False):
         if os.environ.get('GEMINI_API_KEY'):
             try:
                 from google import genai
+                from coaching.plain_language import shorten
                 client=genai.Client(api_key=os.environ['GEMINI_API_KEY'], http_options={'timeout': 20000})
-                response=client.models.generate_content(model=os.environ.get('GEMINI_MODEL','gemini-2.5-flash'),contents='You are a chess tutor. Answer the student question using ONLY these verified facts: '+answer+' Skill: '+state['weakness']['name']+'. Stage: '+state['stage']+'. Do not invent moves, squares, evaluations or a solution. Keep the answer under 100 words. Student question: '+message)
-                if response.text: answer=response.text
-            except Exception: answer+=' (Using the verified coaching fallback; conversational service is unavailable.)'
+                response=client.models.generate_content(model=os.environ.get('GEMINI_MODEL','gemini-2.5-flash'),contents='You are a chess tutor. Answer the student question using ONLY these verified facts: '+answer+' Skill: '+state['weakness']['name']+'. Stage: '+state['stage']+'. Do not invent moves, squares, evaluations or a solution. Use at most two short sentences and everyday words. Student question: '+message)
+                if response.text: answer=shorten(response.text, 3)
+            except Exception: pass  # the checked answer above still stands
     ex['messages'] += [{'role':'user','content':message},{'role':'assistant','content':answer}]
     save(state);return public(state)

@@ -37,7 +37,7 @@ export const MatchSetupModal: React.FC = () => {
         <div className="match-setup-overlay">
             <div className="match-setup-modal">
                 <h2 className="match-setup-title">{firstGame ? 'Your first game' : 'New Game'}</h2>
-                {firstGame && <p className="ph-note">Start with 10 minutes and play normally. Afterwards, review your moves with Aura to choose your first practice skill.</p>}
+                {firstGame && <p className="ph-note">Just play normally. Aura will review your game after.</p>}
                 
                 <div className="setup-section">
                     <div className="setup-section-title">Time Control</div>

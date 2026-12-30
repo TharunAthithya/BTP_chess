@@ -26,18 +26,27 @@ export function phaseIndex(j: Journey) {
 }
 
 export function nextStepText(j: Journey): string {
-  if (j.status === 'fixed') return 'Fixed. Chess Brain keeps an eye on your games in case it comes back.';
+  if (j.status === 'fixed') return 'Fixed! Aura will tell you if it comes back.';
   if (j.status === 'watching') {
     const left = j.prove.required - j.prove.taken;
     return j.prove.opportunities_seen
-      ? `Take the chance in ${left} more game${left === 1 ? '' : 's'} to mark this fixed.`
-      : 'Practice done. Play normal games: when the chance appears and you take it, it counts.';
+      ? `Do it in ${left} more game${left === 1 ? '' : 's'} to fix this.`
+      : 'Practice done. Now use it in a real game.';
   }
-  if (j.status === 'relapsed') return 'It slipped back into a game. A few fresh boards will sharpen it again.';
-  if (!j.understand.done) return 'Start with the guided lesson, the same steps as in Learn.';
+  if (j.status === 'relapsed') return 'It came back in a game. Practise a few boards.';
+  if (!j.understand.done) return 'Start with the short lesson.';
   const left = j.practise.required - j.practise.solved;
-  return `Solve ${left} more fresh board${left === 1 ? '' : 's'} on your own, then prove it in your games.`;
+  return `Solve ${left} more board${left === 1 ? '' : 's'} on your own.`;
 }
+
+const PLAIN_NAMES: Record<string, string> = {
+  'Frequent Tactical Oversights & Blunders': 'Missed threats',
+  'Middlegame Tactical Blunders': 'Middlegame mistakes',
+  'Endgame Conversion Issues': 'Endgame mistakes',
+  'Inconsistent Opening Moves': 'Opening mistakes',
+};
+/** Easier wording for stored weakness names, also inside a longer title. The stored names are keys, so they stay. */
+export const plainName = (text: string) => Object.entries(PLAIN_NAMES).reduce((t, [name, plain]) => t.replace(name, plain), text);
 
 export function actionLabel(j: Journey | null | undefined): string {
   if (!j) return 'Start practice';

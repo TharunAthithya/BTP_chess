@@ -64,15 +64,15 @@ export function SkillPath({ user, skill, busy, error, onBack, onStart, onReview 
               {isCurrent ? <div className="lx-path-card">
                 <span className="lx-kicker lx-kicker-amber">STAGE {t.tier} · {skill.session_id ? 'YOU ARE HERE' : 'START HERE'}</span>
                 <h2>{stage.title} <small>{t.name}</small></h2>
-                {showLesson ? <p className="lx-muted">{skill.session_id ? 'You are part-way through the guided lesson. Finish it to unlock credited practice.' : 'A short guided lesson on the board comes first, then fresh positions to solve.'}</p>
+                {showLesson ? <p className="lx-muted">{skill.session_id ? 'Finish the lesson to start practising.' : 'Start with a short lesson.'}</p>
                   : <div className="lx-progress-seg"><div role="progressbar" aria-valuemin={0} aria-valuemax={t.required} aria-valuenow={t.solved} aria-label="Positions solved" style={{ gridTemplateColumns: `repeat(${t.required}, minmax(0, 1fr))` }}>
-                    {Array.from({ length: t.required }, (_, k) => <span key={k} className={k < t.solved ? 'is-on' : ''} />)}</div><small>{t.solved} of {t.required} {t.tier === 3 ? 'games' : 'positions'} solved independently</small></div>}
-                <p className="lx-done"><strong>Done when</strong> {stage.done}</p>
+                    {Array.from({ length: t.required }, (_, k) => <span key={k} className={k < t.solved ? 'is-on' : ''} />)}</div><small>{t.solved} of {t.required} {t.tier === 3 ? 'games' : 'boards'} solved on your own</small></div>}
+                <p className="lx-done">{stage.done}</p>
                 <div className="lx-row"><button className="lx-btn lx-btn-white lx-btn-lg" disabled={!!busy} onClick={() => onStart(skill.key)}>{primaryLabel} <Arrow /></button></div>
               </div> : <div className="lx-path-copy">
                 <span className="lx-kicker">STAGE {t.tier} · {t.completed ? 'COMPLETED' : `UNLOCKS AFTER STAGE ${t.tier - 1}`}</span>
                 <h2>{stage.title} <small>{t.name}</small></h2>
-                <p className="lx-muted">{t.completed ? `${t.retention === 'Not assessed' ? 'Completed' : t.retention}.` : <><strong>Done when</strong> {stage.done}</>}</p>
+                <p className="lx-muted">{t.completed ? `${t.retention === 'Not assessed' ? 'Completed' : t.retention}.` : stage.done}</p>
                 {t.completed && <button className={`lx-btn ${due?.tier === t.tier ? 'lx-btn-amber' : 'lx-btn-ghost'}`} disabled={!!busy} onClick={() => onReview(skill, t.tier)}>{due?.tier === t.tier ? 'Review now' : 'Refresh'}</button>}
               </div>}
             </li>;
@@ -83,7 +83,7 @@ export function SkillPath({ user, skill, busy, error, onBack, onStart, onReview 
           <div><span>READINESS</span><strong>{m.estimate === null ? '—' : `${m.estimate}%`}</strong></div>
           <div><span>CONFIDENCE</span><strong>{m.estimate === null ? '—' : m.confidence.toUpperCase()}</strong></div>
           <div><span>TARGET</span><strong>{m.target}%</strong></div>
-          <small>{m.estimate === null ? 'Readiness appears once you have solved fresh positions.' : `Based on ${m.opportunities} distinct observations. ${m.retention_checked ? 'Delayed practice recorded.' : 'Retention still to check.'}`}</small>
+          <small>{m.estimate === null ? 'Solve a few boards to see this.' : `Based on ${m.opportunities} tries.${m.retention_checked ? ' You still remember it.' : ''}`}</small>
         </div>
       </section>
     </div>

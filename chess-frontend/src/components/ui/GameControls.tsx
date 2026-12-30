@@ -4,15 +4,17 @@ import { usePlaySettings, type PlaySettings } from '../../store/playSettings';
 import { FINISHED } from '../../types/chess.types';
 import { MatchSetupModal } from './MatchSetupModal';
 import './PlayHud.css';
+import { EvaluationBar } from './EvaluationBar';
+import { costWords, whiteScore } from '../../chess/evaluation';
 import { FirstGameLesson } from './FirstGameLesson';
 import { usePlayerJourney } from '../auth/PlayerJourney';
 
 type Pending = 'leave' | 'resign' | 'new' | null;
 
 const DIALOGS = {
-  leave: { kicker: 'LEAVE GAME', title: 'Leave this game?', body: 'The game is still in progress. Leaving now counts as a resignation, and the game is saved for review.', confirm: 'Leave and resign', tone: 'warn' },
-  resign: { kicker: 'RESIGN', title: 'Resign this game?', body: 'Aura wins this game. Your moves are kept and the game is saved for review.', confirm: 'Resign', tone: 'warn' },
-  new: { kicker: 'NEW GAME', title: 'Start a new game?', body: 'This replaces the game in progress and counts as a resignation. You can choose colour and time control next.', confirm: 'Resign and start new', tone: 'calm' },
+  leave: { kicker: 'LEAVE GAME', title: 'Leave this game?', body: 'Leaving now counts as a loss. You can still review the game.', confirm: 'Leave and resign', tone: 'warn' },
+  resign: { kicker: 'RESIGN', title: 'Resign this game?', body: 'Aura wins this game. You can still review it.', confirm: 'Resign', tone: 'warn' },
+  new: { kicker: 'NEW GAME', title: 'Start a new game?', body: 'This game will count as a loss.', confirm: 'Resign and start new', tone: 'calm' },
 } as const;
 
 const REASON: Record<string, string> = { checkmate: 'by checkmate', time: 'on time', resignation: 'by resignation', stalemate: 'by stalemate', draw: 'by draw' };
@@ -48,7 +50,7 @@ function Settings({ onClose }: { onClose: () => void }) {
     <div className="ph-settings-head"><strong>Settings</strong><button className="ph-icon" aria-label="Close settings" onClick={onClose}>×</button></div>
     <section><h3>SOUND</h3>
       {toggle('sound', 'Sound', 'All game sounds')}
-      {toggle('moveSounds', 'Move and capture sounds', 'A click for each move, a thud for captures, a chime for check')}
+      {toggle('moveSounds', 'Move and capture sounds', 'Sounds for moves, captures and checks')}
     </section>
     <section><h3>BOARD VIEW</h3>
       <div className="ph-setting"><span><strong>Camera</strong><small>Angled table or straight from above</small></span>
@@ -59,10 +61,12 @@ function Settings({ onClose }: { onClose: () => void }) {
       {toggle('lastMove', 'Highlight last move', 'Tint the two squares of the last move')}
     </section>
     <section><h3>GAME OPTIONS</h3>
+      {toggle('premove', 'Pre-moves', 'Choose your next moves while Aura thinks')}
+      {toggle('evalBar', 'Evaluation bar', 'Shows who is ahead while you play')}
       {toggle('autoQueen', 'Always promote to queen', 'Skip the promotion picker')}
       {toggle('confirmActions', 'Confirm before resigning', 'Ask before Resign, Leave game or New game')}
     </section>
-    <small className="ph-note">Saved on this device. Changes apply straight away, even mid-game.</small>
+    <small className="ph-note">Saved on this device.</small>
   </aside>;
 }
 
@@ -80,35 +84,35 @@ function ReviewPanel({ onBack }: { onBack: () => void }) {
       <span className="ph-kicker">REVIEW WITH AURA</span>
       {review.status === 'pending' && <span className="ph-spin" role="status" aria-label="Aura is reviewing the game" />}
     </div>
-    {review.status === 'pending' && <p className="ph-note">Aura is analysing every move with the engine. This usually takes a few seconds.</p>}
+    {review.status === 'pending' && <p className="ph-note">Aura is checking your moves. This takes a few seconds.</p>}
     {review.status === 'error' && <div className="ph-error" role="alert"><span>{review.error}</span><button className="ph-mini" onClick={requestReview}>Try again</button></div>}
     {review.status === 'idle' && <button className="ph-btn" onClick={requestReview}>Start the review</button>}
     {data && <>
       <dl className="ph-counts">
-        <div><dt>BEST / EXCELLENT</dt><dd>{count('best') + count('excellent')}</dd></div>
+        <div><dt>GOOD MOVES</dt><dd>{count('best') + count('excellent') + count('good')}</dd></div>
         <div><dt>MISTAKES</dt><dd>{count('mistake')}</dd></div>
         <div><dt>BLUNDERS</dt><dd>{count('blunder')}</dd></div>
       </dl>
       {data.overall_advice && <p className="ph-advice">{data.overall_advice}</p>}
-      <span className="ph-kicker">TURNING POINTS</span>
+      <span className="ph-kicker">KEY MOMENTS</span>
       {data.turning_points.length ? <ol className="ph-turns">{data.turning_points.map(t => {
         const ply = plyOf(t.move_number, t.played_move);
         const active = ply >= 0 && viewIndex === ply;
-        const lost = t.centipawn_loss ? ' · lost ' + (t.centipawn_loss / 100).toFixed(1) + ' pawns' : '';
+        const cost = ply >= 0 ? costWords(data.moves_analysis[ply]) : '';
         return <li key={t.move_number + t.played_move}>
           <button className={active ? 'is-on' : ''} disabled={ply < 0} onClick={() => setViewIndex(ply)}>
-            <strong>{ply >= 0 && data.moves_analysis[ply].player_color !== mine ? 'Aura’s move' : 'Your move'} {t.move_number}: {t.played_move}</strong><span>Better: {t.best_move}{lost}</span>
+            <strong>{ply >= 0 && data.moves_analysis[ply].player_color !== mine ? 'Aura’s move' : 'Your move'} {t.move_number}: {t.played_move}</strong><span>Better: {t.best_move}{cost && ` · ${cost}`}</span>
           </button>
-          {active && <div className="ph-turn-body"><p>{t.why_it_changed_the_game}</p>{t.better_continuation && <p><strong>Better line:</strong> {t.better_continuation}</p>}{t.practical_lesson && <p><strong>Lesson:</strong> {t.practical_lesson}</p>}</div>}
+          {active && <div className="ph-turn-body"><p>{t.why_it_changed_the_game}</p>{t.better_continuation && <p>{t.better_continuation}</p>}{t.practical_lesson && <p><strong>Tip:</strong> {t.practical_lesson}</p>}</div>}
         </li>;
-      })}</ol> : <p className="ph-note">No single move swung this game.</p>}
+      })}</ol> : <p className="ph-note">No big mistakes in this game.</p>}
       <details className="ph-phases"><summary>Opening, middlegame and endgame</summary>
         {data.opening_summary && <p><strong>Opening.</strong> {data.opening_summary}</p>}
         {data.middlegame_summary && <p><strong>Middlegame.</strong> {data.middlegame_summary}</p>}
         {data.endgame_summary && <p><strong>Endgame.</strong> {data.endgame_summary}</p>}
       </details>
       <FirstGameLesson gameId={data.game_id} />
-      <a className="ph-link" href="#improve">This game also feeds your Improve plan →</a>
+      <a className="ph-link" href="#improve">See your Improve plan →</a>
     </>}
   </aside>;
 }
@@ -117,6 +121,7 @@ export const GameControls: React.FC = () => {
   const { firstGame } = usePlayerJourney();
   const g = useGameStore();
   const confirmActions = usePlaySettings(s => s.confirmActions);
+  const evalBar = usePlaySettings(s => s.evalBar);
   const [pending, setPending] = useState<Pending>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -147,12 +152,14 @@ export const GameControls: React.FC = () => {
     else run(action);
   }
 
-  const turnText = g.engineError ? 'Aura’s move failed' : g.aiThinking ? 'Aura is thinking…' : g.status === 'check'
+  const turnText = g.engineError ? 'Aura’s move failed' : g.premoves.length ? `${g.premoves.length} pre-move${g.premoves.length === 1 ? '' : 's'} set` : g.aiThinking ? 'Aura is thinking…' : g.status === 'check'
     ? (g.currentTurn === mine ? 'You are in check' : 'Aura is in check') : g.currentTurn === mine ? 'Your move' : 'Aura to move';
   const won = g.result && g.result.winner === mine;
   const resultTitle = !g.result ? '' : g.result.winner === null ? 'Draw' : won ? 'You won' : 'You lost';
   const lastSan = g.moveHistory.at(-1);
   const viewing = g.viewIndex ?? plies;
+  const score = finished ? (g.review.data ? whiteScore(g.review.data.moves_analysis, viewing) : null)
+    : evalBar && g.matchActive ? g.liveScore ?? (plies <= 1 ? 0 : null) : null;
   const rows: { n: number; w?: string; b?: string; wi: number; bi: number }[] = [];
   for (let i = 0; i < plies; i += 2) rows.push({ n: i / 2 + 1, w: g.moveHistory[i], b: g.moveHistory[i + 1], wi: i + 1, bi: i + 2 });
 
@@ -190,10 +197,14 @@ export const GameControls: React.FC = () => {
           <span className="ph-dim">{config.timeControl.replace('+', ' + ')}</span>
           <span className="ph-sep" aria-hidden="true" />
           <span className={g.engineError ? 'ph-warn' : g.status === 'check' ? 'ph-amber' : ''}>{turnText}</span>
+          {g.premoves.length > 0 && <button className="ph-mini" onClick={g.clearPremoves}>Cancel</button>}
           {g.engineError && <button className="ph-mini" onClick={() => void g.requestBotMove()}>Retry</button>}
         </div>}
 
         <button className={`ph-icon ph-gear${settingsOpen ? ' is-on' : ''}`} aria-label="Game settings" aria-expanded={settingsOpen} onClick={() => { setSettingsOpen(v => !v); setPending(null); }}>{Icon.gear}</button>
+
+        {/* Beside the board: always in the replay, and during play only if switched on in Settings */}
+        {score !== null && mine && <EvaluationBar score={score} mine={mine} />}
 
         {/* Bottom edge: game actions, or replay after the game */}
         {finished ? <div className="ph-dock" role="toolbar" aria-label="Replay the game">
@@ -216,7 +227,7 @@ export const GameControls: React.FC = () => {
           <h2>{resultTitle}</h2>
           <p>{g.result.reason === 'checkmate' ? `Checkmate${lastSan ? ` with ${lastSan}` : ''}.`
             : g.result.reason === 'time' ? `${g.result.winner === mine ? 'Aura' : 'You'} ran out of time.`
-            : g.result.reason === 'resignation' ? 'You resigned.' : g.result.reason === 'stalemate' ? 'Stalemate: the side to move had no legal move and was not in check.' : 'The game was drawn.'}</p>
+            : g.result.reason === 'resignation' ? 'You resigned.' : g.result.reason === 'stalemate' ? 'Stalemate. No legal moves, but no check.' : 'The game was drawn.'}</p>
           <dl>
             <div><dt>MOVES</dt><dd>{Math.ceil(plies / 2)}</dd></div>
             <div><dt>YOUR CLOCK</dt><dd>{clock(mine === 'w' ? g.whiteTime : g.blackTime)}</dd></div>
@@ -233,7 +244,7 @@ export const GameControls: React.FC = () => {
             <button className={viewing === r.wi ? 'is-last' : ''} onClick={() => g.setViewIndex(r.wi >= plies ? null : r.wi)}>{r.w}</button>
             {r.b ? <button className={viewing === r.bi ? 'is-last' : ''} onClick={() => g.setViewIndex(r.bi >= plies ? null : r.bi)}>{r.b}</button> : <span />}
           </li>)}</ol>}
-          {plies === 0 && <small className="ph-note">No moves were played, so this game was not saved or reviewed.</small>}
+          {plies === 0 && <small className="ph-note">No moves played, so nothing was saved.</small>}
         </aside> : <aside className="ph-panel ph-moves" aria-label="Moves">
           <div className="ph-panel-head"><span className="ph-kicker">MOVES</span><span className="ph-dim">{plies ? `${Math.ceil(plies / 2)} played` : 'No moves yet'}</span></div>
           <ol>{rows.map(r => <li key={r.n}>

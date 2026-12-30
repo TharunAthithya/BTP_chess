@@ -25,7 +25,7 @@ def header(account):
 
 def test_missing_identity_is_bound_to_session(accounts, monkeypatch):
     alice, bob = accounts
-    monkeypatch.setattr(main, "calculate_ai_move", lambda fen, user_id: {
+    monkeypatch.setattr(main, "calculate_ai_move", lambda fen, user_id, evaluate=False: {
         "coach_move": "e4", "search_duration_ms": 1, "fen": fen, "bot_rating": 900,
         "mode": "test",
     } if user_id == alice["user_id"] else pytest.fail("Shared or foreign identity"))
@@ -57,13 +57,38 @@ def test_invitation_and_busy_response(accounts, monkeypatch):
         assert client.post("/api/auth/signup", json={"username": "Intruder", "password": "longpassword123"}).status_code == 403
         assert main.analysis_slot.acquire(blocking=False)
         try:
-            response = client.post("/api/ai/move", headers=header(alice), json={"fen": chess.STARTING_FEN})
+            response = client.post("/api/analyze-move", headers=header(alice), json={"fen": chess.STARTING_FEN})
             assert response.status_code == 503 and response.headers["retry-after"] == "2"
             assert client.get("/api/health").status_code == 200
         finally:
             main.analysis_slot.release()
         monkeypatch.setattr(main, "calculate_ai_move", lambda **kw: (_ for _ in ()).throw(engine_runtime.EngineUnavailable("Engine offline")))
         assert client.post("/api/ai/move", headers=header(alice), json={"fen": chess.STARTING_FEN}).status_code == 503
+
+
+def test_aura_replies_while_another_game_is_being_reviewed(accounts, monkeypatch):
+    """A review holds the analysis slot and its engine for many seconds; games must go on."""
+    from services import engine_cache
+    alice, _ = accounts
+
+    class Engine:
+        options = {}
+        def play(self, board, limit, *args, **kwargs):
+            return chess.engine.PlayResult(chess.Move.from_uci("e2e4"), None)
+        def quit(self): pass
+        def close(self): pass
+    monkeypatch.setattr(engine_cache, "start_engine", Engine)
+    move = {"fen": chess.STARTING_FEN}
+    with TestClient(main.app) as client:
+        assert main.analysis_slot.acquire(blocking=False) and engine_runtime.ENGINE_SLOTS.acquire(timeout=5)
+        try:
+            response = client.post("/api/ai/move", headers=header(alice), json=move)
+            assert response.status_code == 200 and response.json()["coach_move"] == "e4"
+        finally:
+            engine_runtime.ENGINE_SLOTS.release(); main.analysis_slot.release()
+        monkeypatch.setattr(engine_cache, "PLAY_QUEUE_SECONDS", .05)
+        with engine_cache.managed_engine(playing=True):   # still only one reply at a time
+            assert client.post("/api/ai/move", headers=header(alice), json=move).status_code == 503
 
 
 def test_search_limits_preserve_depth_and_skill_controls():

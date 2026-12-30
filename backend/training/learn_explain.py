@@ -46,19 +46,19 @@ def explain(engine, analyze, initial_fen, played, final_fen, player, tail=4):
                 break
     gain = material(b, player) - material(chess.Board(initial_fen), player)
     if b.is_checkmate():
-        summary = 'The line ends in checkmate.' if b.turn != player else 'This line ends in checkmate against you.'
+        summary = 'It ends in checkmate.' if b.turn != player else 'It ends with you being checkmated.'
     else:
         summary = ''
         if gain > 0:
-            summary = f'From the starting position you end up {gain} point{"s" if gain != 1 else ""} of material ahead.'
+            summary = f'You win {gain} point{"s" if gain != 1 else ""} worth of pieces.'
         elif gain < 0:
-            summary = f'You give up {-gain} point{"s" if gain != -1 else ""} of material for the position you reach.'
+            summary = f'You give up {-gain} point{"s" if gain != -1 else ""} worth of pieces.'
         if not b.is_game_over():
             score = analyze(engine, b)[0]['score'].pov(player)
             if score.is_mate():
-                summary += f' The engine sees a forced mate in {abs(score.mate())} {"for you" if score.mate() > 0 else "against you"}.'
+                summary += f' {"You have" if score.mate() > 0 else "They have"} checkmate in {abs(score.mate())}.'
             else:
                 value = score.score() / 100
-                summary += (' The engine rates the final position as level.' if abs(value) < .05
-                            else f' The engine rates the final position {value:+.1f} for you.')
+                summary += (' The game is about even.' if abs(value) < .5
+                            else f' You are {"ahead" if value > 0 else "behind"} by about {abs(value):.1f} pawns.')
     return {'start_fen': initial_fen, 'frames': frames, 'summary': summary.strip()}

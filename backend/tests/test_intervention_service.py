@@ -84,12 +84,10 @@ def test_meaningful_event_triggers_intervention():
 @patch("coaching.intervention_service.decide_intervention")
 @patch("api.main.analyze_move")
 @patch("services.player_profile.update_player_profile_from_move")
-def test_api_main_observe_zero_gemini_calls(mock_update, mock_analyze, mock_decide, mock_gemini):
-    from fastapi.testclient import TestClient
-    from api.main import app
+def test_api_main_observe_zero_gemini_calls(mock_update, mock_analyze, mock_decide, mock_gemini, signed_in):
     from coaching.models import CoachDecision, CoachAction
 
-    client = TestClient(app)
+    client, _ = signed_in()
 
     mock_analyze.return_value = {
         "fen_before": "start",
@@ -129,19 +127,17 @@ def test_api_main_observe_zero_gemini_calls(mock_update, mock_analyze, mock_deci
 
     json_resp = response.json()
     assert json_resp["coaching"]["move_assessment"] == "good"
-    assert "observes" in json_resp["coaching"]["confidence_note"]
+    assert json_resp["coaching"]["confidence_note"] == "Checked by the Stockfish chess engine."
 
 
 @patch("coaching.gemini_coach.get_personalized_coaching_explanation")
 @patch("coaching.intervention_service.decide_intervention")
 @patch("api.main.analyze_move")
 @patch("services.player_profile.update_player_profile_from_move")
-def test_api_main_intervene_one_gemini_call(mock_update, mock_analyze, mock_decide, mock_gemini):
-    from fastapi.testclient import TestClient
-    from api.main import app
+def test_api_main_intervene_one_gemini_call(mock_update, mock_analyze, mock_decide, mock_gemini, signed_in):
     from coaching.models import CoachDecision, CoachAction
 
-    client = TestClient(app)
+    client, _ = signed_in()
 
     mock_analyze.return_value = {
         "fen_before": "start",

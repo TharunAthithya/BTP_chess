@@ -1,3 +1,4 @@
+import { plainName } from '../improve/improveModel';
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { PracticeBoard } from '../improve/PracticeBoard';
@@ -64,14 +65,14 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
   const result = !ex.complete ? null
     : ex.mode === 'full_game' ? { tone: 'info', title: 'Game complete', text: ex.feedback }
     : credited && journey && (journey.status === 'watching' || journey.status === 'fixed') ? { tone: 'success', title: 'Practice complete!',
-        text: 'Now prove it in your games. Chess Brain will watch for this pattern in the games you play.' }
-    : credited && journey ? { tone: 'success', title: outcome === 'self_corrected' ? 'Solved. You corrected yourself.' : 'Solved! Credited.',
-        text: `${journey.practise.solved} of ${journey.practise.required} practice boards solved on your own for this pattern.` }
-    : credited ? { tone: 'success', title: progress?.ready ? 'Stage complete!' : outcome === 'self_corrected' ? 'Solved. You corrected yourself.' : 'Solved! Credited.',
-        text: progress?.ready ? `You have finished ${stage.title}. The next stage is unlocked.` : tierState ? `${Math.min(tierState.required, tierState.solved)} of ${tierState.required} positions credited for this stage.` : 'This board counts toward your stage.' }
-    : ex.guided_start && ex.achieved ? { tone: 'success', title: 'Guided example solved!', text: 'This first board is a guided example. Credit starts on the next fresh board.' }
-    : outcome === 'assisted' ? { tone: 'support', title: 'Solved with help', text: 'Aura showed you the move, so this board is practice only. Questions and clues stay free; find the move yourself next time to earn credit.' }
-    : { tone: 'miss', title: 'Not solved this time', text: 'No credit lost. Earlier credits are kept. Try a fresh position.' };
+        text: 'Now use it in your real games.' }
+    : credited && journey ? { tone: 'success', title: outcome === 'self_corrected' ? 'Solved. You corrected yourself.' : 'Solved!',
+        text: `${journey.practise.solved} of ${journey.practise.required} boards solved on your own.` }
+    : credited ? { tone: 'success', title: progress?.ready ? 'Stage complete!' : outcome === 'self_corrected' ? 'Solved. You corrected yourself.' : 'Solved!',
+        text: progress?.ready ? `The next stage is open.` : tierState ? `${Math.min(tierState.required, tierState.solved)} of ${tierState.required} boards solved.` : 'This board counts.' }
+    : ex.guided_start && ex.achieved ? { tone: 'success', title: 'Warm-up solved!', text: 'The next board counts.' }
+    : outcome === 'assisted' ? { tone: 'support', title: 'Solved with help', text: 'Find the next one yourself.' }
+    : { tone: 'miss', title: 'Not solved this time', text: 'Nothing lost. Try a new board.' };
   const reflectionPending = !!ex.reflection && !ex.reflection.response;
   const canChat = !ex.complete && !ex.reflection;
   const isReview = !!session.review_mode;
@@ -80,13 +81,13 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
 
   const eyebrow = teaching ? `LESSON · STEP ${(lesson?.index ?? 0) + 1} OF 4`
     : ex.complete ? 'BOARD COMPLETE'
-    : ex.mode === 'full_game' ? `FULL GAME · ${ex.move_history?.length ?? 0} PLIES`
-    : ex.guided_start ? 'GUIDED EXAMPLE'
-    : tierState ? `POSITION ${Math.min(tierState.required, tierState.solved + 1)} OF ${tierState.required}` : stage.title.toUpperCase();
-  const title = ex.complete ? 'Take this idea with you.' : teaching ? step?.title || 'Preparing the lesson' : ex.reflection ? `What does ${ex.reflection.san} prepare?`
-    : ex.pattern ? `Find ${ex.pattern.toLowerCase()} in one move.` : ex.mode === 'full_game' ? 'Play the game. Find the idea.' : ex.achieved ? 'Secure the result.' : 'Find the idea on this board.';
-  const text = ex.complete ? ex.feedback : teaching ? step?.text || 'Return to your skills and reopen this lesson.' : ex.reflection ? ex.reflection.response || ex.reflection.reason
-    : ex.feedback || (ex.mode === 'full_game' ? 'A complete game from the starting position. Play normally and use the skill when the chance appears.' : session.definition.tagline);
+    : ex.mode === 'full_game' ? `FULL GAME · MOVE ${Math.floor((ex.move_history?.length ?? 0) / 2) + 1}`
+    : ex.guided_start ? 'WARM-UP'
+    : tierState ? `BOARD ${Math.min(tierState.required, tierState.solved + 1)} OF ${tierState.required}` : stage.title.toUpperCase();
+  const title = ex.complete ? 'Board done' : teaching ? step?.title || 'Preparing the lesson' : ex.reflection ? `What does ${ex.reflection.san} prepare?`
+    : ex.pattern ? `Find ${ex.pattern.toLowerCase()} in one move.` : ex.mode === 'full_game' ? 'Play the game. Find the idea.' : ex.achieved ? 'Now finish it.' : 'Find the idea on this board.';
+  const text = teaching ? step?.text || 'Return to your skills and reopen this lesson.' : ex.reflection ? ex.reflection.response || ex.reflection.reason
+    : ex.feedback || (ex.mode === 'full_game' ? 'Play normally. Use the skill when you get the chance.' : session.definition.tagline);
 
   function send(question = input) {
     if (busy || !question.trim() || !canChat) return;
@@ -106,7 +107,7 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
     <header className="lx-studio-top">
       <button className="lx-pill-btn" onClick={onExit} disabled={!!busy}>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
-        <span><small>{improve ? 'IMPROVE' : session.definition.group?.toUpperCase() ?? 'LEARN'}</small>{improve ? improve.name : session.definition.name}</span>
+        <span><small>{improve ? 'IMPROVE' : session.definition.group?.toUpperCase() ?? 'LEARN'}</small>{improve ? plainName(improve.name) : session.definition.name}</span>
       </button>
       {improve && journey ? <ImproveTimeline journey={journey} session={session} /> : <StudioTimeline session={session} />}
       <div className="lx-studio-top-right">
@@ -133,11 +134,10 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
         </article> : <article className="lx-task" aria-live="polite">
           <span className="lx-kicker lx-kicker-amber">{eyebrow}</span>
           <h1>{title}</h1>
-          <p>{text}</p>
+          {!ex.complete && <p>{text}</p>}
           {teaching && lesson?.index === 3 && !lesson.passed && <div className="lx-task-choices" role="group" aria-label="Understanding check">
             {lesson.choices.map(c => <button key={c.id} disabled={!!busy} onClick={() => onAction('lesson_answer', c.id)}>{c.text}</button>)}</div>}
           {teaching && lesson?.feedback && <p className="lx-task-note" role="status">{lesson.feedback}</p>}
-          {ex.complete && <p className="lx-task-note">{session.habit}</p>}
           {!teaching && progress && ex.complete && <ul className="lx-task-reqs">{progress.items.map(item => <li key={item.key}><span>{item.label}</span><strong>{item.completed} / {item.required}</strong></li>)}</ul>}
           {!teaching && !ex.complete && <span className="lx-task-side"><i className={ex.player_color === 'w' ? 'is-white' : 'is-black'} aria-hidden="true" />You play {ex.player_color === 'w' ? 'White' : 'Black'}</span>}
         </article>}
@@ -157,7 +157,7 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
         {reflectionPending && <section className="lx-reflect" role="dialog" aria-modal="false" aria-labelledby="lx-reflect-title" aria-describedby="lx-reflect-desc">
           <span className="lx-kicker lx-kicker-amber">PAUSE &amp; REFLECT</span>
           <h2 id="lx-reflect-title">What were you trying to do with {ex.reflection?.san}?</h2>
-          <p id="lx-reflect-desc">Choose your motive and add a short explanation if you like. Explaining your idea is not a move hint.</p>
+          <p id="lx-reflect-desc">Pick a reason.</p>
           <div className="lx-reflect-options" role="group" aria-label="Your motive">{MOTIVES.map(([value, label]) =>
             <button type="button" key={value} className={reflectionIntent === value ? 'is-on' : ''} aria-pressed={reflectionIntent === value} disabled={!!busy} onClick={() => setReflectionIntent(value)}>{label}</button>)}</div>
           <label htmlFor="lx-reflect-detail">Explain your idea <span>(optional)</span></label>
@@ -194,7 +194,7 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
                   <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z" /></svg>Clue{ex.nudges ? ` · ${ex.nudges} given` : ''}</button>
                 <button className="lx-tool" aria-expanded={typing} onClick={() => setTyping(v => !v)}>Type a move</button>
                 <span className="lx-toolbar-sep" aria-hidden="true" />
-                <button className="lx-tool is-muted" disabled={!!busy} onClick={() => onAction('end')}>{ex.pattern ? 'Skip position (no credit)' : ex.mode === 'full_game' ? 'End game' : 'End attempt'}</button>
+                <button className="lx-tool is-muted" disabled={!!busy} onClick={() => onAction('end')}>{ex.pattern ? 'Skip this board' : ex.mode === 'full_game' ? 'End game' : 'End attempt'}</button>
               </>}
           </div>}
           {typing && canChat && !teaching && replay === null && <form className="lx-typemove" onSubmit={e => { e.preventDefault(); try { const m = new Chess(ex.fen).move(move); onMove(m.from, m.to, m.promotion); setMoveError(''); setTyping(false); } catch { setMoveError('Enter a legal move, such as Nf3 or e2e4.'); } }}>
@@ -213,7 +213,7 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
           <button className="lx-icon-btn" aria-label="Minimise coach chat" onClick={() => setChatOpen(false)}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14" /></svg></button>
         </div>
         <div className="lx-chat-log" ref={log} role="log" aria-label="Conversation with Aura" aria-live="polite">
-          {improve && fix?.evidence && <div className="lx-msg"><span>In your game{fix.evidence.move_number ? ` (move ${fix.evidence.move_number})` : ''}{fix.evidence.player_move ? ` you played ${fix.evidence.player_move}` : ''}{fix.evidence.best_move ? `, and ${fix.evidence.best_move} was stronger` : ''}. This board trains the same pattern on a fresh position.</span></div>}
+          {improve && fix?.evidence && <div className="lx-msg"><span>In your game{fix.evidence.move_number ? ` (move ${fix.evidence.move_number})` : ''}{fix.evidence.player_move ? ` you played ${fix.evidence.player_move}` : ''}{fix.evidence.best_move ? `, and ${fix.evidence.best_move} was stronger` : ''}.</span></div>}
           <div className="lx-msg"><span>{session.habit}</span></div>
           {ex.messages.map((m, i) => <div key={i} className={`lx-msg${m.role === 'user' ? ' is-me' : ''}`}><span>{m.content}</span></div>)}
           {busy && <div className="lx-msg is-typing" aria-hidden="true"><span><i /><i /><i /></span></div>}
@@ -225,8 +225,8 @@ export function LearnStudio({ improve, user = 'default_user', session, busy, err
             <textarea id="lx-ask" rows={1} maxLength={2000} value={input} placeholder="Ask about this position…" onChange={e => setInput(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
             <button aria-label="Send message to Aura" disabled={!!busy || !input.trim()}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
-          </form> : <p className="lx-chat-note">{ex.reflection ? 'Answer the reflection on the board to continue the conversation.' : 'Start the next board to keep chatting.'}</p>}
-          {canChat && !teaching && <p className="lx-chat-note">Questions, clues and checking your own ideas are free. The board only becomes guided practice if you ask Aura to show you the move.</p>}
+          </form> : <p className="lx-chat-note">{ex.reflection ? 'Answer the question on the board first.' : 'Start the next board to keep chatting.'}</p>}
+          {canChat && !teaching && <p className="lx-chat-note">Questions and clues are free.</p>}
         </div>
       </aside> : <button className="lx-chat-fab" onClick={() => setChatOpen(true)}>
         <span className="lx-avatar" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16v11H8l-4 4z" /></svg></span>

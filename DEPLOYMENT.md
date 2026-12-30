@@ -30,7 +30,7 @@ Keep the Dockerfile defaults below.
 - `STOCKFISH_SEARCH_SECONDS=0.3`
 - `STOCKFISH_CONCURRENCY=1`
 
-The other engine defaults are `STOCKFISH_MULTIPV=5`, `STOCKFISH_CONTEXT_SECONDS=90`, and `STOCKFISH_QUEUE_SECONDS=1`. A busy engine returns HTTP 503 with a retry hint. Request bodies are limited to 256 KiB, password hashing is serialized, and sign-in/signup attempts are limited to 30 per minute across this small instance. A long analysis that reaches its context budget also returns a retryable error. Adaptive Elo and skill selection still use the existing code; the capped search budget can change evaluations and move choices. The cache namespace includes the executable hash and resource settings.
+The other engine defaults are `STOCKFISH_MULTIPV=5`, `STOCKFISH_CONTEXT_SECONDS=90`, and `STOCKFISH_QUEUE_SECONDS=3`. A busy engine returns HTTP 503 with a retry hint. Aura's replies during a game use a separate lane with one more Stockfish process, so allow memory for two processes at `STOCKFISH_CONCURRENCY=1`. Request bodies are limited to 256 KiB, password hashing is serialized, and sign-in/signup attempts are limited to 30 per minute across this small instance. A long analysis that reaches its context budget also returns a retryable error. Adaptive Elo and skill selection still use the existing code; the capped search budget can change evaluations and move choices. The cache namespace includes the executable hash and resource settings.
 
 Leave `GEMINI_API_KEY` blank to use the existing engine-grounded coaching fallback without external model requests. Add an existing key only if you choose to use its quota.
 

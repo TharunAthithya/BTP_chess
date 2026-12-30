@@ -66,7 +66,7 @@ export function LearnHome({ user, skills, busy, error, onRetry, onOpenSkill, onS
       <div className="lx-hero-copy">
         <span className="lx-eyebrow">{featured ? 'LEARN · YOUR STUDIO' : 'WELCOME TO LEARN'}</span>
         <h1 className="lx-display">{featured ? <>Learn it.<br />Own it.</> : 'Start here.'}</h1>
-        <p>{featured ? 'Every skill moves through three stages: understand the idea, practise with guidance, then use it on your own.' : 'Tell us where you are and we will suggest your first skill. You can change course any time.'}</p>
+        <p>{featured ? 'Learn it, practise it, then use it in a game.' : 'What is your level?'}</p>
         {!featured && skills.length > 0 && <div className="lx-levels" role="group" aria-label="Your chess experience">
           {LEVELS.map(([value, label]) => <button key={value} aria-pressed={level === value} className={level === value ? 'is-on' : ''} onClick={() => pickLevel(value)}><span aria-hidden="true" />{label}</button>)}
         </div>}
@@ -116,7 +116,7 @@ export function LearnHome({ user, skills, busy, error, onRetry, onOpenSkill, onS
           </span>
           <span className="lx-count">{due.length}</span>
         </div>
-        <p>These are starting to fade. A quick refresh now keeps them sharp.</p>
+        <p>Time for a quick refresh.</p>
         <ul>{due.slice(0, 3).map(s => <li key={s.key}>
           <span className={`lx-tile lx-tint-${s.group.toLowerCase()} lx-glyph`} aria-hidden="true">{glyph(s.piece)}</span>
           <div><strong>{s.name}</strong><small>{stageLabel(s)}</small></div>
@@ -138,7 +138,7 @@ export function LearnHome({ user, skills, busy, error, onRetry, onOpenSkill, onS
           <h2 className="lx-display lx-display-lg">{recommended.name}</h2>
           <p>{recommended.idea}</p>
         </div>
-        <ol className="lx-steps3">{STAGES.map((st, i) => <li key={st.tier}><span>{String(i + 1).padStart(2, '0')}</span><strong>{st.title}</strong><small>Done when {st.done}</small></li>)}</ol>
+        <ol className="lx-steps3">{STAGES.map((st, i) => <li key={st.tier}><span>{String(i + 1).padStart(2, '0')}</span><strong>{st.title}</strong><small>{st.done}</small></li>)}</ol>
         <div className="lx-row">
           <button className="lx-btn lx-btn-white lx-btn-lg" disabled={!!busy} onClick={() => onStart(recommended.key)}>Start this skill <Arrow /></button>
           <a className="lx-link" href="#lx-catalogue" onClick={e => { e.preventDefault(); document.getElementById('lx-catalogue')?.scrollIntoView({ behavior: 'smooth' }); }}>Or browse all skills</a>
@@ -163,7 +163,7 @@ export function LearnHome({ user, skills, busy, error, onRetry, onOpenSkill, onS
         </div>
       </div>
 
-      {visible.length === 0 && skills.length > 0 && <p className="lx-empty">{filter === 'done' ? 'No skills mastered yet. Complete all three stages of a skill to see it here.' : filter === 'progress' ? 'Nothing in progress yet. Start a skill below.' : 'No skills match this filter.'}</p>}
+      {visible.length === 0 && skills.length > 0 && <p className="lx-empty">{filter === 'done' ? 'Finish all three stages of a skill to see it here.' : filter === 'progress' ? 'Nothing in progress yet. Start a skill below.' : 'No skills match this filter.'}</p>}
       <div className="lx-grid">{visible.map(s => {
         const st = status(s);
         return <article key={s.key} className="lx-card">

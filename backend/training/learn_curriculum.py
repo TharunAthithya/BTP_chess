@@ -6,7 +6,7 @@ import chess
 MATE_PATTERNS = {
     'back_rank': 'Back-rank mate',
     'supported_queen': 'Supported queen mate',
-    'two_rooks': 'Two-rook mating net',
+    'two_rooks': 'Two-rook mate',
 }
 
 
@@ -45,21 +45,21 @@ def progress(state):
                               for item in items if item['completed'] < item['required'])
         return {'completed': completed, 'required': 6, 'percent': round(100 * completed / 6),
                 'ready': completed == 6, 'items': items,
-                'summary': f'{completed} of 6 checkmates completed.',
-                'detail': ('Stage complete. Continue to Build the plan.' if completed == 6 else
-                           f'Remaining: {remaining}. You can ask Aura for help; a completed checkmate still counts. Each position counts once. Previous successes are included.')}
+                'summary': f'{completed} of 6 checkmates done.',
+                'detail': ('Stage complete!' if completed == 6 else
+                           f'Still to do: {remaining}. You can ask Aura for help.')}
     results = list(successes(state))
     count = len(results)
     families = {r.get('family', 'legacy') for r in results}
     ready = count >= 4 and len(families) >= 3
-    noun = 'plans' if state['level'] == 3 else 'examples'
+    noun = 'plans' if state['level'] == 3 else 'boards'
     return {'completed': min(4, count), 'required': 4,
             'percent': round(100 * min(1, count / 4, len(families) / 3)), 'ready': ready,
-            'items': [{'key': 'solves', 'label': f'Independent {noun}', 'completed': min(4, count), 'required': 4},
-                      {'key': 'variety', 'label': 'Different position structures', 'completed': min(3, len(families)), 'required': 3}],
-            'summary': f'{min(4, count)} of 4 independent {noun}; {min(3, len(families))} of 3 position structures.',
-            'detail': ('Stage complete. Continue to the next stage.' if ready else
-                       'Complete 4 different positions independently, covering at least 3 structures. Hints and retries are supported practice. Completed requirements stay credited.')}
+            'items': [{'key': 'solves', 'label': f'{noun.capitalize()} solved alone', 'completed': min(4, count), 'required': 4},
+                      {'key': 'variety', 'label': 'Different kinds of board', 'completed': min(3, len(families)), 'required': 3}],
+            'summary': f'{min(4, count)} of 4 {noun} solved alone.',
+            'detail': ('Stage complete!' if ready else
+                       'Solve 4 different boards without help, of at least 3 kinds.')}
 
 
 def needs_new_family(state, family):
