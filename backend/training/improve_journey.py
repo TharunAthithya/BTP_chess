@@ -14,7 +14,6 @@ import json
 import math
 from datetime import datetime, timezone
 
-import chess
 import database
 
 PRACTICE_TARGET = 3   # fresh boards solved without move help, counted since detection or the last relapse
@@ -27,10 +26,12 @@ RECENT_CHANCES = 5    # after it is fixed, only the latest chances can reopen it
 COSTLY = ('mistake', 'blunder')
 MIN_MISSED_GAMES = 2  # one slip is not a weakness
 MIN_MISSED_SHARE = .25
+MIN_ITEMS, MAX_ITEMS = 2, 4   # a short plan; items after the second must be missed more than usual
+CAREFUL = 10          # few games say little: differences from similar players count less
 
 # Every Improve family is trained through a Learn skill so progress is shared between the two pages.
 LEARN_SKILL = {'fork': 'fork', 'fork_defense': 'safety', 'pin': 'pin', 'mate': 'mate', 'safety': 'safety',
-               'development': 'development', 'endgame': 'endgame', 'kingpawn': 'kingpawn', 'tactics': 'tactics', 'conversion': 'conversion'}
+               'development': 'development', 'endgame': 'endgame', 'kingpawn': 'kingpawn', 'checks': 'checks', 'tactics': 'tactics', 'conversion': 'conversion'}
 
 
 def epoch(value):
@@ -48,18 +49,11 @@ def epoch(value):
     return parsed.timestamp()
 
 
-def _parse(board, san):
-    try:
-        return board.parse_san(san)
-    except (ValueError, TypeError):
-        return None
-
-
 def game_events(user, kind, limit=80):
     """One event per analysed game in which the skill's opportunity appeared for the player.
 
-    `missed` = the best move used the skill, the player chose something else and it was costly.
-    `taken`  = the player found that move, or used the skill in another way that was not costly.
+    `missed` = the skill was needed, the player did something else and it was costly.
+    `taken`  = the player used it. The exact rules are in training/game_rules.py.
     A game counts as missed if any opportunity in it was missed.
     """
     rows = database.query_all('SELECT id, played_at, review_response FROM game_history WHERE user_id=? AND review_response IS NOT NULL '
@@ -86,7 +80,7 @@ def _in_game(response, kind):
 
 
 def _read_game(response, kind):
-    from training.improve_service import theme_matches
+    from training.game_rules import outcome
     try:
         review = json.loads(response)
     except ValueError:
@@ -97,49 +91,46 @@ def _read_game(response, kind):
     side = 'white' if color in ('white', 'w') else 'black'
     taken = missed = None
     for entry in review.get('moves_analysis', []):
-        if entry.get('player_color', side) != side or not entry.get('fen_before'):
+        if entry.get('player_color', side) != side:
             continue
-        try:
-            board = chess.Board(entry['fen_before'])
-        except ValueError:
+        found = outcome(entry, kind)
+        if not found:
             continue
-        best, played = _parse(board, entry.get('best_move')), _parse(board, entry.get('player_move'))
-        if best is None or played is None or not theme_matches(board, best, kind):
-            continue
-        detail = {'move_number': entry.get('move_number'), 'fen': board.fen(), 'played': entry.get('player_move'),
+        detail = {'move_number': entry.get('move_number'), 'fen': found[0].fen(), 'played': entry.get('player_move'),
                   'best': entry.get('best_move'), 'classification': entry.get('classification')}
-        costly = entry.get('classification') in COSTLY
-        if played == best or (theme_matches(board, played, kind) and not costly):
+        if found[1] == 'taken':
             taken = taken or detail
-        elif costly:
+        else:
             missed = missed or detail
     return {'result': 'missed' if missed else 'taken', **(missed or taken)} if missed or taken else None
 
 
 def repeated_misses(user):
-    """Skills the player keeps missing in real games: (kind, games where it came up, games where it was missed)."""
-    from training.improve_service import theme_matches
+    """The player's own weak skills, most unusual first: (kind, games where it came up, games where it was missed, similar players' share).
+
+    Everybody misses the common skills, so a skill is ranked by how much more often this player misses it than similar players do.
+    """
+    from training import peers
+    rating, total = peers.rating_of(user), 0
     found = []
     for kind, skill in LEARN_SKILL.items():
         if kind == 'fork_defense':   # part of piece safety
             continue
         events = game_events(user, kind)
-        if kind == 'tactics':
-            # Nearly every tactic is a check or a capture; leave out misses that a more exact skill explains.
-            exact = [k for k in LEARN_SKILL if k not in ('tactics', 'fork_defense', 'development')]
-            def general(e):
-                board = chess.Board(e['fen'])
-                move = _parse(board, e['best'])
-                return not any(theme_matches(board, move, k) for k in exact)
-            events = [e for e in events if e['result'] == 'taken' or general(e)]
+        total = max(total, len(events))
         practised = min((p['at'] for p in practice_events(user, skill)), default=None)
         # Judged on the games before practice too, so later good games move a skill to "fixed" and do not hide it.
         for games in (events, [e for e in events if practised is not None and e['at'] < practised]):
             misses = [e for e in games if e['result'] == 'missed']
             if len(misses) >= MIN_MISSED_GAMES and len(misses) >= MIN_MISSED_SHARE * len(games):
-                found.append((kind, games, misses))
+                usual = peers.usual_share(kind, rating)
+                extra = (len(misses) - usual * len(games)) * len(games) / (len(games) + CAREFUL)
+                found.append({'kind': kind, 'games': games, 'misses': misses, 'usual': usual, 'extra': extra, 'practised': practised is not None})
                 break
-    return found
+    found.sort(key=lambda f: -f['extra'])
+    for f in found:
+        f['extra'] /= max(1, total)   # extra missed games per game played
+    return [f for i, f in enumerate(found) if i < MIN_ITEMS or f['practised'] or (i < MAX_ITEMS and f['extra'] > 0)]
 
 
 def practice_events(user, skill):

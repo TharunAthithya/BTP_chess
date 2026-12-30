@@ -24,7 +24,8 @@ def test_two_missed_games_make_a_plan_and_one_does_not(isolated_db):
     save('p', 1, MISSED); save('p', 2, TAKEN)
     plan = improve_service.profile('p')
     assert [(w['key'], w['name'], w['supported'], w['occurrences']) for w in plan] == [('game:safety', 'Piece safety', True, 2)]
-    assert '2 of 3 games' in plan[0]['description'] and plan[0]['evidence']['player_move'] == 'Kd1'
+    assert plan[0]['description'] == 'You missed this in 2 of 3 games. Similar players: about 2 of 3.'
+    assert plan[0]['evidence']['player_move'] == 'Kd1'
     json.dumps(plan)
 
 
@@ -34,13 +35,14 @@ def test_a_rare_slip_is_not_a_weakness_and_general_names_do_not_repeat_a_skill(i
     assert improve_service.profile('p') == []      # 2 of 12
     for n in range(12, 16): save('p', n, MISSED)
     database.insert('player_profiles', {'user_id': 'p', 'games_played': 16, 'weaknesses': json.dumps(['Piece safety', 'Middlegame Tactical Blunders', 'Frequent Tactical Oversights & Blunders'])})
-    assert [w['name'] for w in improve_service.profile('p')].count('Piece safety') == 1
-    assert len(improve_service.profile('p')) == 2
+    assert [w['name'] for w in improve_service.profile('p')] == ['Piece safety']   # real misses replace general impressions
+    database.insert('player_profiles', {'user_id': 'q', 'games_played': 3, 'weaknesses': json.dumps(['Frequent Tactical Oversights & Blunders'])})
+    assert len(improve_service.profile('q')) == 1                                    # nothing else is known yet
 
 
 def test_a_costly_use_of_the_skill_is_not_a_success(isolated_db):
-    save('p', 0, [(LOOSE, 'Ng3', 'Nf2', 'mistake')])
-    assert improve_journey.game_events('p', 'safety')[0]['result'] == 'missed'
+    save('p', 0, [(chess.STARTING_FEN, 'Nf3', 'Nc3', 'mistake')])
+    assert improve_journey.game_events('p', 'development')[0]['result'] == 'missed'
 
 
 def test_a_skill_stays_on_the_plan_after_it_improves(isolated_db):

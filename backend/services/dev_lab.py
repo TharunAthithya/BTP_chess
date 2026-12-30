@@ -107,7 +107,8 @@ def roots(user):
 # ── Decision explorer ─────────────────────────────────────────────────────────────────────────
 
 def trace_game(user, game_id):
-    from training.improve_service import theme_matches, profile as weaknesses_for
+    from training.game_rules import outcome
+    from training.improve_service import profile as weaknesses_for
     from training.skill_registry import PACKS
     row = database.query_one('SELECT id, played_at, review_response FROM game_history WHERE id=? AND user_id=?', (game_id, user))
     if not row:
@@ -120,15 +121,11 @@ def trace_game(user, game_id):
                  'best_line': m.get('best_line')} for m in moves]
     detections = []
     for m in moves:
-        try:
-            board = chess.Board(m['fen_before']); best = board.parse_san(m['best_move']); played = board.parse_san(m['player_move'])
-        except (KeyError, ValueError, TypeError):
-            continue
         for key, pack in PACKS.items():
-            if theme_matches(board, best, key):
-                taken = played == best or theme_matches(board, played, key)
+            found = outcome(m, key)
+            if found:
                 detections.append({'skill': key, 'name': pack['name'], 'move_number': m.get('move_number'), 'best': m['best_move'], 'played': m['player_move'],
-                                   'result': 'taken' if taken else 'missed' if m.get('classification') in ('mistake', 'blunder') else 'not costly',
+                                   'result': found[1],
                                    'fen': m['fen_before']})
     skills = sorted({d['skill'] for d in detections})
     linked = []
@@ -150,10 +147,10 @@ def trace_game(user, game_id):
     steps = [
         {'step': 'Engine analysis', 'source': 'game_history.review_response', 'summary': f"{len(analysis)} of your moves analysed; "
          f"{sum(a['classification'] in ('mistake', 'blunder') for a in analysis)} mistakes or blunders.", 'items': analysis},
-        {'step': 'Skill detection', 'source': 'skill evaluators (skill_registry.EVALUATORS) on each position', 'summary':
-         f"{len(detections)} positions where the engine's best move used a Learn skill: "
+        {'step': 'Skill detection', 'source': 'game rules (training/game_rules.py) on each of your moves', 'summary':
+         f"{len(detections)} moves where a Learn skill came up: "
          f"{sum(d['result'] == 'taken' for d in detections)} taken, {sum(d['result'] == 'missed' for d in detections)} missed." if detections else
-         'No position in this game had a best move that uses one of the Learn skills.', 'items': detections},
+         'None of the Learn skills came up in this game.', 'items': detections},
         {'step': 'Weaknesses and recommendation', 'source': 'improve_journey + lab_decisions(recommendation)', 'summary':
          (f"Linked to {len(linked)} Improve pattern(s). " if linked else 'Not linked to any Improve pattern. ') +
          (f"{len(recs)} recommendation(s) recorded after this game." if recs else 'No recommendation has been recorded since this game.'), 'items': linked + recs},

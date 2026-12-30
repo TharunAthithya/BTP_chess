@@ -2,6 +2,8 @@
 import chess
 
 from training import kpk
+from training.game_rules import passed
+from training.skill_registry import strong_check
 
 
 def lesson(state):
@@ -90,6 +92,17 @@ def lesson(state):
                    [('lead', 'Block the pawn’s way.'), ('rest', 'Stay safe, far from the pawn.'), ('hunt', 'Attack their king.')])
         correct = 'lead'
         rings = [chess.square_name(s) for s in (*kings, chess.msb(after.pawns))]
+    elif kind == 'checks':
+        other = passed(before)
+        threat = next(m for m in other.legal_moves if strong_check(other, m))
+        intro = f'Look at their checks before you move. The {name(before, threat.from_square)} wants to give check on {chess.square_name(threat.to_square)}.'
+        effect = f'{move_text} Now that check does not work.'
+        why = 'You must answer a check at once. That gives them time to take something else.'
+        question = 'What should you look for before you move?'
+        choices = [('checks', 'Every check they could give next.'), ('mine', 'Only my own checks.'), ('later', 'Nothing. I can react later.')]
+        correct = 'checks'
+        rings = [chess.square_name(threat.from_square), chess.square_name(threat.to_square)]
+        arrows = [[chess.square_name(threat.from_square), chess.square_name(threat.to_square)]]
     elif kind == 'safety':
         threatened = [s for s, p in before.piece_map().items() if p.color == piece.color and p.piece_type != chess.KING and before.is_attacked_by(not piece.color, s)]
         intro = 'Look for your pieces that can be taken. Move them, guard them, or take the attacker.'

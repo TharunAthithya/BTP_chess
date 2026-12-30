@@ -212,7 +212,7 @@ def test_real_move_and_reply_both_colors(isolated,black):
     assert chess.Board(out['exercise']['fen']).is_valid()
     assert chess.Board(out['exercise']['fen']).turn== (not black)
 
-@pytest.mark.parametrize('kind',['fork','pin','mate','safety','development','endgame','tactics','conversion'])
+@pytest.mark.parametrize('kind',['fork','pin','mate','safety','development','endgame','tactics','conversion','checks'])
 def test_live_engine_demo_is_legal_and_skill_valid(isolated,kind):
     out=service.start('alice',kind);ex=out['exercise']
     board=chess.Board(ex['fen']);assert board.is_valid()

@@ -13,6 +13,7 @@ MISSIONS = {
     'development': 'Bring out a knight or bishop safely.',
     'endgame': 'Help your pawn or king get further.',
     'kingpawn': 'Find the king move that keeps the result.',
+    'checks': 'Stop their strong check before it comes.',
     'tactics': 'Look at checks and captures first.',
 }
 MOVEMENT = {

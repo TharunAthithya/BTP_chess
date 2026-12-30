@@ -8,6 +8,16 @@ import random
 import chess
 
 SEEDS = {
+    'checks': ['1n2k2r/2p3p1/b3pp1p/7P/1b1q1P1P/4P2R/R1P1NK2/1NB5 w k - 0 19',
+               '1n2kbnr/3rpp1p/6p1/pB6/4PP1N/NQP5/PB1P1K2/R6b w k - 0 17',
+               '1nb1k2r/2pp1pp1/B7/7p/N7/2B1P1K1/2P5/7R b k - 0 20',
+               '1nb1k2r/rpBp1p1p/4p1pn/3P4/pb5N/2P2PP1/PP2P2P/RN1QKB1R w KQk - 0 11',
+               '1nbk1b1r/r3p2p/pp1Pqn1p/5p2/2PP1P2/P5PP/R3P2R/1N1QKBN1 b - - 0 14',
+               '1r6/r2nkppp/p6n/1p1Pp3/1P5P/6R1/PP1N1P2/R1BK1BN1 w - - 1 20',
+               '1rbk3r/2npnp1p/4p3/Bpp5/2P4p/N3P3/6PP/R6K b - - 0 22',
+               '1rq1kbr1/1pp2p1p/5n2/p2ppP1P/P3P3/R1N2Qp1/1PPP4/2BK1B2 b - - 0 19',
+               'r1b1kb1r/pp1p3p/n2p1n2/5p2/P4p2/2qP4/3KP1PP/R1BQ1BNR w kq - 3 12',
+               'r1b1qb1r/p1pk2pp/3p1p2/RP2p3/3nP3/5PPP/1PP1Q1B1/1NB1K1NR w - - 1 14'],
     'fork': ['rnb2b2/p1pkp1p1/1p5n/8/6r1/3B2PQ/PPPP1PqP/RNB1K1R1 b Q - 1 14',
              'rn1qk1nr/p1pp2pp/8/1N6/5p1N/3P1Q2/PbP2PPP/R1BK3R w kq - 0 11',
              'rnbq1k1r/p3pp2/2pN2pb/1p5p/6nP/1P1PPP2/P1P3Q1/R1B1KBNR b KQ - 4 12',

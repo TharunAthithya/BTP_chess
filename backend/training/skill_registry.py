@@ -1,5 +1,8 @@
+from functools import lru_cache
+
 import chess
 from training import kpk
+from training.game_rules import PIECE, VALUE, gain, passed
 
 PACKS = {
     'fork': {'name': 'Knight forks', 'category': 'Tactics', 'tagline': 'One knight. Two targets.'},
@@ -15,7 +18,9 @@ PACKS['endgame'] = dict(name='Pawn promotion', tagline='Walk your pawn home safe
 PACKS['tactics'] = dict(name='Checks and captures', tagline='Look at checks and captures first.')
 PACKS['conversion'] = dict(name='Winning material', tagline='Win a piece and keep it.')
 PACKS['kingpawn'] = dict(name='King and pawn endings', tagline='One king step wins or draws.')
+PACKS['checks'] = dict(name='Their checks', tagline='See their check before it comes.')
 AREAS = {
+    'checks': ('Attack, Defence & King Safety', ['Universal']),
     'kingpawn': ('Endgame Technique', ['Endgame']),
     'tactics': ('Calculation & Decision-Making', ['Universal']),
     'conversion': ('Practical Play & Conversion', ['Universal', 'Conversion']),
@@ -33,6 +38,7 @@ for key, (area, tags) in AREAS.items():
 # the piece that best represents the idea, and a short motif phrase for the card.
 # `starter` marks the recommended first skill for each self-reported level.
 PRESENTATION = {
+    'checks': ('Fundamentals', 2, 'k', 'Look before you move', None),
     'safety': ('Fundamentals', 1, 'r', 'Guard every piece', 'new'),
     'development': ('Opening', 1, 'n', 'Pieces out first', 'rules'),
     'fork': ('Tactics', 2, 'n', 'Double attack', 'regular'),
@@ -108,7 +114,38 @@ def evaluate_kingpawn(board, move, kind):
 def evaluate_forcing(board, move, kind):
     return board.is_capture(move) or board.gives_check(move)
 
+def strong_check(board, move):
+    """A check that mates, or wins a piece whatever the answer is, and more than a plain capture would."""
+    if not board.gives_check(move):
+        return False
+    plain = max((gain(board, m) for m in board.legal_moves if board.is_capture(m)), default=0)
+    after = board.copy(stack=False)
+    won = VALUE.get(board.piece_type_at(move.to_square), 0)
+    after.push(move)
+    for answer in after.legal_moves:
+        lost = VALUE.get(after.piece_type_at(answer.to_square), 0)
+        then = after.copy(stack=False)
+        then.push(answer)
+        best = max((gain(then, m) for m in then.legal_moves if then.is_capture(m)), default=0)
+        if won - lost + max(0, best) < max(PIECE, plain + 1):
+            return False
+    return True
+
+@lru_cache(maxsize=4096)
+def _danger(fen):
+    board = chess.Board(fen)
+    return any(strong_check(board, m) for m in board.legal_moves)
+
+def evaluate_checks(board, move, kind):
+    """They threaten a strong check, and this move takes it away."""
+    if board.is_check() or not _danger(passed(board).fen()):
+        return False
+    after = board.copy(stack=False)
+    after.push(move)
+    return not after.is_game_over() and not _danger(after.fen())
+
 EVALUATORS = {
+    'checks': evaluate_checks,
     'fork': evaluate_fork,
     'mate': evaluate_mate,
     'pin': evaluate_pin,

@@ -70,6 +70,12 @@ CONCEPT_GUIDES = {
         'steps': ['Look for checks, captures and threats.', 'Find their best reply, not the one you hope for.', 'Check your square once more.'],
         'habit': 'Every turn: checks, captures, threats.',
     },
+    'checks': {
+        'meaning': 'Their check can win a piece, because your king must answer first.',
+        'impact': 'One check and you lose a piece or the game.',
+        'steps': ['Before you move, find every check they have.', 'See what each check also attacks.', 'Pick a move that takes the check away.'],
+        'habit': 'Ask: “What checks do they have after my move?”',
+    },
     'conversion': {
         'meaning': 'You can win a piece, if the capture is safe.',
         'impact': 'A safe capture gives you a lasting lead.',
@@ -116,6 +122,7 @@ def family(name):
     if 'centipawn' in n: return 'tactics'
     if 'winning material' in n: return 'conversion'
     if 'king and pawn' in n: return 'kingpawn'
+    if 'their checks' in n: return 'checks'
     if 'fork' in n: return 'fork_defense' if any(w in n for w in ['prevent', 'allow', 'defend']) else 'fork'
     if 'pin' in n: return 'pin'
     if 'mate' in n: return 'mate'
@@ -135,17 +142,20 @@ def profile(user_id):
     from training.skill_registry import PACKS
     skill_of = lambda name: LEARN_SKILL.get(family(name))
     # What the player really missed, in at least two games, comes before any general impression.
-    for kind, games, misses in repeated_misses(user_id):
-        if LEARN_SKILL[kind] not in [skill_of(w['name']) for w in items]:
-            items.append({'key': 'game:' + kind, 'name': PACKS[kind]['name'], 'skill': PACKS[kind]['group'], 'status': 'DETECTED', 'severity': None,
-                          'description': f'You missed this in {len(misses)} of {len(games)} games where it came up.', 'found': (games, misses)})
+    real = repeated_misses(user_id)
+    for f in real:
+        if LEARN_SKILL[f['kind']] not in [skill_of(w['name']) for w in items]:
+            games, misses = len(f['games']), len(f['misses'])
+            items.append({'key': 'game:' + f['kind'], 'name': PACKS[f['kind']]['name'], 'skill': PACKS[f['kind']]['group'], 'status': 'DETECTED', 'severity': None,
+                          'description': f"You missed this in {misses} of {games} games. Similar players: about {round(f['usual'] * games)} of {games}.", 'found': f})
     p = database.query_one('SELECT * FROM player_profiles WHERE user_id=?', (user_id,))
-    if p and p.get('games_played', 0):
+    # General impressions name the same skills for nearly everyone, so they only fill in while no real miss repeats.
+    if p and p.get('games_played', 0) and not real:
         for name in json.loads(p.get('weaknesses') or '[]'):
             if skill_of(name) not in [skill_of(w['name']) for w in items]:
                 items.append({'key': 'profile:' + name, 'name': name, 'skill': 'Game analysis', 'status': 'DETECTED', 'severity': None, 'description': 'Found in your games.'})
     from skills.taxonomy import FOUNDATION_SKILLS
-    for sid, definition in FOUNDATION_SKILLS.items():
+    for sid, definition in FOUNDATION_SKILLS.items() if not real else ():
         evidence = database.query_one('SELECT COUNT(*) AS total, SUM(CASE WHEN is_positive=0 THEN 1 ELSE 0 END) AS negative FROM skill_evidence WHERE player_id=? AND skill_id=?', (user_id, sid))
         if evidence and (evidence['negative'] or 0) >= 2 and skill_of(definition.name) not in [skill_of(w['name']) for w in items]:
             items.append({'key': 'skill:' + sid, 'name': definition.name, 'skill': definition.category.value, 'status': 'DETECTED', 'severity': None, 'description': definition.description})
@@ -164,7 +174,7 @@ def profile(user_id):
         latest = negative[0]['recorded_at'] if negative else item.get('updated_at') or (p or {}).get('last_updated')
         count = len(negative) if evidence else None
         if item.get('found'):
-            in_games, misses = item.pop('found')
+            found = item.pop('found'); in_games, misses = found['games'], found['misses']
             frequency, count, latest = len(misses) / len(in_games), len(misses), misses[-1]['played_at']
             severity = sum(.85 if e['classification'] == 'blunder' else .55 for e in misses) / len(misses)
         try:
@@ -175,10 +185,12 @@ def profile(user_id):
         need = 1 - independent / len(results) if results else .5
         # Legacy evidence has no game ID: don't invent cross-game consistency.
         score = (.35 * frequency + .25 * severity + .20 * recency + .10 * need) / .90
+        if count and item['key'].startswith('game:'):
+            score = max(0, min(1, .6 + 1.5 * found['extra']))   # how much more often than similar players
         item.update(priority_score=score, priority='High priority' if score >= .75 else 'Medium priority' if score >= .5 else 'Low priority', occurrences=count,
                     practice_count=len(results), independent_solves=independent, assisted_solves=sum(r['outcome']=='assisted' for r in results),
                     supported=family(item['name']) is not None, stage=own[-1].get('stage', 'LEARN') if own else 'LEARN',
-                    priority_reason='Ranked by how often, how costly and how recent your mistakes are.')
+                    priority_reason='Ranked by what you miss more often than similar players.' if item['key'].startswith('game:') else 'Ranked by how often, how costly and how recent your mistakes are.')
         item.update(concept_guide(item['name']))
         if own and own[-1].get('source') == 'improve_adaptive':
             item['stage']={1:'DEMONSTRATE',2:'RECOGNIZE',3:'CALCULATE',4:'PROVE'}[own[-1]['level']]
@@ -218,7 +230,7 @@ def game_recommendation(user_id, game_id):
     goal = (preferences_for(user_id) or {}).get('goal', 'mistakes')
     preferred = {
         'fundamentals': ['safety', 'development', 'conversion'],
-        'mistakes': ['safety', 'tactics', 'fork', 'pin', 'mate'],
+        'mistakes': ['safety', 'checks', 'tactics', 'fork', 'pin', 'mate'],
         'strategy': ['development', 'kingpawn', 'endgame', 'conversion'],
     }[goal]
     kinds = list(dict.fromkeys(preferred + list(LEARN_SKILL)))
@@ -234,6 +246,7 @@ def game_recommendation(user_id, game_id):
 def linked_position(games, kind):
     """Show only attributable, motif-matched game evidence."""
     if not kind: return None
+    from training.game_rules import outcome
     for game in games:
         try:
             review = json.loads(game.get('review_response') or '{}')
@@ -241,10 +254,10 @@ def linked_position(games, kind):
             if color not in ['white', 'black', 'w', 'b']: continue
             for entry in review.get('moves_analysis', []):
                 if entry.get('classification') not in ['mistake', 'blunder']: continue
-                board = chess.Board(entry['fen_before'])
-                if board.turn != (color in ['white', 'w']): continue
-                best = board.parse_san(entry['best_move'])
-                if theme_matches(board, best, kind):
+                found = outcome(entry, kind)
+                if not found or found[1] != 'missed': continue
+                board = found[0]
+                if board.turn == (color in ['white', 'w']):
                     return {'game_id': game['id'], 'played_at': game['played_at'], 'fen': board.fen(), 'move_number': entry.get('move_number'), 'best_move': entry['best_move'], 'player_move': entry.get('player_move')}
         except (ValueError, KeyError, TypeError): continue
     return None
@@ -321,6 +334,23 @@ def pin_boards(rng, count=600):
         if b.is_valid() and not b.is_check() and not b.is_game_over(): yield b
 
 
+def check_boards(rng, count=6000):
+    """Small boards where they threaten a check that wins a piece."""
+    from training.game_rules import passed
+    from training.skill_registry import strong_check
+    for _ in range(count):
+        squares = rng.sample(range(64), 9)
+        pieces = [(chess.KING, True), (chess.KING, False), (rng.choice((chess.QUEEN, chess.ROOK)), True), (rng.choice((chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)), False),
+                  (rng.choice((chess.KNIGHT, chess.BISHOP, chess.ROOK)), True), *((chess.PAWN, side) for side in (True, True, False, False))]
+        b = chess.Board(None)
+        for square, (kind, side) in zip(squares, pieces):
+            if kind != chess.PAWN or 0 < chess.square_rank(square) < 7: b.set_piece_at(square, chess.Piece(kind, side))
+        if rng.choice((True, False)): b = b.mirror()
+        if not b.is_valid() or b.is_check() or b.is_game_over(): continue
+        theirs = passed(b)
+        if any(strong_check(theirs, m) for m in theirs.legal_moves): yield b
+
+
 def candidates(kind, difficulty):
     """Construct fresh legal scenarios, then independently engine-check their objective."""
     rng = random.SystemRandom()
@@ -353,6 +383,8 @@ def candidates(kind, difficulty):
             yield variant
     if kind == 'pin' and difficulty == 1:
         yield from pin_boards(rng)
+    if kind == 'checks' and difficulty == 1:
+        yield from check_boards(rng)
     for _ in range(500):
         b = chess.Board(None)
         if kind == 'endgame':
