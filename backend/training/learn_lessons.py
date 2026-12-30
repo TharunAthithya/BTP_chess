@@ -1,6 +1,8 @@
 """Four self-paced teaching beats, grounded in the verified demonstration move."""
 import chess
 
+from training import kpk
+
 
 def lesson(state):
     ex = state['exercise']
@@ -73,6 +75,21 @@ def lesson(state):
         question = 'What should you check before promoting?'
         choices = [('safe', 'The new piece is safe and it is not stalemate.'), ('speed', 'Always push immediately.')]
         correct = 'safe'
+    elif kind == 'kingpawn':
+        mine = kpk.pawn_side(before) == piece.color
+        keep, total = kpk.only_moves(before)
+        kings = [after.king(chess.WHITE), after.king(chess.BLACK)]
+        apart = sorted((abs(chess.square_file(kings[0]) - chess.square_file(kings[1])), abs(chess.square_rank(kings[0]) - chess.square_rank(kings[1]))))
+        intro = ('You have the last pawn. One wrong king step and the win is gone.' if mine else
+                 'They have the last pawn. One wrong king step and you lose. The right one draws.')
+        effect = move_text + (' The kings face each other with one square between. Now their king must give way.' if apart == [0, 2] else '')
+        why = f'Only {len(keep)} of your {total} moves {"keeps" if len(keep) == 1 else "keep"} the {"win" if mine else "draw"}. ' + (
+            'Lead with your king. The pawn comes after.' if mine else 'Stay in front of the pawn and face their king.')
+        question = 'What is your king’s job here?'
+        choices = ([('lead', 'Clear the way for the pawn.'), ('rest', 'Stay safe, far from the pawn.'), ('hunt', 'Chase their king into the corner.')] if mine else
+                   [('lead', 'Block the pawn’s way.'), ('rest', 'Stay safe, far from the pawn.'), ('hunt', 'Attack their king.')])
+        correct = 'lead'
+        rings = [chess.square_name(s) for s in (*kings, chess.msb(after.pawns))]
     elif kind == 'safety':
         threatened = [s for s, p in before.piece_map().items() if p.color == piece.color and p.piece_type != chess.KING and before.is_attacked_by(not piece.color, s)]
         intro = 'Look for your pieces that can be taken. Move them, guard them, or take the attacker.'
@@ -112,7 +129,6 @@ def applied_lesson(state):
     board = chess.Board(ex['initial_fen'])
     player = board.turn
     skill = state['skill']
-    name = state['weakness']['name'].lower()
     examples = []
     for frame in frames:
         move = chess.Move.from_uci(frame['move']['uci'])
@@ -123,7 +139,7 @@ def applied_lesson(state):
         san = board.san(move)
         board.push(move)
         title = 'Use the skill' if motif else 'Get ready' if own else 'Notice the reply'
-        text = (f'{san}: here is the {name}.' if motif else
+        text = (f'{san}: here is the idea.' if motif else
                 f'{san}: a useful move that helps set it up.' if own else
                 f'{san}: they reply. Look at the board again.')
         examples.append({'title': title, 'text': text, 'fen': board.fen(), 'rings': frame.get('rings', []),
@@ -132,7 +148,7 @@ def applied_lesson(state):
             break
     if not examples:
         return None
-    steps = [{'title': 'Build the plan', 'text': f'The {name} is not ready yet. Use any of your pieces to set it up first.',
+    steps = [{'title': 'Build the plan', 'text': f'The chance is not there yet. Use any of your pieces to set it up first.',
               'fen': ex['initial_fen'], 'rings': [], 'arrows': []}]
     preparation = next((item for item in examples if item['title'] == 'Get ready'), examples[0])
     response = next((item for item in examples if item['title'] == 'Notice the reply'), preparation)

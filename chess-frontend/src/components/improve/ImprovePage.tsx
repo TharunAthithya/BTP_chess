@@ -75,7 +75,7 @@ function Focus({ weakness, busy, onStart }: { weakness: Weakness; busy: boolean;
       </div>
       <div className="lx-continue-copy">
         <h2 className="lx-display lx-display-lg">{plainName(weakness.name)}</h2>
-        <p>{weakness.meaning || weakness.description}</p>
+        <p>{weakness.meaning || weakness.description}{weakness.key.startsWith('game:') && ` ${weakness.description}`}</p>
       </div>
       {j ? <>
         <div className="lx-continue-progress"><span className="lx-progress-label">{String(phaseIndex(j) + 1).padStart(2, '0')} / 03 · {PHASES[phaseIndex(j)].title.toUpperCase()}</span><Phases weakness={weakness} /></div>

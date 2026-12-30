@@ -58,6 +58,12 @@ CONCEPT_GUIDES = {
         'steps': ['Bring your king closer.', 'Count pawn races move by move.', 'Think before you trade pieces.'],
         'habit': 'Before a trade, picture the board after it.',
     },
+    'kingpawn': {
+        'meaning': 'When only kings and pawns are left, your king becomes a strong piece.',
+        'impact': 'One careless king step can throw away the win or the draw.',
+        'steps': ['With the pawn: walk your king in front of it.', 'Without the pawn: stay in front of it.', 'Try to face their king with one square between you.'],
+        'habit': 'Ask: “Which king step stops their king?”',
+    },
     'tactics': {
         'meaning': 'You moved before checking their best reply.',
         'impact': 'One quick trick spoils a good plan.',
@@ -109,12 +115,13 @@ def family(name):
     n = name.lower()
     if 'centipawn' in n: return 'tactics'
     if 'winning material' in n: return 'conversion'
+    if 'king and pawn' in n: return 'kingpawn'
     if 'fork' in n: return 'fork_defense' if any(w in n for w in ['prevent', 'allow', 'defend']) else 'fork'
     if 'pin' in n: return 'pin'
     if 'mate' in n: return 'mate'
     if any(w in n for w in ['safety', 'hanging', 'loose', 'verification', 'threat awareness']): return 'safety'
     if any(w in n for w in ['opening', 'development']): return 'development'
-    if 'endgame' in n: return 'endgame'
+    if 'endgame' in n or 'promotion' in n: return 'endgame'
     if any(w in n for w in ['tactic', 'calculation', 'checks', 'oversight', 'blunder']): return 'tactics'
     return None
 
@@ -124,15 +131,23 @@ def profile(user_id):
     from training.weakness_repository import get_all_weaknesses
     rows = get_all_weaknesses(user_id)
     items = [{**r, 'key': 'weakness:' + str(r['id']), 'name': r.get('sub_skill') or r['skill']} for r in rows]
+    from training.improve_journey import LEARN_SKILL, repeated_misses
+    from training.skill_registry import PACKS
+    skill_of = lambda name: LEARN_SKILL.get(family(name))
+    # What the player really missed, in at least two games, comes before any general impression.
+    for kind, games, misses in repeated_misses(user_id):
+        if LEARN_SKILL[kind] not in [skill_of(w['name']) for w in items]:
+            items.append({'key': 'game:' + kind, 'name': PACKS[kind]['name'], 'skill': PACKS[kind]['group'], 'status': 'DETECTED', 'severity': None,
+                          'description': f'You missed this in {len(misses)} of {len(games)} games where it came up.', 'found': (games, misses)})
     p = database.query_one('SELECT * FROM player_profiles WHERE user_id=?', (user_id,))
     if p and p.get('games_played', 0):
         for name in json.loads(p.get('weaknesses') or '[]'):
-            if name not in [w['name'] for w in items]:
+            if skill_of(name) not in [skill_of(w['name']) for w in items]:
                 items.append({'key': 'profile:' + name, 'name': name, 'skill': 'Game analysis', 'status': 'DETECTED', 'severity': None, 'description': 'Found in your games.'})
     from skills.taxonomy import FOUNDATION_SKILLS
     for sid, definition in FOUNDATION_SKILLS.items():
         evidence = database.query_one('SELECT COUNT(*) AS total, SUM(CASE WHEN is_positive=0 THEN 1 ELSE 0 END) AS negative FROM skill_evidence WHERE player_id=? AND skill_id=?', (user_id, sid))
-        if evidence and (evidence['negative'] or 0) >= 2 and not any(w['name'] == definition.name for w in items):
+        if evidence and (evidence['negative'] or 0) >= 2 and skill_of(definition.name) not in [skill_of(w['name']) for w in items]:
             items.append({'key': 'skill:' + sid, 'name': definition.name, 'skill': definition.category.value, 'status': 'DETECTED', 'severity': None, 'description': definition.description})
     histories = database.query_all('SELECT state FROM improve_sessions WHERE user_id=?', (user_id,))
     sessions = [json.loads(r['state']) for r in histories if json.loads(r['state']).get('source') != 'learn']
@@ -147,6 +162,11 @@ def profile(user_id):
         frequency = len(negative) / len(evidence) if evidence else 0.5
         severity = sum(min(1, e['evaluation_loss'] / 3) for e in negative) / len(negative) if negative else {'HIGH': .85, 'MEDIUM': .55, 'LOW': .25}.get(item.get('severity'), .5)
         latest = negative[0]['recorded_at'] if negative else item.get('updated_at') or (p or {}).get('last_updated')
+        count = len(negative) if evidence else None
+        if item.get('found'):
+            in_games, misses = item.pop('found')
+            frequency, count, latest = len(misses) / len(in_games), len(misses), misses[-1]['played_at']
+            severity = sum(.85 if e['classification'] == 'blunder' else .55 for e in misses) / len(misses)
         try:
             days = max(0, (datetime.now(timezone.utc) - datetime.fromisoformat(latest).replace(tzinfo=timezone.utc)).total_seconds() / 86400)
             recency = 2 ** (-days / 30)
@@ -155,7 +175,7 @@ def profile(user_id):
         need = 1 - independent / len(results) if results else .5
         # Legacy evidence has no game ID: don't invent cross-game consistency.
         score = (.35 * frequency + .25 * severity + .20 * recency + .10 * need) / .90
-        item.update(priority_score=score, priority='High priority' if score >= .75 else 'Medium priority' if score >= .5 else 'Low priority', occurrences=len(negative) if evidence else None,
+        item.update(priority_score=score, priority='High priority' if score >= .75 else 'Medium priority' if score >= .5 else 'Low priority', occurrences=count,
                     practice_count=len(results), independent_solves=independent, assisted_solves=sum(r['outcome']=='assisted' for r in results),
                     supported=family(item['name']) is not None, stage=own[-1].get('stage', 'LEARN') if own else 'LEARN',
                     priority_reason='Ranked by how often, how costly and how recent your mistakes are.')
@@ -199,7 +219,7 @@ def game_recommendation(user_id, game_id):
     preferred = {
         'fundamentals': ['safety', 'development', 'conversion'],
         'mistakes': ['safety', 'tactics', 'fork', 'pin', 'mate'],
-        'strategy': ['development', 'endgame', 'conversion'],
+        'strategy': ['development', 'kingpawn', 'endgame', 'conversion'],
     }[goal]
     kinds = list(dict.fromkeys(preferred + list(LEARN_SKILL)))
     for kind in kinds:
@@ -234,9 +254,79 @@ def canonical(board):
     return hashlib.sha256(' '.join(board.fen().split()[:4]).encode()).hexdigest()
 
 
+def king_pawn_boards(rng, difficulty, count=6000):
+    """King and pawn against king where exact play matters: now for the first boards, a few moves later for harder ones."""
+    from training import kpk
+    for _ in range(count):
+        pawn, king, enemy = rng.sample(range(64), 3)
+        if not 0 < chess.square_rank(pawn) < 7: continue
+        color = rng.choice((True, False))
+        b = chess.Board(None)
+        b.set_piece_at(pawn, chess.Piece(chess.PAWN, color))
+        b.set_piece_at(king, chess.Piece(chess.KING, color))
+        b.set_piece_at(enemy, chess.Piece(chess.KING, not color))
+        b.turn = rng.choice((True, False))
+        if not b.is_valid() or b.is_game_over(): continue
+        keep, total = kpk.only_moves(b)
+        # Taking a loose pawn teaches nothing about king play.
+        if not keep or any(b.is_capture(m) for m in keep): continue
+        critical = len(keep) * 2 <= total and all(b.piece_type_at(m.from_square) == chess.KING for m in keep)
+        if critical == (difficulty < 3): yield b
+
+
+def pawn_ending(rng):
+    """The same pawns and kings for both sides: a fair pawn ending to play out."""
+    b = chess.Board(None)
+    for file in rng.sample(range(8), 4):
+        rank = rng.choice((1, 1, 2))
+        b.set_piece_at(chess.square(file, rank), chess.Piece(chess.PAWN, True))
+        b.set_piece_at(chess.square(file, 7 - rank), chess.Piece(chess.PAWN, False))
+    file = rng.randint(2, 5)
+    b.set_piece_at(chess.square(file, 0), chess.Piece(chess.KING, True))
+    b.set_piece_at(chess.square(file, 7), chess.Piece(chess.KING, False))
+    return b
+
+
+def exact_loss(board, move, loss):
+    """In king and pawn against king the solved table decides; everywhere else the engine's loss stands."""
+    from training import kpk
+    if kpk.pawn_side(board) is None: return loss
+    keep, _ = kpk.only_moves(board)
+    return 0 if not keep or move in keep else 1000
+
+
+def pin_boards(rng, count=600):
+    """A line piece one move away from pinning a piece to its king; random boards almost never have one."""
+    lines = {chess.ROOK: ((0, 1), (1, 0), (0, -1), (-1, 0)), chess.BISHOP: ((1, 1), (1, -1), (-1, 1), (-1, -1))}
+    for _ in range(count):
+        king, attacker = rng.randrange(64), rng.choice((chess.ROOK, chess.BISHOP, chess.QUEEN))
+        df, dr = rng.choice(lines[rng.choice((chess.ROOK, chess.BISHOP)) if attacker == chess.QUEEN else attacker])
+        near = rng.randint(1, 3); far = near + rng.randint(1, 3)
+        on = lambda n: (chess.square_file(king) + df * n, chess.square_rank(king) + dr * n)
+        if not all(0 <= v < 8 for v in on(far)): continue
+        pinned, target = chess.square(*on(near)), chess.square(*on(far))
+        b = chess.Board(None)
+        b.set_piece_at(king, chess.Piece(chess.KING, chess.BLACK))
+        b.set_piece_at(pinned, chess.Piece(rng.choice((chess.KNIGHT, chess.ROOK, chess.BISHOP, chess.QUEEN)), chess.BLACK))
+        b.set_piece_at(target, chess.Piece(attacker, chess.WHITE))
+        starts = [s for s in b.attacks(target) if not b.piece_at(s)]
+        b.remove_piece_at(target)
+        free = [s for s in chess.SQUARES if not b.piece_at(s) and s != target]
+        if not starts: continue
+        start = rng.choice(starts); free.remove(start)
+        b.set_piece_at(start, chess.Piece(attacker, chess.WHITE))
+        for square, piece in zip(rng.sample(free, 4), (chess.Piece(chess.KING, True), chess.Piece(chess.PAWN, True), chess.Piece(chess.PAWN, False), chess.Piece(chess.PAWN, False))):
+            if piece.piece_type == chess.KING or 0 < chess.square_rank(square) < 7: b.set_piece_at(square, piece)
+        if rng.choice((True, False)): b = b.mirror()
+        if b.is_valid() and not b.is_check() and not b.is_game_over(): yield b
+
+
 def candidates(kind, difficulty):
     """Construct fresh legal scenarios, then independently engine-check their objective."""
     rng = random.SystemRandom()
+    if kind == 'kingpawn':
+        yield from king_pawn_boards(rng, difficulty)
+        return
     # Levels 2 and 3 begin from legal game histories. This produces denser,
     # increasingly realistic positions while the engine still decides whether
     # the requested concept is genuinely present.
@@ -261,6 +351,8 @@ def candidates(kind, difficulty):
         anchor = chess.Board('8/2K5/8/2P5/8/8/2Q3r1/1k6 b - - 0 1')
         for variant in (anchor, anchor.mirror(), anchor.transform(chess.flip_horizontal), anchor.mirror().transform(chess.flip_horizontal)):
             yield variant
+    if kind == 'pin' and difficulty == 1:
+        yield from pin_boards(rng)
     for _ in range(500):
         b = chess.Board(None)
         if kind == 'endgame':

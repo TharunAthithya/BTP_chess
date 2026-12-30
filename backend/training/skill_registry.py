@@ -1,4 +1,5 @@
 import chess
+from training import kpk
 
 PACKS = {
     'fork': {'name': 'Knight forks', 'category': 'Tactics', 'tagline': 'One knight. Two targets.'},
@@ -13,7 +14,9 @@ PACKS = {
 PACKS['endgame'] = dict(name='Pawn promotion', tagline='Walk your pawn home safely.')
 PACKS['tactics'] = dict(name='Checks and captures', tagline='Look at checks and captures first.')
 PACKS['conversion'] = dict(name='Winning material', tagline='Win a piece and keep it.')
+PACKS['kingpawn'] = dict(name='King and pawn endings', tagline='One king step wins or draws.')
 AREAS = {
+    'kingpawn': ('Endgame Technique', ['Endgame']),
     'tactics': ('Calculation & Decision-Making', ['Universal']),
     'conversion': ('Practical Play & Conversion', ['Universal', 'Conversion']),
     'endgame': ('Endgame Technique', ['Endgame', 'Conversion']),
@@ -36,6 +39,7 @@ PRESENTATION = {
     'pin': ('Tactics', 2, 'b', 'Line pressure', None),
     'mate': ('Tactics', 2, 'k', 'The final net', None),
     'endgame': ('Endgame', 2, 'p', 'Race to the last rank', None),
+    'kingpawn': ('Endgame', 3, 'k', 'Lead with the king', None),
     'conversion': ('Middlegame', 2, 'r', 'Win it and keep it', None),
     'tactics': ('Middlegame', 3, 'q', 'Force the issue', None),
 }
@@ -92,6 +96,15 @@ def evaluate_endgame(board, move, kind):
     after.push(move)
     return bool(move.promotion)
 
+def evaluate_kingpawn(board, move, kind):
+    """A king move in a pawn ending. With one pawn left it must keep the exact result where another move would not."""
+    if board.occupied != board.kings | board.pawns or not board.pawns or board.piece_type_at(move.from_square) != chess.KING:
+        return False
+    if kpk.pawn_side(board) is None:
+        return True
+    keep, total = kpk.only_moves(board)
+    return move in keep and len(keep) < total
+
 def evaluate_forcing(board, move, kind):
     return board.is_capture(move) or board.gives_check(move)
 
@@ -104,5 +117,6 @@ EVALUATORS = {
     'development': evaluate_development,
     'conversion': evaluate_conversion,
     'endgame': evaluate_endgame,
+    'kingpawn': evaluate_kingpawn,
     'tactics': evaluate_forcing,
 }

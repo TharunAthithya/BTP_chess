@@ -1,5 +1,6 @@
 """Adaptive curriculum sessions. Engine-selected moves; no scripted solutions."""
 import json
+import random
 import re
 import time
 import uuid
@@ -144,7 +145,8 @@ def configure_opponent_strength(engine, user_id):
 
 def generate_full_game(state):
     """Level 4 starts a real game; only the opponent policy is skill-focused."""
-    board=chess.Board()
+    # Few full games reach a pawn ending, so this skill starts there.
+    board=base.pawn_ending(random.SystemRandom()) if state['skill']=='kingpawn' else chess.Board()
     from services.adaptive_strength import get_strength_profile
     rating=int(get_strength_profile(state['user_id'])['bot_target_rating'])
     state['exercise']={
@@ -175,7 +177,7 @@ def generate(state):
         varied_mates = state.get('version') != 2 and state.get('source') == 'learn' and kind == 'mate' and level in (2, 3)
         source = (curriculum.mate_candidates(state) if varied_mates else
                   ((b, None) for b in (base.candidates(kind,1) if level<=2 else chain(seeded_candidates(kind),base.candidates(kind,3)))))
-        minimum_pieces = 3 if varied_mates or kind == "endgame" else 12 + int(challenge*3)
+        minimum_pieces = 3 if varied_mates or kind in ("endgame", "kingpawn") else 12 + int(challenge*3)
         for board, curriculum_key in source:
             if time.monotonic()>deadline: break
             checked+=1
@@ -253,6 +255,7 @@ def public(state):
         ex['pattern'] = curriculum.MATE_PATTERNS[curriculum.mate_key(ex)]
     ex.pop('bot_rating',None)
     ex.pop('distance',None)
+    ex.pop('position_counts',None)
     ex.pop('curriculum_key',None)
     if 'checkpoint' in ex: ex['checkpoint']={k:v for k,v in ex['checkpoint'].items() if k!='answers'}
     # Solutions are withheld from practice clients until explicitly requested.
@@ -395,9 +398,19 @@ def finish(state,success):
             if progress['ready']: ex['feedback'] += ' Stage complete!'
 
 
-def finish_full_game(state, board, player):
+def drawn_by_rule(ex, board):
+    """Three times the same position, or fifty moves without a capture or pawn move. The saved FEN has no history, so count here."""
+    key=base.canonical(board); seen=ex.setdefault('position_counts',{})
+    if board.halfmove_clock==0: seen.clear()   # earlier positions cannot come back
+    seen[key]=seen.get(key,0)+1
+    return seen[key]>=3 or board.halfmove_clock>=100
+
+
+def finish_full_game(state, board, player, drawn=False):
     ex=state['exercise']; outcome=board.outcome()
-    if outcome is None:
+    if drawn and outcome is None:
+        ex['game_result']='draw'
+    elif outcome is None:
         ex['game_result']='ended'
     elif outcome.winner is None:
         ex['game_result']='draw'
@@ -421,7 +434,7 @@ def move_full_game(state, uci, fen, rid, active_seconds=None):
         infos=analyze(engine,after) if not after.is_game_over() else []
         value=lambda info:info['score'].pov(player).score(mate_score=100000)
         final_value=100000 if after.is_checkmate() and after.outcome().winner==player else -100000 if after.is_checkmate() else 0
-        loss=max(0,value(before)-(value(infos[0]) if infos else final_value))
+        loss=base.exact_loss(board,move,max(0,value(before)-(value(infos[0]) if infos else final_value)))
         target=base.theme_matches(board,move,kind)
         ex['attempts']+=1
         if available:
@@ -439,10 +452,10 @@ def move_full_game(state, uci, fen, rid, active_seconds=None):
             if target:
                 ex['skill_successes']+=1; ex['achieved']=True
                 if not available: ex['opportunities']+=1
-            elif available:
+            elif available and loss>30:   # another equally good move is not a miss
                 ex['missed_opportunities']+=1
-            if after.is_game_over():
-                ex['fen']=after.fen(); finish_full_game(state,after,player)
+            if (drawn:=drawn_by_rule(ex,after)) or after.is_game_over():
+                ex['fen']=after.fen(); finish_full_game(state,after,player,drawn)
             else:
                 configure_opponent_strength(engine,state['user_id'])
                 reply=select_reply(engine,after,kind,horizon=12,challenge=state.get('challenge',0.))
@@ -450,7 +463,7 @@ def move_full_game(state, uci, fen, rid, active_seconds=None):
                 response=after.san(reply); after.push(reply); ex['move_history'].append(response)
                 ex['fen']=after.fen(); ex['last_move']={'from':chess.square_name(reply.from_square),'to':chess.square_name(reply.to_square)}
                 ex['feedback']=f'{notation}. Aura plays {response}. Your turn.'
-                if after.is_game_over(): finish_full_game(state,after,player)
+                if (drawn:=drawn_by_rule(ex,after)) or after.is_game_over(): finish_full_game(state,after,player,drawn)
         ex['responses'][rid]=True
     base.save(state); return public(state)
 
@@ -469,7 +482,7 @@ def move(state,uci,fen,rid,active_seconds=None):
         before=analyze(engine,b)[0]; after=b.copy(); notation=after.san(m); after.push(m)
         infos=analyze(engine,after) if not after.is_game_over() else []
         value=lambda info:info['score'].pov(player).score(mate_score=100000)
-        loss=max(0,value(before)-(value(infos[0]) if infos else (100000 if after.is_checkmate() else 0)))
+        loss=base.exact_loss(b,m,max(0,value(before)-(value(infos[0]) if infos else (100000 if after.is_checkmate() else 0))))
         target=base.theme_matches(b,m,kind)
         available=line_opportunity(b,before.get('pv',[]),kind,player,1)==1
         future=line_opportunity(after,infos[0].get('pv',[]),kind,player,12) if infos else None
