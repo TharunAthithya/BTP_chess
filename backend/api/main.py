@@ -1,6 +1,7 @@
 import logging
 import os
 import uuid
+import asyncio
 import threading
 import time
 from collections import deque
@@ -73,6 +74,30 @@ auth_attempts = deque()
 auth_lock = threading.Lock()
 
 
+ANALYSIS_QUEUE_SECONDS = 25   # a game review can take over ten seconds
+MAX_WAITING = 20
+analysis_waiting = 0
+
+
+async def analysis_turn():
+    """Wait for the analysis slot without blocking other requests. False when the queue is full or too slow."""
+    global analysis_waiting
+    if analysis_slot.acquire(blocking=False):
+        return True
+    if analysis_waiting >= MAX_WAITING:
+        return False
+    analysis_waiting += 1
+    try:
+        deadline = time.monotonic() + ANALYSIS_QUEUE_SECONDS
+        while time.monotonic() < deadline:
+            await asyncio.sleep(.1)
+            if analysis_slot.acquire(blocking=False):
+                return True
+        return False
+    finally:
+        analysis_waiting -= 1
+
+
 async def request_body_budget(request: Request, call_next):
     if request.method in ("POST", "PUT", "PATCH"):
         chunks = []
@@ -88,7 +113,7 @@ async def request_body_budget(request: Request, call_next):
 
 @app.middleware("http")
 async def authentication_budget(request: Request, call_next):
-    if request.method != "POST" or request.url.path not in ('/api/auth/login', '/api/auth/signup'):
+    if request.method != "POST" or request.url.path not in ('/api/auth/login', '/api/auth/signup', '/api/auth/reset', '/api/auth/recovery-code'):
         return await call_next(request)
     with auth_lock:
         now = time.monotonic()
@@ -155,7 +180,7 @@ async def security_boundary_middleware(request: Request, call_next):
         '/api/ai/', '/api/analyze-move', '/api/review-game',
         '/api/learning/', '/api/learn/', '/api/improve/', '/api/training/', '/api/profile/check-move'))
     needs_slot = uses_engine and path != '/api/ai/move'   # replies queue in their own engine lane
-    if needs_slot and not analysis_slot.acquire(blocking=False):
+    if needs_slot and not await analysis_turn():
         return JSONResponse(status_code=503, content={"detail": "Analysis is busy. Please retry shortly."},
                             headers={"Retry-After": "2"})
     identity_context = current_player_id.set(player_id)

@@ -9,9 +9,14 @@ export interface MapSkill {
   coaching?: { positive: number; negative: number; last_at: number | null };
   evidence_count: number; last_seen: number | null; summary: string;
 }
+export interface SkillProgress {
+  key: string; name: string; status: 'detected' | 'training' | 'watching' | 'fixed' | 'relapsed'; practised_at: number | null;
+  before: { taken: number; chances: number }; after: { taken: number; chances: number }; verdict: 'early' | 'better' | 'worse' | 'unclear';
+}
 export interface Profile {
   player: { id: string; games_analysed: number; first_game_at: number | null; last_game_at: number | null; practice_boards: number; last_practice_at: number | null };
   next_move: { kind: 'review' | 'improve' | 'learn' | 'play' | 'start'; title: string; reason: string; rule: string; evidence: string[]; action: { page: 'learn' | 'improve' | 'play'; key?: string } };
+  progress: SkillProgress[];
   skill_map: { areas: { area: string; skills: MapSkill[] }[]; rules: { minimum_observations: number; demonstrated: string; attention: string; source_order: string } };
   journey: {
     current: { skill: string; name: string; stage: number; stage_title: string; lesson_passed: boolean; solved: number; required: number; updated_at: number | null } | null;

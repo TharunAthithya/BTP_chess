@@ -30,7 +30,7 @@ export function nextStepText(j: Journey): string {
   if (j.status === 'watching') {
     const left = j.prove.required - j.prove.taken;
     return j.prove.opportunities_seen
-      ? `Do it in ${left} more game${left === 1 ? '' : 's'} to fix this.`
+      ? `Do it in ${left} more game${left === 1 ? '' : 's'} to fix this.${j.prove.missed ? ' One more miss brings the lesson back.' : ''}`
       : 'Practice done. Now use it in a real game.';
   }
   if (j.status === 'relapsed') return 'It came back in a game. Practise a few boards.';

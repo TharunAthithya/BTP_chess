@@ -13,7 +13,7 @@ export interface Journey {
   skill: string; family: string; status: JourneyStatus; phase: 'understand' | 'practise' | 'prove' | 'fixed';
   understand: { done: boolean; skipped: boolean; source: 'learned' | 'lesson' | null };
   practise: { solved: number; required: number; assisted: number; since: number | null };
-  prove: { taken: number; required: number; watching_since: number | null; games_checked: number; opportunities_seen: number; fixed_at: number | null };
+  prove: { taken: number; missed: number; required: number; watching_since: number | null; games_checked: number; opportunities_seen: number; fixed_at: number | null };
   relapses: number; games_with_pattern: number; games_missed: number;
   learn_tiers: { tier: number; name: string; completed: boolean }[];
   recent_games: GameEvent[];

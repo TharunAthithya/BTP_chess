@@ -37,6 +37,8 @@ MAX_BYTES = 25 * 1024 * 1024
 LICHESS_OFFSET = 200        # Lichess ratings run roughly this much higher; only a starting guess
 QUIET_SECONDS = 3           # how long nobody must have used the engine before the worker continues
 RELINK_SECONDS = 30
+REFRESH_HOURS = 6           # how often new games are fetched without being asked
+NEW_GAMES_PER_REFRESH = 20
 SPEEDS = ('rapid', 'blitz', 'classical', 'daily', 'bullet')
 
 
@@ -175,6 +177,19 @@ def _moves(game):
     return moves
 
 
+def _playable(games, limit):
+    """The newest games worth checking, with their moves."""
+    slower = [g for g in games if g['speed'] != 'bullet'] or games
+    chosen = []
+    for game in slower:
+        moves = _moves(game)
+        if MIN_PLIES <= len(moves) <= MAX_PLIES:
+            chosen.append((game, moves))
+        if len(chosen) == limit:
+            break
+    return chosen
+
+
 # ── Linking ───────────────────────────────────────────────────────────────────────────────────
 
 _reading = threading.BoundedSemaphore(1)   # both sites ask for one request at a time
@@ -202,14 +217,7 @@ def link(user, site, username):
 
     speed, rating = _best_speed(records)
     # Bullet mistakes are mostly about the clock, so use slower games when there are any.
-    slower = [g for g in games if g['speed'] != 'bullet'] or games
-    chosen = []
-    for game in slower:
-        moves = _moves(game)
-        if MIN_PLIES <= len(moves) <= MAX_PLIES:
-            chosen.append((game, moves))
-        if len(chosen) == GAMES_TO_CHECK:
-            break
+    chosen = _playable(games, GAMES_TO_CHECK)
     openings = opening_results(games)
     weak = weakest_opening(openings)
     if weak:
@@ -233,6 +241,52 @@ def link(user, site, username):
         conn.commit()
     ensure_worker()
     return status(user)
+
+
+def refresh(user):
+    """Fetch games played since the last visit. Returns how many were added."""
+    account = database.query_one('SELECT * FROM linked_chess_accounts WHERE user_id=?', (user,))
+    if not account or not _reading.acquire(blocking=False):
+        return 0
+    try:
+        # Written first, so a site that is down is not asked again until the next turn.
+        database.update('linked_chess_accounts', {'fetched_at': time.time()}, 'user_id=?', (user,))
+        records, games = (read_chesscom if account['site'] == 'chesscom' else read_lichess)(account['username'])
+    finally:
+        _reading.release()
+    speed, rating = _best_speed(records)
+    newest = database.query_one('SELECT MAX(played_at) at FROM imported_games WHERE user_id=?', (user,))['at'] or ''
+    fresh = _playable([g for g in games if g['played_at'] > newest], NEW_GAMES_PER_REFRESH)
+    with database.get_connection() as conn:
+        conn.executemany("INSERT OR IGNORE INTO imported_games VALUES (?,?,?,?,?,?,'pending')",
+                         [(user, g['key'], g['color'], json.dumps(m), g['opening'], g['played_at']) for g, m in fresh])
+        # The player may have changed account while the site was answering.
+        conn.execute('UPDATE linked_chess_accounts SET rating=?, speed=?, openings=?, games_read=? WHERE user_id=? AND site=? AND username=?',
+                     (rating, speed, json.dumps(opening_results(games)), len(games), user, account['site'], account['username']))
+        conn.commit()
+    if fresh:
+        ensure_worker()
+    return len(fresh)
+
+
+def refresh_due():
+    """Refresh every linked account that was last read long enough ago, one at a time."""
+    rows = database.query_all('SELECT user_id FROM linked_chess_accounts WHERE fetched_at < ? ORDER BY fetched_at', (time.time() - REFRESH_HOURS * 3600,))
+    for row in rows:
+        try:
+            refresh(row['user_id'])
+        except (ImportProblem, KeyError, TypeError, ValueError) as error:
+            log.warning('Could not refresh one linked account: %s', type(error).__name__)
+        time.sleep(2)
+
+
+def _refresh_forever():
+    while True:
+        time.sleep(300)
+        try:
+            refresh_due()
+        except Exception:
+            log.exception('Automatic game update failed')
 
 
 def status(user):
@@ -326,6 +380,7 @@ def starting_rating(user):
 # ── Checking the games ────────────────────────────────────────────────────────────────────────
 
 _worker = None
+_refresher = None
 _worker_lock = threading.Lock()
 
 
@@ -338,8 +393,12 @@ def ensure_worker():
 
 
 def resume():
-    """Continue unfinished imports after a restart."""
+    """Continue unfinished imports after a restart, and keep linked accounts up to date."""
+    global _refresher
     setup()
+    if _refresher is None:
+        _refresher = threading.Thread(target=_refresh_forever, name='game-refresh', daemon=True)
+        _refresher.start()
     if database.query_one("SELECT 1 FROM imported_games WHERE status='pending' LIMIT 1"):
         ensure_worker()
 

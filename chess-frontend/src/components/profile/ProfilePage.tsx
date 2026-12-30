@@ -1,6 +1,6 @@
 import { plainName } from '../improve/improveModel';
 import { useEffect, useState } from 'react';
-import { fetchProfile, type MapSkill, type Profile, type SkillStatus } from '../../services/profile-api';
+import { fetchProfile, type MapSkill, type Profile, type SkillProgress, type SkillStatus } from '../../services/profile-api';
 import { LearnNav } from '../learn/LearnNav';
 import { Arrow } from '../learn/LearnHome';
 import { OtherGames } from '../auth/OtherGames';
@@ -37,6 +37,16 @@ function SkillRow({ skill }: { skill: MapSkill }) {
     <p>{skill.summary}</p>
     {skill.on_improve_plan && <div className="pf-skill-meta"><span className="pf-tag">On your Improve plan</span></div>}
   </li>;
+}
+
+const VERDICT: Record<SkillProgress['verdict'], { label: string; tone: string }> = {
+  early: { label: 'Too early to tell', tone: 'none' }, better: { label: 'Better', tone: 'good' },
+  worse: { label: 'Needs more work', tone: 'bad' }, unclear: { label: 'No clear change yet', tone: 'mid' },
+};
+
+function BeforeAfter({ label, value }: { label: string; value: { taken: number; chances: number } }) {
+  return <span>{label}<i aria-hidden="true"><b style={{ width: value.chances ? `${Math.round(100 * value.taken / value.chances)}%` : 0 }} /></i>
+    {value.chances ? `${value.taken} of ${value.chances}` : 'no games'}</span>;
 }
 
 export function ProfilePage() {
@@ -93,6 +103,17 @@ export function ProfilePage() {
             <ul>{p.next_move.evidence.map(line => <li key={line}>{line}</li>)}</ul>
           </aside>}
         </article>
+
+        <section className="pf-card" aria-labelledby="pf-progress">
+          <span className="lx-eyebrow" id="pf-progress">MY PROGRESS</span>
+          <p className="lx-muted">How often you use each skill in real games, before and after practice.</p>
+          {p.progress.length ? <ul className="pf-progress">{p.progress.map(row => {
+            const verdict = row.practised_at ? VERDICT[row.verdict] : { label: 'Not practised yet', tone: 'none' };
+            return <li key={row.key}><strong>{row.name}</strong>
+              <div className="pf-ba"><BeforeAfter label="Before" value={row.before} />{row.practised_at && <BeforeAfter label="After" value={row.after} />}</div>
+              <span className={`pf-status is-${verdict.tone}`}>{verdict.label}</span></li>;
+          })}</ul> : <p className="lx-muted">Play a few games first.</p>}
+        </section>
 
         <section className="pf-card" aria-labelledby="pf-other">
           <span className="lx-eyebrow" id="pf-other">CHESS.COM / LICHESS GAMES</span>
@@ -167,6 +188,7 @@ export function ProfilePage() {
             <li>Good: {p.skill_map.rules.demonstrated}</li>
             <li>Needs work: {p.skill_map.rules.attention}</li>
             <li>{p.skill_map.rules.source_order} We need {p.skill_map.rules.minimum_observations} tries to judge a skill.</li>
+            <li>“Better” and “Fixed” need at least 4 later games with the chance, 80% of them taken, and a result that is unlikely to be luck.</li>
             <li>Good moves are moves Aura rated good or better.</li>
             {p.limitations.map(l => <li key={l}>{l}</li>)}
           </ul>

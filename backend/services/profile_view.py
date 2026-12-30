@@ -214,6 +214,17 @@ def skill_map(user, practice_by_skill, weaknesses):
                       'source_order': 'Real games count first, then practice.'}}
 
 
+def progress(weaknesses):
+    """Real-game results before and after practice, one row per skill."""
+    from training.skill_registry import PACKS
+    rows = {}
+    for w in weaknesses:
+        j = w.get('journey')
+        if j and (j['progress']['before']['chances'] or j['progress']['after']['chances']):
+            rows.setdefault(j['family'], {'key': j['family'], 'name': PACKS[j['skill']]['name'], 'status': j['status'], **j['progress']})
+    return sorted(rows.values(), key=lambda r: (r['practised_at'] is None, -r['after']['chances'], -r['before']['chances']))
+
+
 # ── Learning journey ──────────────────────────────────────────────────────────────────────────
 
 STAGE_TITLES = ['Learn the idea', 'Practise', 'Use it in games']
@@ -348,6 +359,7 @@ def build(user):
         'player': {'id': user, 'games_analysed': len(games), 'first_game_at': games[0]['at'] if games else None,
                    'last_game_at': games[-1]['at'] if games else None, 'practice_boards': record['total'], 'last_practice_at': record['last_at']},
         'next_move': move,
+        'progress': progress(weaknesses),
         'skill_map': skill_map(user, by_skill, weaknesses),
         'journey': journey_data,
         'practice_record': record,

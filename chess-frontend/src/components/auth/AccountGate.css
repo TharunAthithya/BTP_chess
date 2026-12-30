@@ -263,3 +263,5 @@
 .welcome-card label { font-weight:600; }
 .welcome-card select { width:100%; padding:14px; border:1px solid #d9cbbe; border-radius:10px; background:#fffcf6; color:#241912; font:inherit; }
 .auth-welcome { height:100dvh; overflow-y:auto; }
+.recovery-code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.recovery-code code { padding: 12px 14px; border: 1px dashed currentColor; border-radius: 8px; font-size: 16px; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere; }

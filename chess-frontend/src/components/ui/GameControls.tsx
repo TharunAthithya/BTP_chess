@@ -70,6 +70,16 @@ function Settings({ onClose }: { onClose: () => void }) {
   </aside>;
 }
 
+/** A player's running time as text, for upright phones where the table clock does not fit. */
+function PhoneClock({ side }: { side: 'w' | 'b' }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick(n => n + 1), 250); return () => clearInterval(id); }, []);
+  const g = useGameStore();
+  const running = g.matchActive && g.turnStartedAt !== null && g.currentTurn === side;
+  const left = (side === 'w' ? g.whiteTime : g.blackTime) - (running ? (Date.now() - g.turnStartedAt!) / 1000 : 0);
+  return <time className={`ph-phone-clock${running ? ' ph-amber' : ''}`}>{clock(Math.max(0, left))}</time>;
+}
+
 /** Aura's engine-checked review of the finished game, shown under the clock. Turning points move the 3D board. */
 function ReviewPanel({ onBack }: { onBack: () => void }) {
   const { review, requestReview, setViewIndex, viewIndex, matchConfig } = useGameStore();
@@ -190,9 +200,9 @@ export const GameControls: React.FC = () => {
           <strong>{resultTitle} {REASON[g.result.reason] ?? ''}</strong>
           {plies > 0 && <small>· move {Math.ceil(plies / 2)}</small>}
         </div> : <div className="ph-match" role="status" aria-live="polite">
-          <span className="ph-side"><i className={mine === 'w' ? 'is-white' : 'is-black'} />You</span>
+          <span className="ph-side"><i className={mine === 'w' ? 'is-white' : 'is-black'} />You{mine && <PhoneClock side={mine} />}</span>
           <span className="ph-dim">vs</span>
-          <span className="ph-side"><i className={mine === 'w' ? 'is-black' : 'is-white'} />Aura{config.botRating ? <span className="ph-dim">· {config.botRating}</span> : null}</span>
+          <span className="ph-side"><i className={mine === 'w' ? 'is-black' : 'is-white'} />Aura{config.botRating ? <span className="ph-dim">· {config.botRating}</span> : null}{mine && <PhoneClock side={mine === 'w' ? 'b' : 'w'} />}</span>
           <span className="ph-sep" aria-hidden="true" />
           <span className="ph-dim">{config.timeControl.replace('+', ' + ')}</span>
           <span className="ph-sep" aria-hidden="true" />

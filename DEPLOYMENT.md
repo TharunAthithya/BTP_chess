@@ -6,7 +6,7 @@ Prepared on 2026-12-07. This guide describes a future deployment. No Railway pro
 
 One Docker service builds `chess-frontend` and serves it alongside FastAPI. The container starts with `python start.py` in `/app/backend`, binds to `0.0.0.0:$PORT`, and uses one Uvicorn worker. The older `frontend` directory is excluded from the image.
 
-The intended audience is 5–6 invited friends, usually with 1–2 people online together. One expensive analysis request runs at a time. A second request receives a clear busy response instead of joining an unbounded queue. The browser's existing retry controls can resubmit it. Leave the concurrency and worker defaults at one for this beta.
+The intended audience is 5–6 invited friends, usually with 1–2 people online together. One expensive analysis request runs at a time. Another request waits up to 25 seconds, with at most 20 waiting, and then receives a clear busy response. The browser's existing retry controls can resubmit it. Leave the concurrency and worker defaults at one for this beta.
 
 Railway currently offers $5 of monthly resource usage on its Free plan, with a 1 vCPU / 0.5 GB RAM limit per service and one 0.5 GB volume. Free services sleep when idle. Exhausting credits stops services until the next cycle. New trial accounts have additional expiration and volume-retention rules, so check the workspace plan and retention notice before storing friends' data. [Current Free plan and trial rules](https://docs.railway.com/pricing/free-plan)
 
@@ -16,8 +16,8 @@ Railway currently offers $5 of monthly resource usage on its Free plan, with a 1
 2. Create one service using the repository root `/`. Use the root `Dockerfile`. Leave the custom build and start commands empty so Railway uses the Dockerfile. If explicit Dockerfile configuration is needed, set `RAILWAY_DOCKERFILE_PATH=Dockerfile`.
 3. Attach one fresh volume at `/data`. Railway supplies `RAILWAY_VOLUME_MOUNT_PATH=/data`. Both `/data/accounts.db` and `/data/chess_coach.db` are initialized on first use. Keep this same volume attached through restarts and redeploys.
 4. Set the healthcheck path to `/api/health` and timeout to 120 seconds. Railway supplies `PORT`; leave its value automatic. The start command verifies Stockfish's UCI handshake before opening the HTTP listener.
-5. Use one replica, at most 1 vCPU, and 512 MB RAM. Keep the Free plan's sleep behavior. Avoid uptime pings that keep the instance awake.
-6. Set `AURA_INVITE_CODE` to a private value of at least 16 characters. Generate one locally with `python -c "import secrets; print(secrets.token_urlsafe(24))"`. Share it privately with friends. Signup asks for this code. Existing accounts log in with their own password.
+5. Use one replica, at most 1 vCPU, and 512 MB RAM. Keep the Free plan's sleep behavior. Linked Chess.com/Lichess accounts are checked for new games every 6 hours only while the service is awake; these outgoing requests can also delay sleep. Avoid uptime pings that keep the instance awake.
+6. Set `AURA_INVITE_CODE` to a private value of at least 16 characters. Generate one locally with `python -c "import secrets; print(secrets.token_urlsafe(24))"`. Share it privately with friends. Signup asks for this code. Existing accounts log in with their own password. Signup shows a recovery code once, which is the only way to reset a forgotten password; there is no email.
 7. Generate the service's Railway HTTPS domain when deployment is approved. Set `AURA_ALLOWED_ORIGINS` to that exact origin, for example `https://your-service.up.railway.app`, with no trailing slash. Redeploy after changing environment variables. Review the staged changes before clicking Deploy.
 
 Keep the Dockerfile defaults below.

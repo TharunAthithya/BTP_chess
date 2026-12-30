@@ -242,3 +242,23 @@ def test_checkmate_is_always_a_good_answer(isolated_db, monkeypatch):
     monkeypatch.setattr(game_import, 'work_on', lambda *_: {'positions': [{'fen': fen, 'played': 'Kf1', 'best': 'Ra8#', 'loss': 900}]})
     monkeypatch.setattr('services.engine_cache.get_or_analyze_position', lambda *_: {'evaluation': {'type': 'mate', 'value': 1}, 'candidate_moves': []})
     assert game_import.check_move('u1', fen, 'b1b8') == {'verdict': 'good'}
+
+
+def test_new_games_are_added_by_themselves(sites, monkeypatch):
+    archive = 'https://api.chess.com/pub/player/sam/games/2026/12'
+    game_import.link('u1', 'chesscom', 'sam')
+    monkeypatch.setattr(game_import.time, 'sleep', lambda _: None)
+    sites[archive] = json.dumps({'games': [chesscom_game(n) for n in range(1, 9)]})
+    game_import.refresh_due()
+    assert len(waiting('u1')) == 3                      # read a moment ago: not due yet
+    database.update('linked_chess_accounts', {'fetched_at': 0}, 'user_id=?', ('u1',))
+    game_import.refresh_due()
+    assert {r['game_key'] for r in waiting('u1')} == {f'chesscom:g{n}' for n in range(1, 9)}
+    assert game_import.status('u1')['games']['read'] == 8
+
+    # A site that is down keeps the old data and is not asked again straight away.
+    del sites[archive]
+    database.update('linked_chess_accounts', {'fetched_at': 0}, 'user_id=?', ('u1',))
+    game_import.refresh_due()
+    row = database.query_one('SELECT * FROM linked_chess_accounts')
+    assert row['games_read'] == 8 and row['rating'] == 1340 and row['fetched_at'] > 0

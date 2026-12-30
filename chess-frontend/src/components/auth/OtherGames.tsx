@@ -50,7 +50,7 @@ export function OtherGames({ compact = false }: { compact?: boolean }) {
     <p className="og-found" role="status"><strong>{linked.username}</strong> on {linked.site_name}
       {linked.rating ? <> · {linked.speed} rating <strong>{linked.rating}</strong></> : ' · no rating yet'}</p>
     <p>{waiting ? `Aura is checking your games: ${status!.games!.checked} done, ${waiting} to go. You can start now.`
-      : status!.games!.checked ? `${status!.games!.checked} games checked. See what to fix in Improve.`
+      : status!.games!.checked ? `${status!.games!.checked} games checked. New games are added by themselves.`
       : 'We found no games to check yet.'}</p>
     {!compact && status!.work_on && <OpeningFix key={status!.work_on.name + status!.work_on.color} work={status!.work_on} />}
     {!compact && !!status!.openings?.length && <table className="og-table">

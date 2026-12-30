@@ -17,13 +17,34 @@ def test_practice_before_detection_does_not_count():
     assert state['status'] == 'detected' and state['solved'] == 0
 
 
+PRACTISED = [practice(11), practice(12), practice(13)]
+
+
+def played(results, start=20):
+    return [game(start + i, 'taken' if r == '+' else 'missed') for i, r in enumerate(results)]
+
+
 def test_full_lifecycle_detected_training_watching_fixed():
-    events = [game(10, 'missed'), practice(11, False), practice(12), practice(13), practice(14),
-              game(20, 'taken'), game(30, 'taken')]
-    state = J.walk(events, anchor=10)
-    assert state['status'] == 'fixed'
-    assert (state['solved'], state['assisted'], state['taken']) == (3, 1, 2)
-    assert state['watching_since'] == 14 and state['fixed_at'] == 30
+    events = [game(10, 'missed'), practice(10.5, False), *PRACTISED]
+    state = J.walk(events + played('+++'), anchor=10)
+    assert state['status'] == 'watching' and (state['taken'], state['needed']) == (3, 4)
+    state = J.walk(events + played('++++'), anchor=10)
+    assert state['status'] == 'fixed' and state['fixed_at'] == 23
+    assert (state['solved'], state['assisted'], state['taken'], state['watching_since']) == (3, 1, 4, 13)
+
+
+def test_a_player_who_was_already_good_has_to_prove_more():
+    good_before = played('+-+++++++', start=0)
+    state = J.walk(good_before + PRACTISED + played('++++'), anchor=1)
+    assert state['status'] == 'watching' and state['needed'] == 9
+    assert J.walk(good_before + PRACTISED + played('+' * 9), anchor=1)['status'] == 'fixed'
+
+
+def test_fixed_is_unlikely_to_be_luck():
+    for before in ((0, 1), (2, 6), (3, 1), (9, 1)):
+        rate = J.usual_rate(*before)
+        needed = J.chances_needed(0, 0, rate)
+        assert J.luck(needed, 0, rate) <= J.MAX_LUCK < J.luck(needed - 1, 0, rate) or needed == J.MIN_CHANCES
 
 
 def test_games_before_practice_is_done_do_not_prove_anything():
@@ -31,18 +52,30 @@ def test_games_before_practice_is_done_do_not_prove_anything():
     assert state['status'] == 'training' and state['taken'] == 0
 
 
-def test_costly_miss_while_watching_relapses_and_resets_practice():
-    events = [game(10, 'missed'), practice(11), practice(12), practice(13), game(20, 'taken'), game(25, 'missed')]
-    state = J.walk(events, anchor=10)
+def test_one_slip_is_allowed_and_the_second_brings_the_lesson_back():
+    events = [game(10, 'missed'), *PRACTISED]
+    slipped = J.walk(events + played('+-'), anchor=10)
+    assert slipped['status'] == 'watching' and (slipped['taken'], slipped['missed'], slipped['needed']) == (1, 1, 6)
+    assert J.walk(events + played('+-+++++'), anchor=10)['status'] == 'fixed'
+    state = J.walk(events + played('+--'), anchor=10)
     assert state['status'] == 'relapsed' and state['relapses'] == 1
-    assert state['solved'] == 0 and state['since'] == 25
-    again = J.walk(events + [practice(26), practice(27), practice(28)], anchor=10)
-    assert again['status'] == 'watching' and again['watching_since'] == 28
+    assert state['solved'] == 0 and state['since'] == 22
+    again = J.walk(events + played('+--') + [practice(26), practice(27), practice(28)], anchor=10)
+    assert again['status'] == 'watching' and again['watching_since'] == 28 and again['taken'] == 0
 
 
-def test_fixed_pattern_relapses_on_a_new_miss():
-    events = [game(1, 'missed'), practice(2), practice(3), practice(4), game(5, 'taken'), game(6, 'taken'), game(9, 'missed')]
-    assert J.walk(events, anchor=1)['status'] == 'relapsed'
+def test_fixed_pattern_relapses_on_two_recent_misses():
+    events = [game(10, 'missed'), *PRACTISED]
+    assert J.walk(events + played('++++-'), anchor=10)['status'] == 'fixed'
+    assert J.walk(events + played('++++-+-'), anchor=10)['status'] == 'relapsed'
+    assert J.walk(events + played('++++-++++-'), anchor=10)['status'] == 'fixed'   # far apart
+
+
+def test_progress_compares_the_player_with_themselves():
+    state = J.walk([*played('--+-', start=0), *PRACTISED, *played('++++')], anchor=0)
+    assert state['before'] == [1, 3] and state['after'] == [4, 0]
+    assert J.progress([1, 3], [4, 0]) == {'before': {'taken': 1, 'chances': 4}, 'after': {'taken': 4, 'chances': 4}, 'verdict': 'better'}
+    assert [J.progress(b, a)['verdict'] for b, a in (([1, 3], [3, 0]), ([0, 0], [9, 0]), ([3, 1], [1, 3]), ([2, 2], [3, 2]))] == ['early', 'early', 'worse', 'unclear']
 
 
 def _review(color, moves):

@@ -52,6 +52,7 @@ def test_opaque_sessions_and_legacy_routes_are_private(accounts):
 
 def test_invitation_and_busy_response(accounts, monkeypatch):
     alice, _ = accounts
+    monkeypatch.setattr(main, "ANALYSIS_QUEUE_SECONDS", .2)
     with TestClient(main.app) as client:
         assert client.post("/api/auth/login", content=b"x" * (256 * 1024 + 1)).status_code == 413
         assert client.post("/api/auth/signup", json={"username": "Intruder", "password": "longpassword123"}).status_code == 403
@@ -89,6 +90,24 @@ def test_aura_replies_while_another_game_is_being_reviewed(accounts, monkeypatch
         monkeypatch.setattr(engine_cache, "PLAY_QUEUE_SECONDS", .05)
         with engine_cache.managed_engine(playing=True):   # still only one reply at a time
             assert client.post("/api/ai/move", headers=header(alice), json=move).status_code == 503
+
+
+def test_a_second_player_waits_for_the_first_instead_of_failing(accounts, monkeypatch):
+    import threading
+    alice, _ = accounts
+    path = "/api/profile/check-move"
+    with TestClient(main.app) as client:
+        assert main.analysis_slot.acquire(blocking=False)
+        threading.Timer(.5, main.analysis_slot.release).start()
+        response = client.post(path, headers=header(alice), json={"fen": chess.STARTING_FEN, "move": "e2e4"})
+        assert response.status_code == 404   # it reached the handler: no such position
+        assert main.analysis_slot.acquire(blocking=False)
+        try:
+            monkeypatch.setattr(main, "MAX_WAITING", 0)
+            assert client.post(path, headers=header(alice), json={"fen": "", "move": ""}).status_code == 503
+        finally:
+            main.analysis_slot.release()
+        assert main.analysis_waiting == 0
 
 
 def test_search_limits_preserve_depth_and_skill_controls():

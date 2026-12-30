@@ -7,16 +7,22 @@ Nothing here is stored separately; every status is recomputed from three sources
 
 Lifecycle:  detected -> training -> watching -> fixed
                 ^                      |          |
-                +------- relapsed <----+----------+   (a costly miss in a real game after practice)
+                +------- relapsed <----+----------+   (two costly misses in real games after practice)
 """
 import json
+import math
 from datetime import datetime, timezone
 
 import chess
 import database
 
 PRACTICE_TARGET = 3   # fresh boards solved without move help, counted since detection or the last relapse
-PROVE_TARGET = 2      # real games in which the opportunity appeared and the player took it
+# "Fixed" must not be luck: later games have to beat the player's own success rate from before practice.
+MIN_CHANCES = 4       # games in which the opportunity appeared after practice
+GOOD_RATE = .8        # share of those chances taken
+MAX_LUCK = .1         # chance that an unchanged player would do as well
+MISSES_TO_REOPEN = 2  # one slip is normal; two bring the lesson back
+RECENT_CHANCES = 5    # after it is fixed, only the latest chances can reopen it
 COSTLY = ('mistake', 'blunder')
 
 # Every Improve family is trained through a Learn skill so progress is shared between the two pages.
@@ -114,10 +120,38 @@ def understanding(user, skill):
     return None, tiers
 
 
+def luck(taken, missed, before):
+    """Chance that a player who has not improved would still do this well."""
+    n = taken + missed
+    return sum(math.comb(n, k) * before ** k * (1 - before) ** (n - k) for k in range(taken, n + 1))
+
+
+def usual_rate(taken, missed):
+    """Success before practice. Few games say little, so the guess stays between 50% and 75%."""
+    return min(.75, max(.5, (taken + 1) / (taken + missed + 2)))
+
+
+def proven(taken, missed, before):
+    n = taken + missed
+    return n >= MIN_CHANCES and taken / n >= GOOD_RATE and luck(taken, missed, before) <= MAX_LUCK
+
+
+def chances_needed(taken, missed, before):
+    """How many successes the player needs in total if every coming chance is taken."""
+    more = 0
+    while not proven(taken + more, missed, before):
+        more += 1
+    return taken + more
+
+
 def walk(events, anchor):
-    """Replay evidence in time order. Practice from before the weakness was detected does not count."""
-    status, solved, assisted, taken, relapses = 'detected', 0, 0, 0, 0
-    since, watching_since, fixed_at = anchor, None, None
+    """Replay evidence in time order. Practice from before the weakness was detected does not count.
+
+    Games before the first finished practice are the player's own baseline; later ones must beat it."""
+    status, solved, assisted, taken, missed, relapses = 'detected', 0, 0, 0, 0, 0
+    since, watching_since, fixed_at, first_watch = anchor, None, None, None
+    before, after = [0, 0], [0, 0]   # taken, missed
+    latest = []                      # results since it was fixed
     for event in sorted(events, key=lambda e: (e['at'], 0 if e['type'] == 'game' else 1)):
         if event['type'] == 'practice':
             if event['at'] < anchor:
@@ -129,20 +163,44 @@ def walk(events, anchor):
             if event['independent']:
                 solved += 1
                 if solved >= PRACTICE_TARGET:
-                    status, watching_since, taken = 'watching', event['at'], 0
+                    status, watching_since, taken, missed = 'watching', event['at'], 0, 0
+                    first_watch = first_watch or event['at']
             else:
                 assisted += 1
-        elif event['result'] == 'missed':
-            if status in ('watching', 'fixed'):
-                status, relapses = 'relapsed', relapses + 1
-                solved = assisted = taken = 0
-                since, watching_since, fixed_at = event['at'], None, None
-        elif status == 'watching':
-            taken += 1
-            if taken >= PROVE_TARGET:
-                status, fixed_at = 'fixed', event['at']
-    return {'status': status, 'solved': solved, 'assisted': assisted, 'taken': taken, 'relapses': relapses,
+            continue
+        hit = event['result'] == 'taken'
+        (after if first_watch else before)[0 if hit else 1] += 1
+        came_back = False
+        if status == 'watching':
+            taken, missed = taken + hit, missed + (not hit)
+            if proven(taken, missed, usual_rate(*before)):
+                status, fixed_at, latest = 'fixed', event['at'], []
+            came_back = missed >= MISSES_TO_REOPEN
+        elif status == 'fixed':
+            latest = (latest + [hit])[-RECENT_CHANCES:]
+            came_back = latest.count(False) >= MISSES_TO_REOPEN
+        if came_back:
+            status, relapses = 'relapsed', relapses + 1
+            solved = assisted = taken = missed = 0
+            since, watching_since, fixed_at = event['at'], None, None
+    return {'status': status, 'solved': solved, 'assisted': assisted, 'taken': taken, 'missed': missed, 'relapses': relapses,
+            'needed': chances_needed(taken, missed, usual_rate(*before)), 'before': before, 'after': after, 'first_watch': first_watch,
             'since': since, 'watching_since': watching_since, 'fixed_at': fixed_at}
+
+
+def progress(before, after):
+    """Before and after practice, in chances taken, with a careful verdict."""
+    n = sum(after)
+    if not sum(before) or n < MIN_CHANCES:
+        verdict = 'early'
+    elif proven(*after, usual_rate(*before)):
+        verdict = 'better'
+    elif after[0] / n < before[0] / sum(before):
+        verdict = 'worse'
+    else:
+        verdict = 'unclear'
+    row = lambda pair: {'taken': pair[0], 'chances': sum(pair)}
+    return {'before': row(before), 'after': row(after), 'verdict': verdict}
 
 
 def journey(user, weakness):
@@ -174,8 +232,9 @@ def journey(user, weakness):
         'understand': {'done': understand is not None, 'skipped': understand == 'learned', 'source': understand},
         'practise': {'solved': min(state['solved'], PRACTICE_TARGET), 'required': PRACTICE_TARGET, 'assisted': state['assisted'],
                      'since': state['since'] or None},
-        'prove': {'taken': min(state['taken'], PROVE_TARGET), 'required': PROVE_TARGET, 'watching_since': state['watching_since'],
+        'prove': {'taken': state['taken'], 'missed': state['missed'], 'required': state['needed'], 'watching_since': state['watching_since'],
                   'games_checked': checked, 'opportunities_seen': len(after_watch), 'fixed_at': state['fixed_at']},
+        'progress': progress(state['before'], state['after']) | {'practised_at': state['first_watch']},
         'relapses': state['relapses'], 'games_with_pattern': len(games), 'games_missed': len(misses),
         'learn_tiers': [{k: t[k] for k in ('tier', 'name', 'completed')} for t in tiers],
         'recent_games': recent,

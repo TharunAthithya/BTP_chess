@@ -41,11 +41,13 @@ export function ImproveTimeline({ journey, session }: { journey: Journey; sessio
     kicker: fixed ? 'PROVE · DONE' : watching ? 'PROVE · WATCHING YOUR GAMES' : 'PROVE · AFTER PRACTICE', title: 'Prove it in your games',
     body: watching || fixed ? `${j.prove.games_checked} game${j.prove.games_checked === 1 ? '' : 's'} checked since practice. The chance appeared ${j.prove.opportunities_seen} time${j.prove.opportunities_seen === 1 ? '' : 's'}.`
       : 'Just play. Aura checks your normal games.',
-    done: `you use it in ${j.prove.required} real games.` });
-  for (let k = 0; k < j.prove.required; k++) {
-    const taken = fixed || k < j.prove.taken;
+    done: `you use it in ${j.prove.required} real games. That is enough to rule out luck.` });
+  // At most six dots; the numbers in the text stay exact.
+  const dots = Math.min(6, j.prove.required);
+  for (let k = 0; k < dots; k++) {
+    const taken = fixed || k < Math.floor(dots * j.prove.taken / j.prove.required);
     items.push({ id: `g${k}`, kind: 'dot', state: taken ? 'done' : 'todo', label: `Game ${k + 1}: ${taken ? 'chance taken' : 'waiting'}`,
-      kicker: `GAME ${k + 1} OF ${j.prove.required} · ${taken ? 'CHANCE TAKEN' : 'WAITING'}`, title: 'A real game',
+      kicker: `${j.prove.taken} OF ${j.prove.required} GAMES · ${taken ? 'CHANCE TAKEN' : 'WAITING'}`, title: 'A real game',
       body: taken ? 'The chance came and you took it.' : 'Waiting for the chance in a game.' });
   }
   items.push({ id: 'f', kind: 'finish', state: fixed ? 'done' : 'locked', label: fixed ? 'Fixed' : 'Fixed, not yet',

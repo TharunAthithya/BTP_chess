@@ -67,3 +67,8 @@
   .account-menu .account-avatar { width: 40px; height: 40px; font-size: 17px; }
   .account-popover { top: 68px; right: 16px; }
 }
+.account-recovery { display: grid; gap: 8px; padding: 10px 12px; font-size: 13px; }
+.account-recovery p { margin: 0; }
+.account-recovery input { min-height: 40px; padding: 0 10px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.recovery-code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.recovery-code code { padding: 10px 12px; border: 1px dashed currentColor; border-radius: 8px; font-size: 14px; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere; }

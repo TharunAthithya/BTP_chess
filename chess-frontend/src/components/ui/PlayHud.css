@@ -101,7 +101,6 @@
 
 .ph-pill:focus-visible,.ph-icon:focus-visible,.ph-tool:focus-visible,.ph-btn:focus-visible,.ph-switch:focus-visible,.ph-choice button:focus-visible{outline:2px solid #E7B467;outline-offset:3px}
 @media (max-width:900px){
-  .ph-match{display:none}
   .ph-panel{width:calc(100% - 40px);max-height:30vh;bottom:84px}
   .ph-settings{width:calc(100% - 40px)}
 }
@@ -145,9 +144,26 @@
 .ph-eval{position:absolute;z-index:25;left:24px;top:50%;transform:translateY(-50%);width:76px;height:min(56vh,480px);display:flex;flex-direction:column;align-items:center;gap:8px;font-family:var(--font-body);color:#F3E7D7}
 .ph-eval-label{font-family:var(--font-mono);font-size:14px;font-weight:700}
 .ph-eval-track{flex:1;min-height:0;width:22px;display:flex;align-items:flex-end;border-radius:8px;overflow:hidden;border:1px solid rgba(243,231,215,.35);box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.ph-eval-mine{width:100%;transition:height .35s ease}
+.ph-eval-mine{width:100%;height:var(--share);transition:height .35s ease}
 .ph-eval.is-white .ph-eval-track,.ph-eval.is-black .ph-eval-mine{background:#1C1512}
 .ph-eval.is-white .ph-eval-mine,.ph-eval.is-black .ph-eval-track{background:#F4EDE2}
 .ph-eval-words{min-height:2.6em;text-align:center;font-size:12px;line-height:1.3;color:#CDBFAE}
 @media (max-width:900px){.ph-eval{left:8px;top:70px;transform:none;height:calc(40vh - 90px);width:60px}}
 @media (prefers-reduced-motion:reduce){.ph-eval-mine{transition:none}}
+/* Phones held upright: the board sits in the top half (see Scene in App.tsx), so panels stay below it */
+.ph-phone-clock{display:none;font-family:var(--font-mono);font-weight:700}
+@media (max-width:900px) and (orientation:portrait){
+  .ph-phone-clock{display:inline}
+  .ph-match,.ph-banner{top:68px;max-width:calc(100vw - 16px);box-sizing:border-box}
+  .ph-match{gap:10px;padding:8px 14px;font-size:12.5px}
+  .ph-match>.ph-dim,.ph-match>.ph-sep,.ph-match .ph-side .ph-dim{display:none}
+  .ph-dock{max-width:calc(100vw - 16px);box-sizing:border-box;gap:2px}
+  .ph-dock .ph-tool{padding:0 10px;gap:6px;font-size:13px;white-space:nowrap}
+  .ph-dock .ph-square{padding:0}
+  .ph-divider{display:none}
+  .ph-result,.ph-review{bottom:84px;max-height:calc(50vh - 104px)}
+  .ph-eval{left:20px;right:20px;top:116px;width:auto;height:auto;flex-direction:row}
+  .ph-eval-track{height:12px;flex:1}
+  .ph-eval-mine{width:var(--share);height:100%}
+  .ph-eval-words{min-height:0}
+}

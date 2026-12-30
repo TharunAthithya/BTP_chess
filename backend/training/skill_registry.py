@@ -48,6 +48,8 @@ def evaluate_fork(board, move, kind):
     piece = board.piece_at(move.from_square)
     after = board.copy()
     after.push(move)
+    if after.is_checkmate():
+        return False   # that is the checkmate skill
     return piece.piece_type == chess.KNIGHT and sum((after.piece_at(s) is not None and after.piece_at(s).color != piece.color and (after.piece_at(s).piece_type in [chess.KING, chess.QUEEN, chess.ROOK]) for s in after.attacks(move.to_square))) >= 2
 
 def evaluate_mate(board, move, kind):

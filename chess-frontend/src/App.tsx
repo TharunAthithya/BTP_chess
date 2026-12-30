@@ -111,9 +111,17 @@ interface SceneProps {
   pieceMap:   React.MutableRefObject<Map<string, THREE.Group>>;
 }
 function Scene({ landingRef, chessRef, matRef, pieceMap }: SceneProps) {
+  const playing = useCinematicStore(s => s.state === CinematicState.PLAYING);
   useFrame(({camera,size}) => {
-    const zoom = Math.min(1, (size.width / size.height) / 1.55);
+    // On an upright phone the board fills the width (the table clock moves to the status line)
+    // and sits in the top half, so panels fit below it.
+    const phone = playing && size.width <= 900 && size.height > size.width;
+    const zoom = Math.min(1, (size.width / size.height) / (phone ? 1.05 : 1.55));
     if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+    const lift = phone ? Math.round(size.height * .13) : 0;
+    const perspective = camera as THREE.PerspectiveCamera, view = perspective.view;
+    if (lift && !(view?.enabled && view.offsetY === lift && view.fullWidth === size.width)) perspective.setViewOffset(size.width, size.height, -Math.round(size.width * .09), lift, size.width, size.height);
+    else if (!lift && view?.enabled) perspective.clearViewOffset();
   });
   return (
     <>

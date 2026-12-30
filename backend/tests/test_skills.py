@@ -415,3 +415,16 @@ def test_edge_cases_and_boundaries(isolated_db):
     state_zero = update_skill_state(player_id, ev_zero)
     assert 0.0 <= state_zero.confidence <= 1.0
     assert 0.0 <= state_zero.mastery <= 1.0
+
+
+def test_a_knight_checkmate_is_not_called_a_fork():
+    import chess
+    from training.skill_registry import evaluate_fork
+    smothered = chess.Board('6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1')
+    mate = chess.Move.from_uci('h6f7')
+    after = smothered.copy()
+    after.push(mate)
+    assert after.is_checkmate() and not evaluate_fork(smothered, mate, 'fork')
+    fork = chess.Board('4k3/8/8/1N6/8/8/8/r3K3 w - - 0 1')
+    fork.set_piece_at(chess.A8, chess.Piece.from_symbol('r'))
+    assert evaluate_fork(fork, chess.Move.from_uci('b5c7'), 'fork')
