@@ -90,11 +90,8 @@ def evaluate_development(board, move, kind):
     return piece.piece_type in [chess.KNIGHT, chess.BISHOP] and chess.square_rank(move.from_square) in [0, 7] and (chess.square_rank(move.to_square) not in [0, 7])
 
 def evaluate_conversion(board, move, kind):
-    piece = board.piece_at(move.from_square)
-    after = board.copy()
-    after.push(move)
-    victim = board.piece_at(move.to_square)
-    return bool(victim and victim.color != piece.color and board.is_capture(move) and (not after.is_attacked_by(after.turn, move.to_square)))
+    """A capture that wins at least two points after they take back; a pawn is not enough."""
+    return board.is_capture(move) and gain(board, move) >= PIECE
 
 def evaluate_endgame(board, move, kind):
     piece = board.piece_at(move.from_square)

@@ -103,10 +103,8 @@ def load(session_id, user_id):
         raise ValueError('Training session not found for this player.')
     state = json.loads(row['state'])
     if state.get('source') == 'improve_adaptive':
-        if state.get('level')==4 and state.get('exercise',{}).get('mode')!='full_game' and not state.get('exercise',{}).get('complete'):
-            from training.learn_service import generate_full_game
-            generate_full_game(state); save(state)
-        return state
+        from training.learn_service import refresh
+        return refresh(state)
     if state.get('source') == 'learn': raise ValueError('Use Learn to resume this session.')
     from training.improve_coaching import initialize
     initialize(state)
@@ -515,10 +513,8 @@ def start(user_id, key):
     if rows:
         state = json.loads(rows[0]['state'])
         if state.get('source') == 'improve_adaptive':
-            if state.get('level')==4 and state.get('exercise',{}).get('mode')!='full_game' and not state.get('exercise',{}).get('complete'):
-                from training.learn_service import generate_full_game
-                generate_full_game(state); save(state)
-            return public(state)
+            from training.learn_service import refresh
+            return public(refresh(state))
         changed = False
         if state['stage'] == 'LEARN':
             state['stage'] = 'RECOGNIZE'
@@ -557,7 +553,7 @@ def start_remediation(user_id, weakness):
     if row:
         state = json.loads(row['state'])
         if state.get('review_mode') == 'remediation':
-            return {**learn_service.public(state), 'source': 'improve_adaptive', 'weakness': weakness}
+            return {**learn_service.public(learn_service.refresh(state)), 'source': 'improve_adaptive', 'weakness': weakness}
     base_state = learn_service.load(shared['id'], user_id)
     state = copy.deepcopy(base_state)
     # Recognition boards for players who only hold Foundation; game-like planning boards once Applied is earned.

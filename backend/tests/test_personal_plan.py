@@ -6,7 +6,7 @@ from itertools import islice
 import chess
 import pytest
 from test_real_plan import save
-from training import improve_journey, improve_service as base, learn_lessons, peers
+from training import improve_journey, improve_service as base, learn_lessons, learn_service, peers
 from training.game_rules import gain, outcome
 from training.skill_registry import EVALUATORS, PACKS
 
@@ -40,6 +40,8 @@ def test_free_pieces_are_winning_material_and_counted_trades_are_captures():
     free = '4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1'
     assert result(free, 'exd5', 'Kd2', 'blunder', kind='conversion') == 'missed'
     assert result(free, 'exd5', 'Kd2', 'blunder', kind='tactics') is None
+    pawn = '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1'
+    assert result(pawn, 'exd5', 'Kd2', 'blunder', kind='conversion') is None       # only a pawn
     trade = '4k3/2p5/3n4/8/8/8/8/3RK3 w - - 0 1'                # a rook for a knight, guarded by a pawn
     assert result(trade, 'Rxd6', 'Kf1', 'mistake', kind='tactics') == 'missed'
 
@@ -49,6 +51,12 @@ def test_an_even_swap_is_not_a_lost_piece():
     assert result(swap, 'Rd2', 'Rxd5', 'blunder', kind='safety', line=['Rxd5']) == 'missed'
     even = '4k3/8/4p3/3n4/8/2N5/8/4K3 w - - 0 1'
     assert result(even, 'Ne4', 'Nxd5', 'mistake', kind='safety', line=['exd5']) is None
+
+
+def test_only_a_new_pin_on_a_piece_counts():
+    piece = '4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1'
+    assert result(piece, 'Bb5', 'Kd1', 'mistake', kind='pin') == 'missed'
+    assert result(piece.replace('2n5', '2p5'), 'Bb5', 'Kd1', 'mistake', kind='pin') is None
 
 
 @pytest.mark.parametrize('broken', [{}, {'fen_before': 'x'}, {'fen_before': chess.STARTING_FEN, 'best_move': None, 'player_move': 'e4'}])
@@ -107,3 +115,21 @@ def test_the_lesson_shows_their_check():
         {'fen': after.fen(), 'move': {'from': 'c3', 'to': 'f3', 'uci': 'c3f3'}}]}})
     assert 'knight on f4 wants to give check on e2' in lesson['steps'][0]['text']
     assert lesson['correct'] == 'checks'
+
+
+@pytest.mark.parametrize('kind, fen, move', [
+    ('checks', '6k1/5ppp/8/8/8/2Q5/5PPP/6K1 w - - 0 1', 'c3f3'),          # no strong check is coming
+    ('conversion', '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1', 'e4d5')])       # only a pawn
+@pytest.mark.parametrize('level, phase', [(1, 'demo'), (2, 'practice')])
+def test_a_saved_board_from_an_older_rule_is_replaced(isolated_db, kind, fen, move, level, phase):
+    state = {'id': 'old', 'user_id': 'u', 'source': 'learn', 'version': 2, 'skill': kind, 'level': level, 'seen': [],
+             'results': [{'outcome': 'independent', 'level': 2}], 'weakness': {'key': 'curriculum:2:' + kind, 'name': kind}}
+    after = chess.Board(fen); after.push(uci(move))
+    state['exercise'] = {'id': 'x', 'fen': fen, 'initial_fen': fen, 'phase': phase, 'complete': False, 'achieved': False, 'distance': 1,
+                         'demo_frames': [{'fen': after.fen(), 'move': {'from': move[:2], 'to': move[2:], 'uci': move}}]}
+    base.setup(); base.save(state)
+    opened = learn_service.start('u', kind)
+    assert opened['id'] == 'old' and opened['level'] == level and len(opened['results']) == 1
+    assert opened['exercise']['id'] != 'x' and opened['exercise']['phase'] == phase
+    saved = learn_service.load('old', 'u')
+    assert saved['exercise']['id'] == opened['exercise']['id'] and not learn_service.outdated(saved)   # replaced once, not on every visit

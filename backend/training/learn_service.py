@@ -245,6 +245,26 @@ def generate(state):
     raise ValueError('Aura could not find a new board in time. Your progress is saved, so try again.')
 
 
+def outdated(state):
+    """Was this board chosen by an older rule, so that its own answer no longer uses the skill?"""
+    ex=state['exercise']; frames=ex.get('demo_frames') or []; at=2*(ex.get('distance',1)-1)
+    if ex.get('mode')=='full_game' or ex.get('achieved') or at>=len(frames) or 'move' not in frames[at]: return False
+    board=chess.Board(frames[at-1]['fen'] if at else ex['initial_fen']); shown=frames[at]['move']
+    move=chess.Move.from_uci(shown.get('uci') or shown['from']+shown['to'])
+    return move in board.legal_moves and not base.theme_matches(board,move,state['skill'])
+
+
+def refresh(state):
+    """Bring a saved session up to date with the current rules. Earlier results stay."""
+    ex=state.get('exercise') or {}
+    if not ex or ex.get('complete'): return state
+    if state.get('level')==4 and ex.get('mode')!='full_game': generate_full_game(state)
+    elif outdated(state): generate(state)
+    else: return state
+    base.save(state)
+    return state
+
+
 def public(state):
     tier_progress.reconcile(state)
     tiers = tier_progress.summary(state['user_id'], state['skill'])
@@ -295,7 +315,7 @@ def start_beginner(user, skill):
     if row:
         state = json.loads(row['state'])
         if state['level'] <= 2:
-            return public(state)
+            return public(refresh(state))
     state = copy.deepcopy(load(current['id'], user))
     state.update(id=str(uuid.uuid4()), level=1, results=[], review_mode='remediation')
     state['weakness'] = {**state['weakness'], 'key': 'beginner:' + skill}
@@ -309,10 +329,7 @@ def start(user,skill):
     base.setup()
     row=database.query_one('SELECT state FROM improve_sessions WHERE user_id=? AND weakness_key=? ORDER BY updated_at DESC LIMIT 1',(user,'curriculum:2:'+skill))
     if row:
-        state=json.loads(row['state'])
-        if state.get('level')==4 and state.get('exercise',{}).get('mode')!='full_game' and not state.get('exercise',{}).get('complete'):
-            generate_full_game(state); base.save(state)
-        return public(state)
+        return public(refresh(json.loads(row['state'])))
     state={'id':str(uuid.uuid4()),'user_id':user,'source':'learn','version':2,'skill':skill,'level':1,
            'weakness':{'key':'curriculum:2:'+skill,'name':SKILLS[skill]['name']},'results':[],'seen':[]}
     generate(state); base.save(state)
@@ -325,9 +342,7 @@ def load(sid,user):
     if not row: raise ValueError('Learning session not found for this player.')
     state=json.loads(row['state'])
     if state.get('source') not in ['learn', 'improve_adaptive']: raise ValueError('This is not an adaptive learning session.')
-    if state.get('level')==4 and state.get('exercise',{}).get('mode')!='full_game' and not state.get('exercise',{}).get('complete'):
-        generate_full_game(state); base.save(state)
-    return state
+    return refresh(state)
 
 
 def finish(state,success):

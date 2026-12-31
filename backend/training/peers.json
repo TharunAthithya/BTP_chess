@@ -2,21 +2,39 @@
  "source": "Public rated Lichess blitz and rapid games",
  "bands": [
   {
-   "rating": 1052,
-   "players": 24,
-   "games": 480,
+   "rating": 970,
+   "players": 26,
+   "games": 520,
    "missed": {
-    "fork": 0.312,
-    "fork_defense": 0.408,
-    "pin": 0.489,
-    "mate": 0.225,
-    "safety": 0.562,
-    "development": 0.362,
-    "endgame": 0.278,
+    "fork": 0.345,
+    "fork_defense": 0.411,
+    "pin": 0.4,
+    "mate": 0.264,
+    "safety": 0.601,
+    "development": 0.39,
+    "endgame": 0.238,
     "kingpawn": 0.455,
-    "checks": 0.592,
-    "tactics": 0.584,
-    "conversion": 0.39
+    "checks": 0.559,
+    "tactics": 0.391,
+    "conversion": 0.3
+   }
+  },
+  {
+   "rating": 1163,
+   "players": 34,
+   "games": 680,
+   "missed": {
+    "fork": 0.309,
+    "fork_defense": 0.412,
+    "pin": 0.402,
+    "mate": 0.183,
+    "safety": 0.518,
+    "development": 0.314,
+    "endgame": 0.045,
+    "kingpawn": 0.6,
+    "checks": 0.606,
+    "tactics": 0.444,
+    "conversion": 0.252
    }
   },
   {
@@ -26,15 +44,15 @@
    "missed": {
     "fork": 0.278,
     "fork_defense": 0.273,
-    "pin": 0.376,
+    "pin": 0.261,
     "mate": 0.17,
     "safety": 0.386,
     "development": 0.235,
     "endgame": 0.19,
     "kingpawn": 0.222,
     "checks": 0.418,
-    "tactics": 0.504,
-    "conversion": 0.298
+    "tactics": 0.342,
+    "conversion": 0.22
    }
   }
  ]

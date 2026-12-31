@@ -2,6 +2,7 @@
 
 Each folder holds games.json ([{player, games: [{rating, ...}]}], Lichess ratings) and out/{player}_{i}.json (color, moves_analysis).
 Players are split into groups by rating. Only averages are saved.
+Never pass the players of a test that is still to be scored: they would be compared with themselves.
 """
 import json
 import sys
@@ -12,16 +13,15 @@ from services.game_import import LICHESS_OFFSET  # noqa: E402
 from training.improve_journey import LEARN_SKILL, _read_game  # noqa: E402
 from training.peers import FILE  # noqa: E402
 
-SPLITS = (1500,)   # Lichess ratings between the groups
+SPLITS = (1275, 1500)   # Lichess ratings between the groups
 
 
-def players(folders, wanted=lambda player: True):
+def players(folders):
     for folder in map(Path, folders):
         for p in json.loads((folder / 'games.json').read_text()):
-            if wanted(p['player']):
-                rating = sum(g['rating'] for g in p['games']) / len(p['games'])
-                reviews = [json.loads((folder / 'out' / f"{p['player']}_{i}.json").read_text()) for i in range(len(p['games']))]
-                yield rating, [json.dumps({'player_color': r['color'], 'moves_analysis': r['moves_analysis']}) for r in reviews]
+            rating = sum(g['rating'] for g in p['games']) / len(p['games'])
+            reviews = [json.loads((folder / 'out' / f"{p['player']}_{i}.json").read_text()) for i in range(len(p['games']))]
+            yield rating, [json.dumps({'player_color': r['color'], 'moves_analysis': r['moves_analysis']}) for r in reviews]
 
 
 def build(found):
@@ -40,7 +40,6 @@ def build(found):
 
 
 if __name__ == '__main__':
-    # Test players (numbers 101-199) are never used for the averages.
-    data = build(players(sys.argv[1:], lambda n: not 101 <= n <= 199))
+    data = build(players(sys.argv[1:]))
     FILE.write_text(json.dumps(data, indent=1) + '\n', encoding='utf-8')
     print(json.dumps(data))

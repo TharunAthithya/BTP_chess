@@ -1105,3 +1105,31 @@ Attribution audit: cache entry tables have no account ID. `mentor_measurements` 
 - **Reading the result:** The new main skill is personal beyond chance (shuffling plans between players gave a result this good in 0.4% of tries). The effect is modest, and the ranges of the old and new plans overlap. Development (42% missed when on the plan, 28% when not) and Their checks (70% and 56%) separate players best. Winning material (36% and 38%) does not.
 - **Tests:** New `test_personal_plan.py`; updated plan and Learn tests. Backend suite: 514 passed, 0 failed. Frontend: 35 passed, with type-check and build passing. A robot player completed all three stages of "Their checks" with no server errors. Desktop browser check of the plan and the lesson.
 - **Limitations:** This does not show that Aura makes players better. Ten games is little evidence. The rating groups are small and come from Lichess blitz and rapid only; players far above 1550 are compared with the 1550 group. The Lichess-to-Aura rating step (200 points) is a guess. Before/after numbers can change for existing players because the rules changed.
+
+## 2026-12-31 - Sharper rules for three weak skills, and a second test on new players
+
+- **Objective / status:** Completed. The test on 36 players showed that "Winning material", "Checks and captures" and "Pins" on a plan said little about later games.
+- **Cause:** The rules were too wide. "Winning material" counted safe pawn captures, "Checks and captures" mixed pawn captures with real trades, and "Pins" counted pinned pawns and pins that already existed.
+- **Changes in `training/game_rules.py`:** *Winning material*: a capture that wins at least two points after they take back. *Checks and captures*: a capture of a piece that wins nothing in a simple exchange, so it must be counted. *Pins*: a new pin on a piece. Practice boards for "Winning material" use the same rule (`evaluate_conversion`). The rules were chosen by comparing about 30 variants on the 74 players already checked.
+- **Averages:** `peers.json` now covers 74 players in three rating groups (around 970, 1160 and 1550 on Aura's scale).
+- **Second test (34 new players, 680 games):** Rules, averages and scoring were fixed before the results were seen. All three versions were scored on the same players. 40 players were planned; 34 were available after leaving out earlier test players. The laptop slept during the run; 68 games checked around those times were discarded and checked again.
+
+| | First version | Personal plan (previous entry) | Sharper rules |
+|---|---|---|---|
+| Main skill, ratio (95% range) | 1.01 (0.92-1.10) | 1.04 (0.93-1.15) | 1.10 (0.98-1.22) |
+| Whole plan | 1.02 (0.96-1.09) | 1.07 (0.98-1.15) | 1.10 (1.00-1.20) |
+| Different plans | 10 of 34 | 26 of 34 | 22 of 34 |
+| Plan items missed again in 2+ later games | 118 of 135 | 87 of 99 | 78 of 92 |
+
+- **Per skill, share missed later when on the plan and when not:** Winning material 34% and 26% (before: 38% and 34%). Checks and captures 47% and 41% (before: 61% and 60%). Pins were on only 4 plans, too few to judge.
+- **Correction to the previous entry:** The 1.14 for the main skill was partly luck. The same version scored 1.04 on these new players, about 1.09 over both tests together. Use the fresh result for the current version: about 1.10, with a range that still includes no effect for the main skill. For the whole plan, shuffled plans never did this well in 4,000 tries.
+- **Tests:** Added cases to `test_personal_plan.py`. Backend suite: 515 passed, 0 failed. Frontend: 35 passed, with type-check and build passing.
+- **Limitations:** The effect is small. Rare skills (forks, checkmates, pawn endings, pins) come up too seldom in ten games to judge. This still does not show that Aura makes players better.
+
+## 2026-12-31 - Saved lessons keep working when a rule changes
+
+- **Objective / status:** Completed. Found in the browser check before saving the previous entry.
+- **Problem:** A saved lesson keeps its board. When a skill's rule became stricter, an old board could stop fitting it. An old "Their checks" lesson then failed to open (server error 500), and an old "Winning material" board that only wins a pawn could not be solved.
+- **Fix:** `learn_service.refresh` runs whenever a saved session is opened, from Learn or Improve. If the board's own answer no longer uses the skill, the board is replaced once by a new one. Level and earlier results stay. It also replaces three copies of the older full-game upgrade code.
+- **Tests:** Four new cases in `test_personal_plan.py` (lesson and practice boards for both skills). Backend suite: 519 passed, 0 failed. Frontend: 35 passed, with type-check and build passing. Browser check: the failing saved lesson opens again with no server errors. All four sessions in a copy of the local database needed no change.
+- **Limitation:** On level 3 boards whose skill move comes more than three own moves later, the saved line is too short to check. The player can end such a board and take a new one.

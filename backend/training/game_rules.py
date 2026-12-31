@@ -1,10 +1,11 @@
 """What counts as a skill coming up in a player's own game: taken, missed, or not there.
 
-Practice boards ask "does this move use the skill?" (skill_registry.EVALUATORS). For three skills that question
-is too wide for real games, so nearly every player seemed to have the same weakness. They are judged by what happened:
+Practice boards ask "does this move use the skill?" (skill_registry.EVALUATORS). For four skills that question
+is too wide for real games, so nearly every player seemed to have the same weakness. They are judged more exactly:
   * safety  - your move let a piece be taken in a simple exchange,
   * checks  - your move allowed a strong check,
-  * tactics - the best move was a capture that needed counting (simply free pieces belong to "winning material").
+  * tactics - the best move took a piece they could take back, so it needed counting (free pieces are "winning material"),
+  * pin     - the best move put a new pin on a piece, not on a pawn.
 """
 import chess
 
@@ -46,6 +47,18 @@ def passed(board):
     return other
 
 
+def counted_trade(board, move):
+    victim = board.piece_type_at(move.to_square)
+    return bool(victim and VALUE[victim] > PIECE and gain(board, move) <= 0)
+
+
+def pins_piece(board, move):
+    after = board.copy(stack=False)
+    after.push(move)
+    return any(after.color_at(s) == after.turn and after.piece_type_at(s) not in (chess.PAWN, chess.KING)
+               and after.is_pinned(after.turn, s) and not board.is_pinned(after.turn, s) for s in after.piece_map())
+
+
 def reply(entry, after):
     """Their best answer to the move that was played."""
     line = entry.get('played_move_line') or []
@@ -85,8 +98,8 @@ def outcome(entry, kind):
         elif not board.is_check() and wins_piece(passed(board)):
             result = 'taken'
     else:
-        uses = ((lambda move: board.is_capture(move) and gain(board, move) < PIECE) if kind == 'tactics' else
-                (lambda move: theme_matches(board, move, kind)))
+        uses = {'tactics': lambda move: counted_trade(board, move), 'pin': lambda move: pins_piece(board, move)}.get(
+            kind, lambda move: theme_matches(board, move, kind))
         if uses(best):
             result = 'taken' if played == best or (uses(played) and not costly) else 'missed' if costly else None
     return (board, result) if result else None
